@@ -344,7 +344,7 @@ void ov_open_alert(AlertKind k) {
     case AL_POWER:
       snprintf(title, sizeof(title), "Power");
       snprintf(body, sizeof(body), "Sleep rests the screen and chip; a running timer still wakes %s. Turn off saves and powers down.", n);
-      snprintf(cap, sizeof(cap), "Tap the screen or BOOT to wake  " BULLET "  PWR to turn on");
+      snprintf(cap, sizeof(cap), "Tap the screen to wake");
       ps = pet_sprite(P.form, POSE_SLEEP_0);
       break;
     case AL_OFF:
