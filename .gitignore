@@ -2,3 +2,4 @@ backup/
 waveshare-demo/
 build/
 shots/
+__pycache__/
