@@ -24,14 +24,14 @@ def sheet():
     pad = 10
     y = 10
     placements = []
-    for d in ["creature", "food", "icon", "digit"]:
+    for d in ["bunny", "crop", "item", "icon", "decor", "game", "digit"]:
         items = groups.get(d, [])
         x = pad
         rowh = 0
         placements.append(("title", d.upper(), pad, y))
         y += 16
         for name, rows in items:
-            sc = 4
+            sc = 3 if len(rows[0]) >= 40 else 4
             w, h = len(rows[0]) * sc, len(rows) * sc
             cellw = max(w, f8.width(name)) + 12
             if x + cellw > W:

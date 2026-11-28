@@ -1,424 +1,513 @@
-# LUMBIT — design spec (single source of truth for the build)
+# TUFFET'S GARDEN: design spec v2 (single source of truth for the build)
 
 Device: Waveshare ESP32-S3-Touch-AMOLED-1.75, round 466×466 AMOLED, LVGL 8.4, RGB565 (no swap).
-Mockups of every screen: `art/preview/screen_*.png` (pixel-accurate fonts + real sprites). Sprite sheet: `art/preview/sheet.png`.
-When this doc and a mockup disagree, **this doc wins**.
+Mockups: `art/preview/screen_*.png` (real sprites and real LVGL font bitmaps). Contact sheets are `states_home.png`, `states_farm.png` and `states_more.png`. The sprite sheet is `sheet.png`.
+When this doc and a mockup disagree, **this doc wins**. v1 (Lumbit) assets are gone from the generated output; they remain only in git history.
 
 ---------------------------------------------------------------------------------------------------
 ## 1. Concept
 
-**Lumbits** are pocket lantern-sprites: round, lantern-blue creatures with a dominant antenna **bulb that glows when you focus**, a warm glowing **belly window**, drooping petal-ears and tiny yellow **glow freckles** (no round blush).
-They feed on attention: care keeps them happy, and studying beside them (the study timer) is what makes them grow.
-The look is original: no Pokémon/Digimon/Tamagotchi names, silhouettes or palettes are used. The line deliberately avoids yellow/brown bodies, tall pointed ears, round red cheeks and bushy tails.
+**Tuffet** is a little garden bunny in a flat, bold-outline storybook style. You raise her by caring for her, growing a vegetable patch, cooking for her and studying beside her: every finished focus session rains on the garden.
 
-| Stage | Species | Look | Sprite prefix |
+Her look is ORIGINAL, and differs deliberately from Miffy, Peter Rabbit, Molang and Cinnamoroll:
+- **Fur:** warm biscuit colour (not white).
+- **Ears:** one upright ear with a pink inner, and **one lop ear** folded down over the right side.
+- **Face:** two dot eyes, a tiny pink nose, a small curved smile (dot-and-curve; **never an X mouth**) and round blush.
+- **Clothes:** **tomato-red gardener overalls** with yellow buttons, a darker pocket and a green leaf patch on the knee.
+- **Hat:** a **straw hat** with a blue band and a red flower, worn by the grown form only.
+
+| Form | Name | Look | Sprite prefix |
 |---|---|---|---|
-| 0 Egg | **Glow Egg** | cream egg with lantern-blue spots and a zig-zag band | `egg_` |
-| 1 Baby | **Pipli** | round blue dumpling, tiny feet, bulb on a curly stalk | `baby_` |
-| 2 Teen | **Lumbit** | lantern body with navy cap-rim, drooping petal ears, glowing yellow belly window, bulb antenna (no tail) | `teen_` |
-| 3a Adult (great care + study) | **Sagelume** | big lantern: navy lantern-roof, **star** bulb on top, long hanging petal-tassels, red scholar scarf with gold pin, belly window | `sage_` |
-| 3b Adult (relaxed care) | **Dozelume** | wide lavender softie in a navy nightcap; the pom-pom is a dim bulb, sleepy half-lidded eyes | `doze_` |
+| 0 | **Kit** | smaller, big head, a green sprout tuft instead of the hat | `kit_` |
+| 1 | **Tuffet** (grown) | full size with the straw hat | `bun_` |
 
-The pet also has a nickname (default picked at random from `MOCHI, PIP, NOVA, TOFU, BEAN, MOMO, LUMI, KIKI`, which Settings can change).
-UI copy uses the nickname. Species names appear on Stats and in evolution text.
+Growing up (kit → grown) is the only evolution, so the asset count stays sane. The nickname defaults to "Tuffet" and can be renamed in Settings (`TUFFET, CLOVER, BISCUIT, PEBBLE, MAPLE, JUNIPER, SORREL, BRAMBLE`). Pronoun in copy: "she".
 
 ---------------------------------------------------------------------------------------------------
 ## 2. Visual system
 
 ### 2.1 Direction
-Retro handheld pixel art floating on **true black** (pixels off). There are no full-screen backgrounds or gradients. Colour comes from the
-sprites, from thin rim arcs and from small dark-plum "surfaces". Vector UI (arcs, pills, circles) is antialiased LVGL; sprites are
-**always nearest-neighbour at integer scale**. Everything sits inside the safe circle **r = 215 around (233,233)**.
+- Every page is a **round storybook picture**: a flat-colour **scene disc** (radius 198, centre 233,233) inside a **cream frame ring** (radii 198–204, `FFF4DE`, 6 px).
+- Outside the frame is the **true-black rim** (pixels off), which holds the thin stat or timer arcs and the page dots.
+- Sprites are flat colours with **2 px ink outlines** at sprite resolution, plus at most one flat shade tone. They are drawn nearest-neighbour at integer scale; the bunny at ×3 has 6 px lines.
+- LVGL vector shapes use a **3 px ink (`2A1E1B`) border** so they match the sprites.
+- There are no gradients. Scenes are a handful of big flat LVGL circles.
 
-### 2.2 UI palette (LVGL `lv_color_hex`)
+### 2.2 Palette
 | Token | Hex | Use |
 |---|---|---|
-| BG | `000000` | screen background (everywhere) |
-| SURF | `1C1426` | chips, buttons, tiles, list rows |
-| SURF_HI | `2E2240` | pressed state, centre hubs, ± buttons |
-| TRACK | `2A2234` | arc/bar tracks |
-| STROKE | `3D2F52` | 2–3 px button borders, inactive page dots |
-| TEXT | `FFF6E2` | primary text (warm cream) |
-| DIM | `A898BC` | secondary text |
-| MUTE | `6E6080` | disabled / tertiary text, dimmed clock |
-| INK | `24121F` | text/glyphs on bright buttons |
-| FOCUS | `FFE15C` | focus mode, coins, primary accent |
-| BREAK | `5EF0D0` | short break, "go/confirm" buttons, hygiene stat |
-| LONG | `6F9BFF` | long break |
-| HUNGER | `F5A524` | hunger stat |
-| HAPPY | `FF7BA0` | happiness stat |
-| ENERGY | `8FB4FF` | energy stat |
-| DANGER | `FF4D6D` | low stat (<25), sick, warnings, reset |
-| XP | `C2E6FF` | XP bar, "+XP" text, evolved-species name |
-| BATT_OK | `7BE08A` | battery fill (>20 %; DANGER below) |
+| BG | `000000` | rim outside the frame |
+| INK | `2A1E1B` | all outlines/borders, primary text on light surfaces |
+| PAPER | `FFF4DE` | frame ring, chips, buttons, panels, Study/Stats/Settings/Kitchen discs |
+| PAPER2 | `F3E3C3` | list rows, tiles, Feed/Market disc |
+| PAPER3 | `E6D2AC` | disabled fill, bar tracks on paper, inactive dots on paper |
+| TXT_DIM | `7A6A5E` | secondary text on paper |
+| MUTE | `A89A8C` | disabled text, paused digits |
+| SKY | `A9DEF9` | day sky |
+| SKY_DUSK | `F9C59A` | 17:00–19:59 |
+| SKY_NIGHT | `26315F` | 20:00–05:59 (and lights off) |
+| HILL | `7CCB5A` | front hill / field |
+| HILL_BACK | `5DAF45` | back hill |
+| HILL_SHADOW | `4E9A3C` | pet ground shadow |
+| NIGHT hills | `4F7F45` / `3F6B3A` | hills at night |
+| SOIL / SOIL_DARK | `9A6440` / `6E4428` | plots, furrows |
+| RED | `E8473E` | Focus, primary action buttons, warnings |
+| GREEN | `6CC24A` | Break, confirm buttons, "Plant", XP bar |
+| BLUE | `2F6FD6` | Long break, water text |
+| YELLOW | `FFD23F` | selected tab, hub, energy arc |
+| ORANGE | `F58A2A` | hunger arc, catch-game timer |
+| PINK | `FF5D7A` | happy arc |
+| WATER | `7CCBF2` | clean arc |
+| TRACK | `3A302B` | arc tracks in the black rim |
+| DOT_OFF | `5A4E48` | inactive page dot on black |
+| COIN_TXT | `C9961A` | "+5" coin text |
+| TABLECLOTH | `F4B9B2` | kitchen checks |
 
-Sprite colours live in `art/palette.txt` (40 entries, char → hex). Body ramp `1-4` = lantern blue (`CDEEFF 92CEF5 679FE3 4565B5`). Ink/outline is `24121F` (a dark plum, never pure black, so it reads on black).
+Sprite colours live in `art/palette.txt` (35 chars → hex).
 
 ### 2.3 Typography
-| Role | Font | Notes |
-|---|---|---|
-| Headings, mode labels, button words (≤ 12 chars, UPPERCASE) | `lv_font_unscii_16` | 16 px per glyph, so budget the width: 10 chars = 160 px |
-| Body copy, values, chips, list labels | `lv_font_montserrat_16` | |
-| Big values in tiles, result lines | `lv_font_montserrat_20` | |
-| Small captions, sub-labels | `lv_font_montserrat_14` / `_12` | 12 px is the minimum on device |
-| Clock & timer digits | **pixel digit sprites** `spr_dg_0..9`, `spr_dg_colon` | recolour per mode; ×3 on Home, ×5 on Study |
-| `lv_font_unscii_8` | not used for UI | too small on this panel |
+| Role | Font |
+|---|---|
+| Page titles, big headings ("Garden", "Session done!") | `lv_font_montserrat_24` or `_20`, INK, Title case |
+| Body, chips, buttons, list labels | `lv_font_montserrat_16` |
+| Captions, sub-labels, badges | `lv_font_montserrat_14` / `_12` |
+| Clock & timer | **digit sprites** `spr_dg_0..9` (12×18) + `spr_dg_colon` (4×18), recoloured (INK on sky/paper, PAPER at night). Clock ×2, timer ×3. Advance = (glyph width + 1) × scale |
 
-The separator is the bullet `"\xE2\x80\xA2"` (U+2022, present in the built-in Montserrat). **Do not use "·" (U+00B7) or "›";
-they are missing from the font.** Digit glyphs are 6×10 px (colon 2×10) with 1 px spacing at sprite scale. Total width of "25:00"
-is `(4·6+2+4)·scale` (150 px at ×5).
+`unscii` is no longer used, because pixel text clashes with storybook. The separator is "•" (`"\xE2\x80\xA2"`); never use "·" or "›".
 
-### 2.4 Spacing, shapes, sizes
-- 8 px grid. Chips: height 30, radius 15, horizontal padding 14. Tiles/rows: radius 14–16. Primary circular buttons: Ø 68–76; secondary Ø 60; radial menu items Ø 88. Every touch target is **≥ 56 px**; ± buttons are drawn at Ø 40 but use `lv_obj_set_ext_click_area(…, 10)`.
-- Borders are 2 px (3 px for radial items). There are no drop shadows. "Glow" is a translucent circle (`opa 25–60`) behind the element.
-- Page dots: 4 dots. Inactive ones are Ø 8 STROKE; the active one is a 20×8 pill in TEXT, with 8 px gaps between dots. Centre y = 444 (426 on Study).
+### 2.4 Shapes, sizes, touch
+- **Chip:** h 32, radius 16, PAPER + 2 px INK border, padding 15, optional icon ×1 (20 px).
+- **Round button:** PAPER + 3 px INK border, icon ×2. Sizes: Ø68 care, Ø60 toolbar, Ø88 radial. Pressed state = PAPER2 + scale 0.94.
+- **Primary pill:** fill RED/GREEN/YELLOW, 3 px INK border, Montserrat 20; text PAPER on RED, INK on others.
+- **Tiles/rows:** PAPER2, 2 px INK border, radius 14–16.
+- **Targets:** ≥ 56 px (use `ext_click_area` on Ø38 steppers).
+- **Page dots:** 5 dots. On black (y 446): active 22×8 PAPER pill, others Ø8 DOT_OFF. On paper pages where the rim is busy (Study, y 422): active INK, others PAPER3.
+- **Coordinates:** all are **element centres** in screen space unless given as x,y,w,h.
 
 ### 2.5 Sprites in LVGL
-```c
-lv_obj_t *img = lv_img_create(parent);
-lv_img_set_src(img, &spr_teen_idle_0);
-lv_img_set_antialias(img, false);          // nearest neighbour
-lv_img_set_zoom(img, 256 * 5);             // integer scales only: 1,2,3,4,5
-lv_img_set_size_mode(img, LV_IMG_SIZE_MODE_REAL); // object size = zoomed size (correct hit area)
-lv_obj_align(img, LV_ALIGN_CENTER, cx - 233, cy - 233);
-```
-- **Coordinates in this doc are element CENTRES in screen space** (0..465), unless a rect is given as x,y,w,h (top-left).
-- White UI glyphs (`g_*`, `dg_*`) are recoloured with `img_recolor` + `img_recolor_opa = LV_OPA_COVER`.
-- Lights-off dimming: pet `img_recolor = 0B0B2A`, `img_recolor_opa = 150`. Evolution silhouette: recolour `FFF6E2` at COVER.
-- Pet scale: Home ×5 (160 px), Study ×4, Stats/Play/dialogs ×3. Icons are ×2 (32 px) in UI and ×3 (48 px) in menus. Foods are ×4 in the picker and ×3 in the eat animation.
-- Animate only by swapping `src` (2–8 fps) and moving the object, which is cheap. Avoid per-frame zoom/rotation animations on the pet.
+| Group | Base size | Shown at |
+|---|---|---|
+| Bunny frames | 64×64 | Home ×3 (192), Study/Stats/mini-games/dialogs ×2 (128) |
+| Crops | 24×24 | ×3 (72) on plots |
+| Items (produce/dishes/seed packets) | 20×20 | ×3 in pickers, ×2 in cards, ×1 in rows/chips |
+| Icons | 20×20 | ×2 buttons, ×1 chips |
+| Decor | 32×32 | ×2 |
+| Game sprites | various (see §9) | ×2–×4 |
+
+- White `g_*` glyphs (16×16) and `dg_*` digits are recoloured, usually to INK.
+- Use the engine's pre-scaled cache (`sx()`) with integer scales only.
+- **Memory:** pre-scale only the current form's frames. 15 × 192×192×3 ≈ 1.6 MB of PSRAM at ×3 is fine; build the others lazily.
+- **Sleep dim:** pet `img_recolor 1A2350` at opa 110. **Sick** frames are already tinted (pale green fur).
+
+### 2.6 Scene recipes (LVGL objects, static; build once per page)
+The scene disc is `lv_obj` 396×396 at (35,35), `radius LV_RADIUS_CIRCLE`, `clip_corner true`, no scroll. Its children are big circles (`radius CIRCLE`, 3 px INK border). On top of it is the frame ring: a Ø408 `lv_obj` at (29,29), transparent bg, 6 px PAPER border.
+
+| Scene | Children (screen coords; circle = centre/radius) |
+|---|---|
+| **Meadow** (Home) | sky fill = time-of-day sky; back hill circle (110,642) r 360 HILL_BACK; front hill (330,760) r 470 HILL |
+| **Field** (Garden) | SKY fill; field circle (233,610) r 460 HILL (top edge at y 150) |
+| **Paper** (Study, Stats, Settings, Kitchen) | PAPER fill (Kitchen also: tablecloth checks 30×30 TABLECLOTH from y 300, plus a 4 px INK line at y 300) |
+| **Shop** (Market, Feed) | PAPER2 fill (Market: striped awning above y 112: 27 px stripes RED/PAPER, BLUE/PAPER on the Buy tab; scallop circles Ø32 at y 112) |
+| **Game hills** | SKY + one hill circle (233, 740–800) r 440 |
+
+Keep it static: animated things are small sprites only (pet, crops, clouds drift ±20 px every 10 s, raindrops). Never animate the hills or the disc.
 
 ---------------------------------------------------------------------------------------------------
 ## 3. Navigation
 
 ```
-          swipe ←/→ (lv_tileview, one row, no wrap)
- [0 STATS] ⇄ [1 HOME] ⇄ [2 STUDY] ⇄ [3 SETTINGS]        boot → HOME (or HATCH if egg)
-                │
-                ├─ tap CARE button ─► CARE radial overlay ─► FEED picker ─► eat anim ─► HOME
-                │                                         ├► PLAY game ─► result ─► HOME
-                │                                         ├► CLEAN anim / LIGHTS toggle / MEDS anim
-                │                                         └► STUDY (jumps to tile 2)
-                └─ tap pet = pet it (♥ pop, +2 happy, 30 s cooldown; while sleeping = nothing)
- Global overlays (any tile): EVOLVE, HATCH, ALERT (neglect/sick), SESSION DONE, RUN-AWAY farewell
+ swipe ←/→ (lv_tileview, 1 row, no wrap)          boot → HOME (or WELCOME on first run)
+ [0 STATS] ⇄ [1 HOME] ⇄ [2 GARDEN] ⇄ [3 STUDY] ⇄ [4 SETTINGS]
+
+ HOME:   tap pet = pat (heart pop, +2 happy, 30 s cooldown)
+         CARE button → CARE radial: FEED → pantry picker │ GAMES → game picker → Catch / Pull / Shake → result
+                                     BATH │ SLEEP (lights) │ MEDS │ COOK → KITCHEN
+ GARDEN: tap plot → empty: SEED picker │ growing+dry: water │ ripe: harvest │ wilted: revive (water)
+         toolbar: WATER ALL │ HARVEST ALL │ MARKET (Sell / Buy tabs)
+ STUDY:  timer; on focus end → SESSION DONE overlay → garden rain (shown on GARDEN next visit)
+ Global overlays: GROW UP, ALERT (neglect / sick), LEAVES (gentle run-away), WELCOME, SESSION DONE
 ```
-- Overlays are full-screen children of `lv_layer_top()` with a black backdrop (opa 140–255). **Close** them by tapping the centre hub or the ✕, or by swiping down. While an overlay is open, tileview scrolling is disabled.
-- When a timer phase ends on another tile, auto-scroll to STUDY (anim on) and show the overlay.
-- The display sleeps after 60 s idle (brightness 0); a tap or shake wakes it. During FOCUS it dims to 20 % after 30 s instead and keeps refreshing at 1 fps.
-- **Shake** (IMU, > 1.8 g for 3 samples): on Home it gives a "Wheee!" hop, +2 happy, with a 2 min cooldown. While sleeping it wakes the pet grumpy (−5 happy).
+- Overlays live on `lv_layer_top()` over a black backdrop (opa 150–165), or are full-screen scenes. Close them by tapping the centre hub, by **swiping down**, or with the ✕/Done button. While an overlay is open, tileview scrolling is off.
+- **Games picker:** a 3-item mini radial (Ø96 bubbles at radius 120, angles −90/30/150) showing `gm_basket` ×2 "Catch", `gm_turnip_pull_0` ×2 "Pull" and `gm_tree` ×1 "Shake", with a yellow "Games" hub in the centre. A game is locked (`ic_lock`) if energy < 10 or the pet is asleep or sick.
+- **Screen sleep:** after 60 s idle. During FOCUS the screen dims to 20 % after 30 s and refreshes at 1 fps.
+- **Shake:** on Home → hop "Wheee!" (+2 happy, 2 min cooldown). Shake is the input in the **Shake** game.
 
 ---------------------------------------------------------------------------------------------------
-## 4. Screens
+## 4. Screens (see mockups)
 
-Mockups: `art/preview/screen_<name>.png`. Each sub-section lists the elements as `centre (x,y) · size · style`.
-
-### 4.1 HOME (tile 1): `screen_home.png`, states in `states_home.png`
+### 4.1 HOME (tile 1): `screen_home*.png`, `states_home.png`
 | Element | Spec |
 |---|---|
-| Clock | digit sprites ×3, TEXT, centre (233,58), 24 h "HH:MM", colon blinks 1 Hz |
-| Coins | `ic_coin` ×1 at (172,92) + Montserrat16 value left-aligned at x=184 |
-| Battery | 22×12 outline (2 px, radius 3) at x=252,y=86 + 3×6 nub; fill BATT_OK/DANGER proportional; "87%" Montserrat16 at x=282 |
-| Timer chip (replaces coins+battery while a study phase runs) | pill 124×28 at (233,92), SURF + 2 px border in the mode colour, `ic_study` ×1 + "18:14" Montserrat16 in the mode colour; tap → STUDY |
-| Stat arcs | 4 × `lv_arc`, Ø 436 (radius 218), width 10, rounded, track TRACK. hunger 200°→240°, happy 120°→160°, energy 300°→340°, clean 20°→60° (LVGL angles, 0 = 3 o'clock, clockwise). Indicator grows from the start angle. Colour = stat colour; DANGER when < 25 |
-| Stat icons | ×2 at radius 184 on each arc mid-angle: hunger `ic_food` (95,117), happy `ic_heart` (95,349), energy `ic_bolt` (371,117), clean `ic_drop` (371,349). When < 25: red Ø 10 badge at icon +(13,−13) and the icon pulses opa 255↔120 at 1 Hz |
-| Ground shadow | ellipse 110×14 SURF at (233,300) |
-| Pet | ×5 (160×160) centred (233,222); idle animation per §5 |
-| Poops | `ic_poop_0/1` ×3, alternate frames at 1 Hz; slots (104,282), (362,282), (66,236) |
-| Status chip | pill h30 at (233,334), SURF, icon ×1 + Montserrat16 in the state colour; hidden when there is nothing to say |
-| CARE button | Ø 68 at (233,392), SURF, 3 px STROKE border, `ic_heart` ×2; pressed → SURF_HI + scale 0.94 |
-| Page dots | y 444, active = 1 |
+| Scene | Meadow. Sky by RTC: day/dusk/night; lights off forces night |
+| Clouds | `gm_cloud_big` ×2 at (116,196), ×1 at (350,186); drift ±20 px |
+| Decor slots | L (98,262) and R (372,262), ×2. Defaults: `dc_fence` L, `dc_sunflower` R. Bought decor can be assigned to a slot (tap a slot in Stats ▸ Decor, or Market ▸ Buy auto-places in the first free slot) |
+| Clock | digits ×2 INK at centre (233,62) (PAPER at night); colon blinks 1 Hz |
+| Info pill | 164×28 at (233,101), PAPER + 2 px INK. Left: `ic_coin` ×1 at (171,101) + coins (M16) at x 185. Right: battery 22×12 outline (2 px INK) at x 245 + GREEN fill (RED < 20 %) + "87%" at x 275. **While a study phase runs** this becomes a timer pill 128×28 with a 3 px RED border: `ic_study` ×1 + "18:14" in RED (tap → STUDY) |
+| Stat arcs (rim) | `lv_arc` radius 219, width 9, track TRACK. hunger 200→240° ORANGE, happy 120→160° PINK, energy 300→340° YELLOW, clean 20→60° WATER. Fill from the start angle; RED when < 25 |
+| Stat badges | Ø40 PAPER circles, 3 px border (INK, RED when < 25), at radius 172 on each arc's mid-angle: (101,123) `ic_food`, (101,343) `ic_heart`, (365,123) `ic_bolt`, (365,343) `ic_drop`; icons ×1 |
+| Ground shadow | Ø-ish 120×16: use a 120×16 `lv_obj` radius 8, HILL_SHADOW, centre (233,314) |
+| Pet | ×3, centre (233,222) |
+| Mess slots | `ic_mud` ×3 at (148,322), (322,326), (110,296) |
+| Status chip | y 346 (see priority table) |
+| CARE button | Ø68 at (233,398), `ic_heart` ×2. Shows `ic_sleep` when lights are off |
+| Dots | y 446, active = 1 |
 
-**Status chip priority & copy** (first match wins; `{N}` = nickname):
-| State | Condition | Icon | Colour | Text |
+**Status chip priority** (first match wins; `{N}` = nickname):
+| State | Condition | Icon | Text colour | Copy |
 |---|---|---|---|---|
-| asleep | lights off | — | `8F86B0` | `Sleeping • lights off` |
-| sick | `sick` | `ic_sick` | DANGER | `{N} feels sick` |
-| neglect | neglectHours ≥ 12 | `ic_warn` | DANGER | `{N} feels lonely...` |
-| hungry | hunger < 25 | `ic_food` | HUNGER | `I'm hungry...` |
-| dirty | poops ≥ 2 or hygiene < 30 | `ic_drop` | CLEAN | `It's getting messy!` |
-| sleepy | energy < 20 or (22:00–07:00 and lights on) | `ic_sleep` | ENERGY | `{N} is sleepy` (CARE button pulses) |
-| sad | happy < 25 | `ic_heart_empty` | HAPPY | `Play with me?` |
-| studying | timer in FOCUS | `ic_study` | FOCUS | `Focusing with you` |
-| feedback | 2.5 s after an action | action icon | action colour | e.g. `Yum! +40 food`, `Scrub scrub!`, `So fresh!`, `Feeling better!`, `Good night!` |
+| asleep | lights off | — | `5A5F86` | `Sleeping • lights off` |
+| sick | sick | `ic_sick` | RED | `{N} feels sick` |
+| neglect | neglectH ≥ 12 | `ic_warn` | RED | `{N} feels lonely...` |
+| hungry | hunger < 25 | `ic_food` | ORANGE | `I'm hungry...` |
+| muddy | messes ≥ 2 or hygiene < 30 | `ic_drop` | BLUE | `All muddy!` |
+| harvest | any plot ripe | `ic_sparkle` | GREEN | `Veggies are ready!` |
+| thirsty | any plot dry ≥ 1 h | `ic_water` | BLUE | `The garden is thirsty` |
+| sleepy | energy < 20 or (22:00–07:00 and lights on) | `ic_sleep` | BLUE | `{N} is sleepy` |
+| sad | happy < 25 | `ic_heart_empty` | PINK | `Play with me?` |
+| studying | FOCUS | `ic_study` | RED | `Studying with you` |
+| feedback | 2.5 s after an action | action icon | action colour | `Yum!`, `So fresh!`, `Feeling better!`, `Good night!`, `Watered!` |
 
-**Pet pose priority on Home**: asleep → `sleep_0/1`; action animation running; sick → `sick`; FOCUS running → `study_0/1`; hunger < 25 or happy < 25 → `sad`; otherwise idle.
+**Pose priority:** asleep → `sleep_0/1`; running action anim; sick → `sick`; FOCUS → `study_0/1`; hunger < 25 or happy < 25 → `sad`; otherwise idle.
+**Idle variety:** every 20–40 s, if nothing else is happening and a plot is dry or ripe, play `water` or `harvest` for 2 s.
 
-**Lights off** (`screen_home_sleep.png`): arcs and stat icons at opa 70, clock + info row in MUTE, pet sleep frames recoloured (§2.5),
-`ic_zzz` ×3 at (318,140) and ×2 at (352,102) float up 30 px and fade over 2 s, looping with a 1 s stagger. The CARE button shows `ic_light`.
-Any tap on Home opens CARE.
+### 4.2 CARE radial (overlay): `screen_care.png`
+Backdrop black opa 165 over Home. Six Ø88 buttons at radius 148: icon ×2 at (cx, cy−8), label M12 at cy+26.
 
-### 4.2 CARE radial menu (overlay): `screen_care.png`
-- Backdrop: black opa 150 over Home (pet visible at opa 60).
-- 6 items, each Ø 88 on a radius-148 ring, SURF fill, 3 px ring in the item colour, icon ×3 at (cx, cy−8), label Montserrat12 at (cx, cy+28):
+| Angle | Centre | Label | Icon | Action |
+|---|---|---|---|---|
+| −90° | (233,85) | FEED | `ic_feed` | pantry picker |
+| −30° | (361,159) | GAMES | `ic_play` | games picker |
+| 30° | (361,307) | BATH | `ic_bath` | bath anim, removes mud, hygiene 100 |
+| 90° | (233,381) | SLEEP | `ic_sleep` | lights toggle |
+| 150° | (105,307) | MEDS | `ic_med` | give medicine (disabled unless sick) |
+| 210° | (105,159) | COOK | `ic_kitchen` | KITCHEN |
 
-| Angle | Centre | Item | Icon | Ring | Action |
-|---|---|---|---|---|---|
-| −90° | (233,85) | FEED | `ic_feed` | HUNGER | open FEED picker |
-| −30° | (361,159) | PLAY | `ic_play` | BREAK | start PLAY (disabled if asleep/sick/energy < 10) |
-| 30° | (361,307) | CLEAN | `ic_clean` | `8FD0FF` | clean anim, removes poops, hygiene = 100 |
-| 90° | (233,381) | LIGHTS | `ic_light` | FOCUS | toggle lights / sleep |
-| 150° | (105,307) | MEDS | `ic_med` | DANGER | give medicine (disabled unless sick) |
-| 210° | (105,159) | STUDY | `ic_study` | FOCUS | close menu, scroll to STUDY |
+- **Disabled** buttons are drawn at opa 110 with MUTE labels; a tap shakes them and the hub shows the reason.
+- **Hub:** Ø104 YELLOW + 3 px INK, "Care" M20 at (233,219) and `g_close` ×2 INK at (233,251).
+- **Open animation:** items pop 0.6 → 1.0 (overshoot, 220 ms, 30 ms stagger).
 
-- Disabled items render at opa 90 with a MUTE label; tapping one shakes it (±6 px, 3×) and the hub shows the reason (`Too sleepy`, `Not sick`, `Asleep`).
-- Centre hub: Ø 104 SURF_HI; "CARE" unscii16 at (233,217); `g_close` ×2 DIM at (233,251). Tap the hub to close.
-- Open animation: backdrop fade 150 ms; items pop from zoom 0.6 → 1.0 (`lv_anim_path_overshoot`, 220 ms, 30 ms stagger clockwise from FEED).
+### 4.3 FEED pantry (overlay): `screen_feed.png`
+- Shop disc. Six Ø92 slots at radius 142, angles −90, −30, 30, 90, 150, 210 (centres (233,91), (356,162), (356,304), (233,375), (110,304), (110,162)). Each slot holds an item ×3 at (cx, cy−4) and a count badge (34×22 INK pill, "x5" M14 PAPER) at (cx+31, cy+33).
+- Empty slots use PAPER3 fill, item at opa 90 and "x0".
+- **Order:** best-owned first, by dishes (soup, pie, salad, jam) then raw (carrot, strawberry, apple, turnip, pumpkin). Show the first 6 with count > 0, then fill the rest with zero-count staples.
+- The selected slot gets a 4 px RED border.
+- **Hub:** Ø150 PAPER. Name M16 at (233,189), effect M12 TXT_DIM at (233,211), an **Eat** pill 96×40 RED at (233,247), and "tap a dish" M12 at (233,285).
+- Eat → close → eat animation (§5).
 
-### 4.3 FEED picker (overlay): `screen_feed.png`
-4 food bubbles, each Ø 116 on a radius-138 ring: Sunberry −135° (135,135), Rice Bun −45° (331,135), Puff Cake 45° (331,331), Star Cookie 135° (135,331). Each has SURF fill, 3 px STROKE border (FOCUS when selected), food ×4 at (cx, cy−12) and a price at (cx, cy+34) ("FREE" in BREAK, or `ic_coin` + number in FOCUS).
-The two-step flow is: tap a food to select it, and the hub (Ø 120, SURF_HI) shows the name (Montserrat14) at y 203 and the effect (Montserrat12 DIM) at y 223, plus an **EAT** pill
-80×34 in FOCUS with "EAT" unscii16 INK at (233,260). With nothing selected, the hub shows "FEED" and the coin balance. Unaffordable foods are drawn at opa 90; tapping one shakes it and shows `Need {n} coins`.
-Tapping EAT closes the overlays and plays the eat animation (§5).
+### 4.4 GARDEN (tile 2): `screen_garden.png`, `screen_plant.png`, `screen_garden_rain.png`
+- **Scene:** Field. Title "Garden" M20 at (233,62). Weather icon `ic_sun`/`ic_cloud`/`ic_rain` ×2 at (151,64). Coin pill 100×26 at (233,95).
+- **6 plots** at (130,204), (233,204), (336,204), (130,296), (233,296), (336,296). Each plot:
+  - a 92×40 SOIL rounded rect (radius 14, 3 px INK) with 3 SOIL_DARK furrow dashes 16×4;
+  - a crop sprite ×3 with centre (px, py−24), so the soil line of the sprite (row 21) sits on the plot;
+  - an empty plot shows a Ø36 PAPER "+" button at (px, py−26).
+- **Badge** (Ø30 PAPER, 2 px border) at (px+38, py−50) with an icon ×1:
+  - `ic_drop` (BLUE border) = needs water
+  - `ic_sparkle` (YELLOW border) = ripe
+  - `ic_warn` = wilting
+- **Plot tap:**
+  - empty → seed picker
+  - growing → water it (`bun_water` plays on Home next time; here a raindrop burst over the plot)
+  - ripe → harvest (+crop to the pantry, sparkle, item flies to the coin pill)
+  - wilted → revive (water)
+- **Toolbar** (Ø60 buttons, icons ×2): WATER ALL at (165,364), HARVEST ALL `ic_play` (basket) at (233,370), MARKET at (301,364).
+- **Seed picker** (overlay): four Ø112 bubbles at radius 140, angles −135 carrot, −45 turnip, 45 pumpkin, 135 strawberry. Each bubble has the packet ×2 at (cx, cy−16), `ic_coin` + price M14 at y cy+28, and grow time M12 at cy+44. The selected one gets a RED border.
+  The hub (Ø128 PAPER) shows "Carrot seeds" M16 at y 199, "ready in 30 min" M12 at y 219, and a **Plant** pill 96×40 GREEN at y 255. Unaffordable seeds are drawn at opa 110 with the shake response.
+- **Study rain** (`screen_garden_rain.png`): shown on the Garden after a focus session (or live when the user is on this tile).
+  - 2 `gm_cloud_big` ×2 at (150,140) and (316,128);
+  - about 20 `gm_raindrop` ×2 falling 60 px/s for 3 s;
+  - the chip "Study rain! +1 growth" (`ic_rain`, BLUE) at y 360.
 
-### 4.4 PLAY: "Glowbug Catch" (overlay): `screen_play.png`, `screen_play_result.png`
-- Full-ring countdown: `lv_arc` Ø 444, width 8, TRACK; the BREAK indicator shrinks from 270° clockwise over **20 s**.
-- HUD: `ic_glowbug_0` ×2 at (203,64) + "x 7" unscii16 at (247,64); seconds left Montserrat14 DIM at (233,92).
-- Pet ×3 at (233,370) cheering. It shows `happy` for 400 ms after every catch, otherwise idle.
-- Glowbugs: ×4 sprites (64 px) with a Ø 70 halo (FOCUS opa 28), and wing frames 0/1 alternate every 150 ms. They spawn at random spots inside r ≤ 150 of (233,215), at least 80 px from other bugs and the HUD. One spawns every 700 ms, with at most 3 alive. Each lives 1600 ms, dropping to 900 ms by the end, and fades out over its last 300 ms. Hit radius 44 px. A catch shows a sparkle ×3 at the spot for 300 ms with a short "pip" sound.
-- The result card is a circle Ø 380, SURF with a 3 px STROKE border. It shows pet `happy` ×4 at (233,128), the title at (233,210) (`GREAT CATCH!` for ≥ 10, `NICE!` for 5–9, `GOOD TRY!` below that) in FOCUS, and "`{n} glowbugs`" in Montserrat20 at (233,244).
-Below that are the rewards at y 280 (`ic_heart` +happy, `ic_coin` +coins), then the buttons AGAIN (SURF_HI, 120×56 at x 103..223, y 318) and DONE (BREAK fill, INK text, x 243..363).
+### 4.5 MARKET (overlay): `screen_market.png`, `screen_market_buy.png`
+- **Header:** awning, plus a title pill "Market" 140×44 PAPER at (233,70).
+- **Tabs:** Sell / Buy, 108×36 pills at (179,150) and (289,150); active YELLOW, inactive PAPER with TXT_DIM text.
+- **Grid:** 2×3 cards, 122×58, radius 14, at x ∈ {107, 237}, y ∈ {180, 246, 312}; scroll vertically if there are more.
+  - **Sell card:** item ×2 at (x+28, cy), "x8" M14 TXT_DIM at (x+56, y+19), coin + price M16 at (x+64.., y+40). Tap = sell 1; long-press = sell all of that item.
+  - **Buy card:** seed packet ×2 or decor ×1 at (x+30, cy), coin + price at x+70. Locked items show `ic_lock` + "Lv 5".
+- **Footer:** Sell tab = "Sell all +94" pill 150×40 GREEN at (233,396). Buy tab = coin balance pill at (233,395).
+- **Buy list:** seeds ×4, then decor `dc_sunflower 40`, `dc_birdhouse 60`, `dc_scarecrow 90`, `dc_gnome_pot 50` (flower pot), `dc_lamp 120` (Lv 5), `dc_fence 30`.
 
-### 4.5 STUDY (tile 2), the headline feature: `screen_study_*.png`
+### 4.6 KITCHEN (overlay): `screen_kitchen.png`, `screen_cooking.png`
+- **Scene:** Paper with tablecloth. Title "Kitchen" M20 at (233,146). `gm_pot_big` ×3 at (233,222). **Cook** pill 110×42 RED at (233,300).
+- **Recipe bubbles:** four Ø96 bubbles at radius 138, angles −135 soup, −45 salad, 45 pie, 135 jam. Each bubble has the dish ×2 at (cx, cy−14) and an ingredient row (item ×1 + count M12, which turns RED when lacking) at y cy+24. Missing recipes are drawn at opa 110.
+- **Cook flow:** the pot steams (3 white wisps bob) for 2 s. Then a full-screen `bun_cook` ×3 at (233,200) with 4 sparkles and the chip "{Dish} is ready!", then back to Kitchen.
+
+| Recipe | Needs | Dish | Effect when eaten |
+|---|---|---|---|
+| Carrot Soup | 2 carrot | `it_soup` | hunger +45, happy +10 |
+| Garden Salad | 1 carrot + 1 turnip | `it_salad` | hunger +30, energy +15, health (cures "weak") |
+| Pumpkin Pie | 1 pumpkin + 1 apple | `it_pie` | hunger +40, happy +35, weight +3 |
+| Jam Toast | 3 strawberry | `it_jam` | hunger +20, happy +30 |
+
+Raw foods:
+| Food | Effect |
+|---|---|
+| carrot | hunger +15 |
+| turnip | hunger +18 |
+| strawberry | hunger +8, happy +8 |
+| apple | hunger +12, happy +4 |
+| pumpkin | hunger +25 |
+
+Eating raw food twice in a row gives "Again?" (happy −2). Cooked food never does. The design intent is that dishes are clearly better.
+
+### 4.7 Mini-games (overlays; one small moving sprite set each). Timer ring = rim arc radius 219, width 9.
+**A. Carrot Catch** (`screen_game_catch.png`), 30 s:
+- Scene: game hills (233,800) r 440. Score pill 120×32 at (233,62): `it_carrot` ×1 + "x 12".
+- The `gm_basket` ×3 (120×72) sits at y 356 and follows the finger's x (drag), clamped to x 120–346.
+- Up to 3 `it_carrot` ×2 fall from y 70 at 120–220 px/s (speeding up), spawning every 700 ms. A `gm_bug` ×2 spawns 1 in 5.
+- Catching a carrot = +1 with a "catch" sound and a sparkle; catching a bug = −2 with a shake.
+- Timer ring ORANGE.
+
+**B. Turnip Pull** (`screen_game_pull.png`), 5 rounds:
+- Scene: game hills (233,740) r 440, plus a soil mound circle (233,520) r 150.
+- Meter: an arc at radius 173, width 12, from 202° to 338°, PAPER3. A green zone of 20° (which shrinks by 3° per round) sits at a random spot.
+- The needle (Ø28 RED + 3 px INK) sweeps back and forth at 90°/s, getting faster each round. Tap anywhere to stop it.
+- Hit: the turnip pops (`gm_turnip_pull_0` → `_1`, hop 20 px) and the round pip goes GREEN. Miss: the turnip shakes.
+- Turnip ×4 at (290,310); `bun_happy` ×2 at (150,300) during play, `bun_harvest` on a hit.
+- "Pull!" M20 at (233,120). Five Ø12 pips at y 148.
+
+**C. Apple Shake** (`screen_game_shake.png`), 15 s:
+- Scene: game hills (233,790) r 440. `gm_tree` ×3 at (233,196); it swaps to `gm_tree_shake` for 120 ms on each shake.
+- Banner pill 216×34 YELLOW "Shake the board!" at (233,57). Tapping the tree also counts, at half strength.
+- 5 apples (`it_apple` ×2) hang in the crown. Each shake detected by the IMU (> 1.8 g) drops 1–2 of them, and new ones regrow every 1 s. They fall at 300 px/s into `gm_basket` ×2 at (233,356), with the counter pill at (233,410).
+- Timer ring RED.
+
+**Result card** (`screen_game_result.png`):
+- YELLOW disc with sunburst wedges (FFE27A).
+- A Ø340 PAPER card holding `bun_harvest` ×2 at (233,140), a title M24 at (233,222), a sub-line M16 at (233,252), and a rewards row at y 286 (crop / heart / coin).
+- Buttons: Again (PAPER) and Done (GREEN), 112×48 at (171,340) and (295,340).
+- Titles: `Great haul!` for ≥ 10, `Nice picking!` for 5–9, `Good try!` below that.
+- Rewards: crops = count caught (Catch → carrots, Pull → turnips (hits), Shake → apples); happy + min(30, 3×n); coins + n/3; energy −10.
+
+### 4.8 STUDY (tile 3): `screen_study_*.png`
 | Element | Spec |
 |---|---|
-| Progress ring | `lv_arc` Ø 444 (r 222), width 14, track TRACK (full 360°), indicator from 270° clockwise = elapsed fraction of the current phase; colour by mode. No knob part. |
-| Comet head | at the indicator end, radius 215: Ø 30 glow (mode colour, opa 60) + Ø 18 mode colour + Ø 8 TEXT core |
-| Cycle pips | 4 × Ø 10 at y 46, x = 206 + 18·i. Done = FOCUS filled; current = FOCUS 2 px ring + opa 70 fill (pulses); upcoming = STROKE |
-| Mode label | unscii16 at (233,72): `READY?` DIM · `FOCUS` FOCUS · `PAUSED` DIM (blinks 1 Hz) · `BREAK` BREAK · `LONG BREAK` LONG |
-| Pet | ×4 at (233,154). READY = idle, FOCUS = `study_0/1` (800 ms each, bulb rays), PAUSED = `idle_1`, BREAK = `eat_0/1` slow (snack time), LONG BREAK = `sleep_0/1` |
-| Time | digit sprites ×5 at centre (233,252), "MM:SS" remaining. TEXT; MUTE while paused (blinks with the label) |
-| Sub-line (y 305) | READY: preset chip 140×30 SURF + 2 px STROKE, "25 / 5 • x4" Montserrat14 DIM, tap cycles presets. FOCUS/PAUSED: `Session 2 of 4`. BREAK: `Stretch & sip water` (rotate: `Look far away for 20 s`, `Roll your shoulders`). LONG: `4 sessions done!` |
-| Controls (y 352) | Reset Ø 60 SURF + 2 px STROKE at x 145 (`g_reset` ×2 DIM). Primary Ø 76 at x 233, filled in the mode colour, with `g_play`/`g_pause` ×3 INK. Skip Ø 60 at x 321 (`g_skip` ×2 DIM) |
-| Today line (y 400) | `ic_flame` ×1 at x 167 + streak Montserrat16 TEXT + "• 50 min today" Montserrat14 DIM |
-| Page dots | y 426, active = 2 |
+| Scene | Paper disc |
+| Ring (rim) | `lv_arc` radius 219, width 12, TRACK full circle; indicator from 270° clockwise = elapsed fraction. Colours: **FOCUS = RED** (tomato), **BREAK = GREEN**, **LONG = BLUE**; paused = mode colour at opa 120 |
+| Knob | Ø22 mode colour + 4 px PAPER border at radius 213 on the indicator end |
+| Pips | 4 × Ø12 at y 52, x = 206 + 18·i, 2 px INK. done = RED fill, current = `F7B3AD`, todo = PAPER3 |
+| Label | M20 at (233,80): `Ready to focus?` (TXT_DIM), `Focus` RED, `Paused` (blinks), `Break` GREEN, `Long break` BLUE |
+| Pet | ×2 at (233,160): idle / `study_0/1` (800 ms) / `idle_1` paused / `eat_0/1` break / `sleep_0/1` long |
+| Time | digits ×3 INK at (233,252), "MM:SS"; MUTE when paused |
+| Sub-line (y 300) | idle: preset chip 148×32 PAPER2 "25 / 5 • x4" (tap cycles 25/5×4 → 50/10×2 → 15/3×4 → Custom). focus: `ic_garden` ×1 + "Session 2 of 4 • growing". break: tips. long: "4 sessions done!" |
+| Controls (y 346) | reset Ø60 (147) `g_reset` INK; primary Ø76 (233) in the mode colour + 3 px INK, `g_play`/`g_pause` ×3 PAPER; skip Ø60 (319) `g_skip` INK |
+| Today (y 394) | `ic_flame` ×1 + streak M16 + "• 50 min today" M14 TXT_DIM |
+| Dots | y 422, on-paper style, active = 3 |
 
-**Timer state machine** (`TimerState`: IDLE, FOCUS, PAUSED, BREAK, LONG_BREAK, DONE):
-- IDLE → (▶) FOCUS. FOCUS ⇄ (❚❚/▶) PAUSED. Reset (↺) from FOCUS/PAUSED goes to IDLE. If ≥ 5 min had elapsed, the pet shows `sad` for 3 s, `Next time!` appears, and happy −3. There are no other penalties.
-- FOCUS end → DONE overlay (4 s, or tap) → BREAK. Every `longEvery`-th session it goes to LONG_BREAK instead. Breaks auto-start when "Auto breaks" is on (default); otherwise it waits in IDLE showing the break preset.
-- BREAK/LONG end → chime → IDLE with the next session index (focus never auto-starts). After a long break the cycle pips reset.
-- Skip (⏭): in FOCUS it asks for confirmation ("Skip session? No rewards" with Skip/Keep). In BREAK it ends the break.
-- Time base is RTC epoch seconds (`phaseEndEpoch`), so the timer survives page switches, screen sleep and reboot (resumes if not yet expired, otherwise completes on boot).
-- **Presets** (tap chip): `25/5 x4` (default) → `50/10 x2` → `15/3 x4` → `Custom` (values from Settings). Long break = Settings value (default 15).
+The timer state machine is unchanged from v1 (IDLE / FOCUS / PAUSED / BREAK / LONG_BREAK / DONE; RTC `phaseEndEpoch`; auto breaks; focus never auto-starts; skip asks to confirm).
 
-**SESSION DONE overlay** (`screen_study_done.png`): full ring in FOCUS, sparkles (`ic_sparkle` ×3/×2 at (92,190), (374,176), (84,276), (384,270), (128,120), (338,118)) twinkling at random 300 ms,
-"SESSION DONE!" unscii16 FOCUS at (233,80), pet `happy` ×4 hopping at (233,170), the session length digits ×3 FOCUS at (233,266),
-and a rewards pill 240×40 SURF at (233,322): "+25 XP" XP colour, `ic_coin` "+5" FOCUS, `ic_heart` "+10" HAPPY. Below it is the button "BREAK 5:00" (180×52, BREAK, unscii16 INK) at (233,382). Plays the "level" jingle.
-When a set completes (session == longEvery) it also shows a `ic_trophy` toast: `Set complete! +20 XP +10 coins`.
+**SESSION DONE overlay** (`screen_study_done.png`):
+- Sky disc with hill circle (233,765) r 440 and the full RED ring.
+- `gm_sun_big` ×2 at (330,116); `gm_cloud_big` ×2 at (140,110) with 4 raindrops falling.
+- "Session done!" M24 at (233,64). `bun_harvest` ×3 hopping at (233,198).
+- Rewards pill 264×40 at (233,320): "+25 XP" BLUE, coin "+5", `ic_rain` "watered".
+- **Break 5:00** pill 176×48 GREEN at (233,374). Plays `SND_FOCUS_DONE`.
 
-### 4.6 STATS (tile 0): `screen_stats.png`
-Vertical scroll container (clip to circle; content padding 36 top). The first screen:
-- Pet ×3 (current pose) at (233,86); nickname unscii16 TEXT at (233,146); `Lumbit • Teen • Day 3` Montserrat14 DIM at (233,167).
-- XP bar: 240×12 at x 113, y 182, radius 4, TRACK / XP fill; caption Montserrat12 DIM at (233,207): `230 / 400 XP • adult in ~1 day` (or `max level` as an adult).
-- 6 tiles (2 cols × 3 rows), each 128×50 radius 14 SURF, at x ∈ {103, 237} and y ∈ {226, 282, 338}. Each has an icon ×2 at (x+22, y+25), a value in Montserrat20 TEXT at (x+42, y+18) and a label in Montserrat12 DIM at (x+42, y+37):
-  `ic_timer` focus total "12h 30m" · `ic_flame` study streak "5 days" · `ic_heart` care score "86%" · `ic_trophy` sessions "42" · `ic_food` weight "14 g" · `ic_sick` times sick "0".
-- Scroll down: "CARE LOG" unscii16, then the last 8 events as rows (Montserrat14), e.g. `14:02  Ate Rice Bun`, `13:30  Focus 25 min`, `09:10  Cleaned up`, `Yesterday  Got sick`. Then "TODAY": focus minutes, sessions, best streak, coins earned. Then "PAST PETS": name, form, days lived, and how it left ("evolved / wandered off / reset").
-- Page dots y 444, active = 0 (dots stay fixed, they are not part of the scroll).
+### 4.9 STATS (tile 0): `screen_stats.png`
+Paper disc, vertically scrollable (dots fixed).
+- **Top:** pet ×2 (`happy` when stats are good) at (233,106); name M24 at (233,178); "Grown bunny • Day 12 • Lv 6" M14 TXT_DIM at (233,200).
+- **XP bar:** 240×12 at (113,212), PAPER3 + 2 px INK, GREEN fill; caption M12 at (233,236).
+- **Tiles:** 2×3, 120×42, radius 14, PAPER2 + 2 px INK, at x ∈ {111, 235}, y ∈ {252, 298, 344}. Each has an icon ×1 at (x+20, cy), a value M16 at (x+36, y+14) and a label M12 at (x+36, y+30).
+  Tiles: focused (`ic_timer`), streak (`ic_flame`), harvested (`it_carrot`), dishes (`ic_kitchen`), care score (`ic_heart`), sessions (`ic_trophy`).
+- **Scroll sections** below:
+  - "Garden log": the last 8 events, e.g. `14:02 Harvested 3 carrots`, `13:30 Focus 25 min`.
+  - "Pantry": item ×1 + counts in a 4-col grid.
+  - "Decor": owned decor ×1 with "Place L/R" buttons.
+  - "Past bunnies".
+- Dots y 446, active = 0.
 
-### 4.7 SETTINGS (tile 3): `screen_settings.png`, `screen_settings_reset.png`
-Title "SETTINGS" unscii16 at (233,60). Scroll list x 83, w 300, from y 88; rows h 60, radius 16, SURF, 8 px gap, scroll snap to row starts, 30 px bottom fade (black gradient), scrollbar hidden.
-Each row has an icon ×2 at (x+26, cy) and a label in Montserrat16 TEXT starting at x+50. The control types are:
-- Slider (label above at y+18, track 230×8 at y+36, BREAK/FOCUS indicator, Ø 22 TEXT knob)
-- Switch (60×30, BREAK on / TRACK off)
-- Stepper (Ø 40 SURF_HI `g_minus` and `g_plus` ×1 at x 263 / 361, value Montserrat14 at x 312)
+### 4.10 SETTINGS (tile 4): `screen_settings.png`, `screen_settings_reset.png`
+- Paper disc. "Settings" M20 at (233,64).
+- **Rows:** 300×58 at x 83, from y 90, step 66; PAPER2 + 2 px INK, radius 16; icon ×1 at x 109; label M16 at x 133.
+- **Bottom fade:** 34 px PAPER gradient above y 422 (the only gradient: small and static).
+- **Controls:**
+  - slider: 226×10 track (PAPER3 + INK), YELLOW fill, Ø22 PAPER knob with 3 px INK;
+  - switch: 60×30, GREEN on / PAPER3 off, Ø22 knob;
+  - stepper: Ø38 PAPER `g_minus`/`g_plus` INK at x 263/361, value M14 at x 312.
 
 | # | Row | Icon | Control | Range / default |
 |---|---|---|---|---|
-| 1 | Brightness | `ic_sun` | slider | 1–5 → 20/40/60/80/100 %, default 3 |
+| 1 | Brightness | `ic_sun` | slider | 1–5, 3 |
 | 2 | Sound | `ic_note` | switch | on |
-| 3 | Focus | `ic_timer` | stepper | 5–90 min, step 5, 25 |
-| 4 | Break | `ic_sleep` | stepper | 1–20 min, 5 |
-| 5 | Long break | `ic_flame` | stepper | 5–40 min step 5, 15 |
-| 6 | Long every | `ic_coin` | stepper | 2–6 sessions, 4 |
+| 3 | Focus | `ic_timer` | stepper | 5–90 step 5, 25 |
+| 4 | Break | `ic_sleep` | stepper | 1–20, 5 |
+| 5 | Long break | `ic_flame` | stepper | 5–40 step 5, 15 |
+| 6 | Long every | `ic_coin` | stepper | 2–6, 4 |
 | 7 | Auto breaks | `ic_play` | switch | on |
-| 8 | Name | `ic_heart` | tap = next name from the list | random |
-| 9 | Reset pet | `ic_warn` | danger row (`3A1020` fill, 2 px DANGER border): **hold 3 s**, and a darker `6A1A30` bar fills left→right while holding; then a confirm dialog "Start over with a new egg?" with Cancel/Reset | — |
-| — | footer | — | Montserrat12 MUTE `Lumbit v1.0 • ESP32-S3` | — |
-Changing rows 3–6 updates the "Custom" preset (and the active preset if it is Custom).
+| 8 | Name | `ic_heart` | tap = next name | Tuffet |
+| 9 | Reset | `ic_warn` | **hold 3 s**: `FBD9D4` row, 3 px RED border, `F6A79E` fill grows L→R; then a confirm dialog | — |
+| — | footer | — | M12 TXT_DIM `Tuffet's Garden v2.0 • ESP32-S3` | |
 
-### 4.8 HATCH (overlay, stage 0): `screen_hatch.png`
-"GLOW EGG" unscii16 FOCUS at (233,92). A glow circle Ø 220 FOCUS opa 16 at (233,210) sits behind the egg ×5 at (233,210), with a shadow at (233,290).
-The egg wobbles `egg_0` ↔ `egg_1` every 400 ms (faster when tapped). At ≥ 70 % progress it shows `egg_crack`. Copy: `Something's moving inside!` (Montserrat16) / `Tap to keep it warm` (14 DIM).
-Progress bar 160×10 at y 384 (TRACK/FOCUS). Hatch sequence: `egg_hatch` for 600 ms, then a full-screen TEXT flash fading over 300 ms, then baby `happy` + sparkles + "IT'S A PIPLI!" + `Say hi to {N}` → Home.
-
-### 4.9 EVOLVE (overlay): `screen_evolve_flash.png`, `screen_evolve.png`
-16 ray wedges (8° wide, radius 230, white opa 22 during the flash and FOCUS opa 26 on reveal) rotate at 20°/s.
-1) 0–3.5 s: the old form ×5 at (233,200) as a TEXT silhouette, swapping with the new form's silhouette at 300 → 150 → 80 ms intervals. Copy: "WHAT?!" unscii16 at (233,330) and `{N} is evolving!` Montserrat16 DIM at (233,358).
-2) White flash for 200 ms.
-3) The new form `happy` in full colour with sparkles, a glow circle and "CONGRATS!" FOCUS. Then `{N} grew into` (Montserrat16) and the species in XP colour (unscii16 at (233,384)). Tap continues.
-
-### 4.10 ALERT dialog (overlay): `screen_alert.png`
-Backdrop black opa 140. A circle panel Ø 372 SURF with a 3 px border in the alert colour holds: pet ×3 at (233,118) (sad/sick) with `ic_warn` ×2 at (307,96); title unscii16 (≤ 15 chars) at (233,182); body Montserrat14 TEXT with 4 lines max, centre y 214 + 20·i;
-the primary pill 180×56 (radius 28) at y 310; and a caption Montserrat12 DIM at (233,386).
-Uses:
-- neglect 12 h / 36 h: `{N} NEEDS YOU` / `…may wander off to find a cozier home.` / `CARE NOW` → CARE
-- runaway: border MUTE, egg ×3, `{N} WANDERED OFF` / `{N} went looking for a cozier home. It left a Glow Egg behind for you.` / `NEW EGG`
-- reset confirm
-- skip session confirm (two pills 120×56)
-
-### 4.11 Care animations on Home (`screen_eat.png`, `screen_clean.png`)
-- **Eat**: food ×3 at (325,262), beside the mouth. The pet alternates `eat_0`/`eat_1` every 250 ms for 6 chomps while the food goes `_0` → `_1` → `_2` → hidden every 2 chomps. Then `happy` for 800 ms, an `ic_heart` ×2 pops at (141,158) and floats up 40 px while fading, and the chip shows feedback.
-- **Clean**: `ic_sponge` ×4 sweeps from x 60 → 406 at y 276 over 1.2 s, bobbing ±6 px. Poops it passes vanish with an `ic_sparkle` ×2 burst. Then the pet is `happy` and the chip reads `So fresh!`.
-- **Medicine**: `ic_med` ×3 flies to the mouth (400 ms), followed by `eat_0` ×2, then `sick` → `happy` and `Feeling better!` (or `One more dose...`).
-- **Lights**: a 300 ms fade to the lights-off look, chip `Good night!`. Lights on fades back, and the pet `blink`s twice.
-- **Pet tap**: `happy` hop (y −12 px, 180 ms ease-out, back 180 ms) and a heart pop.
-- **Refusal** (fed while full, or medicine while healthy): the pet shakes its head (x ±4 px, 3×), chip `No thanks!`.
+### 4.11 Dialogs & moments
+- **ALERT** (`screen_alert.png`):
+  - Backdrop opa 150; Ø372 PAPER circle with a 4 px RED border.
+  - Pet ×2 at (233,116); title M20 RED at (233,190); body M14 INK in ≤ 4 lines from y 220 (step 20).
+  - Primary pill 180×52 at (233,322); caption M12 at (233,370).
+  - Uses: neglect 12 h/36 h ("{N} needs you"), the leaves dialog, reset confirm, skip-session confirm (two pills 120×52).
+- **LEAVES** (gentle run-away at 48 h): border MUTE, `kit_idle_0` ×2.
+  - Copy: "{N} went to stay at Grandma's farm for a while. A new kit has arrived to look after your garden!" Button "Meet the kit".
+  - The garden, pantry, coins and decor are **kept**.
+- **GROW UP** (`screen_growup.png`):
+  - Sky disc with 12 light wedges (`C9ECFC`) and a hill. `bun_happy` ×3 at (233,196) with sparkles.
+  - Card 280×76 at (233,356): "Tuffet grew up!" M24 / "She earned a gardener's straw hat" M14.
+  - Sequence first: 3 s of `kit_idle_0` ↔ `bun_idle_0` silhouettes (recolour PAPER) at accelerating intervals, then a flash, then the reveal. Plays `SND_GROW`.
+- **WELCOME** (first boot, `screen_welcome.png`): Meadow, `kit_happy` ×3, card 300×84 at (233,370): "Meet Tuffet!" / "A little garden bunny kit." / "Tap to say hi" (RED). Then Home.
 
 ---------------------------------------------------------------------------------------------------
-## 5. Pet animation timing
-| Pose set | Frames | Timing |
+## 5. Animation timing
+| Set | Frames | Timing |
 |---|---|---|
-| idle | `idle_0` ↔ `idle_1` | 500 ms each; insert `blink` (120 ms) every 3–5 s (random) |
-| happy | `happy` + hop | 2 hops × 360 ms |
-| sad | `sad` | static; every 4 s show `idle_1` for 300 ms (sigh) |
-| sleep | `sleep_0` ↔ `sleep_1` | 1000 ms each + floating zzz |
-| eat | `eat_0` ↔ `eat_1` | 250 ms |
-| study | `study_0` ↔ `study_1` | 800 ms (page flip) |
-| sick | `sick` | static; shiver x ±2 px for 200 ms every 2 s |
-| egg | `egg_0` ↔ `egg_1` | 400 ms (200 ms when tapped) |
-Use one `lv_timer` (50 ms) as an animation clock, and only call `lv_img_set_src` when the frame changes.
+| idle | `idle_0` ↔ `idle_1` | 500 ms each; `blink` 120 ms every 3–5 s |
+| happy | `happy` + hop 12 px | 2 × 360 ms |
+| sad | `sad` | static; every 4 s a 300 ms `idle_1` |
+| sleep | `sleep_0` ↔ `sleep_1` | 1000 ms + `ic_zzz` floats (×2 at (316,132), ×1 at (346,100); rise 30 px and fade over 2 s) |
+| eat | `eat_0` ↔ `eat_1` | 250 ms × 6 chomps; the item ×2 sits at (300,250) and shrinks in steps (hide after the 6th) |
+| study | `study_0` ↔ `study_1` | 800 ms |
+| sick | `sick` | static; shiver ±2 px every 2 s |
+| water | `water` | 2 s; 3 `gm_raindrop` ×1 drip from the spout at (+90,+40) relative to the pet centre |
+| harvest | `harvest` + hop | 1.2 s |
+| cook | `cook` | 2 s (steam wisps are in the sprite) |
+| bath | `happy` while `ic_bath` ×2 bubbles rise around the pet | 1.5 s; mud splats fade out |
+Use the single 50 ms animation clock and swap `src` only when the frame changes.
 
 ---------------------------------------------------------------------------------------------------
 ## 6. Game rules
 
-All stats are floats 0–100 unless noted. Decay runs on a 1-minute tick: `stat -= rate_per_hour/60 × FAST`.
-Elapsed time comes from the RTC epoch. On boot, apply missed time **capped at 8 h** of decay (gentle) and simulate poops/sickness for that window.
+Stats are floats 0–100 on a 1-minute tick (`× FAST`). Elapsed time comes from the RTC; catch-up on boot is **capped at 8 h** of pet decay. Crops use real time with **no cap** (they just stop at ripe and wilt gently, see below).
 
-| Stat | Start | Awake decay | Asleep | Notes |
+| Stat | Start | Awake | Asleep | Notes |
 |---|---|---|---|---|
-| hunger (fullness) | 70 | −4 /h | −1.5 /h | 0 = starving |
-| happy | 70 | −3 /h; −1 /h extra per poop on screen; ×2 when sick | −1 /h | |
-| energy | 80 | −5 /h | **+15 /h** | at 0 with lights on: the pet dozes off on its own (lights stay on, happy −5) |
-| hygiene | 100 | −1 /h; −2 /h per poop | same | −15 instantly when a poop appears |
-| weight (g) | 5 baby / 12 teen / 22 adult | | | ≥ 1.5× base = chubby (energy decay ×1.25); ≤ 0.7× base = thin (happy decay ×1.25) |
-| careScore | 50 | each hour moves 10 % toward avg(hunger,happy,energy,hygiene) | | −8 per care mistake |
-| xp, coins | 0 | | | coins capped at 999 |
+| hunger | 70 | −4/h | −1.5/h | |
+| happy | 70 | −3/h (−1/h extra per mud splat; ×2 sick) | −1/h | |
+| energy | 80 | −5/h | +15/h | 0 while awake → dozes off, happy −5 |
+| hygiene | 100 | −1/h; −2/h per splat | same | gardening (each harvest or water-all) −3 |
+| weight (g) | kit 300, grown 900 | | | treats/dishes raise it; games lower it; displayed only |
+| care | 50 | hourly 10 % toward avg(hunger,happy,energy,hygiene) | | −8 per care mistake |
 
-**Foods**
-| Food | Sprite | Cost | Effect | Notes |
+- **Mud:** a splat appears every 3–5 h awake, plus 30 % after each harvest-all. Max 3; a 4th → hygiene −15.
+- **Sickness** (hourly rolls): 3 splats for ≥ 2 h → 50 %; hygiene < 20 → 25 %; hunger = 0 for ≥ 4 h → 30 %; eating 4+ jam/pie in 2 h → tummy ache. While sick: play is locked and happy decay is ×2. **Meds** cure it (2 doses after 12 h).
+- **Care mistakes / neglect / leaving:** as v1 (warnings at 12 h and 36 h, she leaves at 48 h with the gentle copy in §4.11). There is no death; the farm is kept.
+
+**Garden** (6 plots; 4 start unlocked, plots 5 and 6 unlock at Lv 3 and Lv 6):
+| Crop | Seed cost | Grow time (planted → ripe) | Sell | Stages |
 |---|---|---|---|---|
-| Sunberry | `food_berry_*` | free | hunger +25, happy +2, weight +1 | |
-| Rice Bun | `food_bun_*` | free | hunger +40, energy +5, weight +2 | 50 % chance of a poop 45 min later |
-| Star Cookie | `food_cookie_*` | 5 coins | happy +20, hunger +10, weight +2 | treat |
-| Puff Cake | `food_cake_*` | 12 coins | happy +35, hunger +15, weight +4 | treat |
-- If hunger ≥ 95, meals are refused ("No thanks!"). 3 treats within 2 h → stomach ache (`sick`, reason "too many sweets").
-- Feeding a meal gives +1 XP.
+| Carrot | 2 | 30 min | 3 | seeded → `_1` at 15 % → `_2` at 50 % → `_3` at 100 % |
+| Turnip | 3 | 1 h | 6 | same |
+| Strawberry | 6 | 2 h | 9 (yields 2) | same |
+| Pumpkin | 10 | 4 h | 25 | same |
 
-**Other care**
-- Play (Glowbug Catch): happy +min(30, 3×caught), coins +caught/3, energy −10, hunger −5, weight −1, XP +3. Needs energy ≥ 10, awake and not sick.
-- Clean: removes all poops, hygiene = 100, XP +2.
-- Pet tap: happy +2, with a 30 s cooldown.
-- Medicine: cures sickness. It takes 2 doses if sick for > 12 h. Each dose gives happy −3 (bitter!) and XP +2 when cured. Given while healthy, the pet refuses.
-- Lights off: the pet sleeps. Night is 22:00–07:00; the pet is "sleepy" from 22:00. At 07:00, if the lights are still off, it wakes on its own (no penalty).
-  If woken early with energy < 50, it is grumpy (happy −5). If the lights are left on at night for > 1 h, that counts as a care mistake.
+Apples have no plot; they come from Apple Shake and sell for 4. Dishes sell at 2× the value of their ingredients.
 
-**Poop**: one appears every 3–5 h awake (random), and none while asleep. Max 3 on screen. A 4th poop instead gives hygiene −15 and +1 "mess" counter.
+- **Water:** a plot needs water when planted and again every 50 % of its grow time. Growth only advances while the plot is "watered" (each water lasts 1/2 grow time).
+- **Wilting:** a dry plot for longer than 2 × grow time shows `crop_wilt` and pauses growth. Watering revives it with progress kept (gentle).
+- **Rotting:** a ripe crop left unharvested for 24 h wilts and yields half.
+- **Harvest:** +crop to the pantry, XP +2, happy +3, a "harvest" sound and the `harvest` pose next time Home shows.
+- **Study boosts the garden:** each completed FOCUS session **waters all plots** and **advances every growing crop by `L` minutes × 2** (so a 25-min session = +50 min of growth). A full set (every `longEvery`) also revives all wilted plots. The study rain is shown on the Garden.
+- **Coins:**
+  - selling crops/dishes;
+  - focus: +floor(L/5);
+  - games: +n/3.
+  Coins are capped at 9999.
+- **XP / level:** XP from focus (+1 per minute), harvest +2, cooking +3, games +3, care actions +1. Level n needs 100 × n XP; the level is shown in Stats.
+- **Grow up:** kit → grown at age ≥ 48 h **and** level ≥ 3 (not while asleep, sick or in FOCUS).
+- **Study rewards per session** (L minutes): XP +L, coins +L/5, happy +10, hunger −5, energy −5, garden watered + boosted. Streak/today rules are the same as v1. During FOCUS the pet's stats decay at 50 % and mud/sickness rolls pause; crops keep growing.
 
-**Sickness** (checked hourly, at most one roll per trigger):
-- poops ≥ 3 for ≥ 2 h: 50 %
-- hygiene < 20: 25 %
-- hunger = 0 for ≥ 4 h: 30 %
-- treats: see above
-While sick, the pose is `sick`, play is disabled, treats are refused, and happy decay is ×2. `timesSick++`.
+**Persistence (NVS):**
+- pet stats;
+- plots[6] {crop, plantedEpoch, growMs, wateredUntil, stage, wilted};
+- pantry counts[9] (carrot, turnip, strawberry, pumpkin, apple, soup, salad, pie, jam);
+- seeds[4];
+- decor owned bitmask + slot L/R;
+- coins, xp, level;
+- settings, timer, logs, past bunnies.
 
-**Care mistakes** (each −8 careScore, logged): hunger or happy at 0 for 60 min; sick untreated 6 h; 3 poops for 6 h; lights on at night > 1 h. Each condition counts once per occurrence.
-
-**Neglect / running away (gentle, never silent)**: `neglectHours` accumulates while (hunger = 0 and happy < 10) or (sick for > 24 h).
-- At 12 h and 36 h: ALERT dialog + warning chime + status chip.
-- At 48 h: the run-away farewell dialog. The pet record is saved to "past pets", and a new Glow Egg starts.
-- `neglectHours` resets to 0 once hunger > 30 and happy > 30 and the pet is not sick.
-- There is no death. Offline catch-up can never trigger run-away by itself (catch-up is capped at 8 h, and run-away also requires the device to have shown both warnings).
-
-**Evolution**
-| From → To | Condition |
+---------------------------------------------------------------------------------------------------
+## 7. Sound events (square-wave note patterns; respect Sound)
+| Event | Pattern |
 |---|---|
-| Egg → Pipli | 3 min after the egg appears; each tap on the egg = +3 s (max 1 tap/s) |
-| Pipli → Lumbit | age ≥ 24 h **and** xp ≥ 60 |
-| Lumbit → adult | age ≥ 72 h **and** xp ≥ 300. **Sagelume** if careScore ≥ 70 **and** focus minutes logged as a teen ≥ 150; otherwise **Dozelume** |
-- Evolution never happens while asleep, sick, or during FOCUS. It waits until the next time Home is shown.
-- XP: completed focus = +1 per minute; set bonus +20; meal +1; play +3; clean +2; cure +2.
-- Adults keep earning xp (shown as "max level", used for the trophy count).
+| tap | 2 kHz 15 ms |
+| eat | 3 rising chirps (C6 E6 G6, 60 ms) |
+| happy | 2 notes up |
+| mud | 1 low "plop" (G3 80 ms) |
+| sick | 2 notes down |
+| focus done | C5 E5 G5 C6 E6 jingle |
+| break done | 3 soft notes |
+| grow up | 8-note arpeggio |
+| warn | 3 × 880 Hz |
+| catch | 3 kHz 20 ms |
+| **plant** | 2 low notes (E4 G4, 70 ms) |
+| **water** | 4 quick descending "drips" (C7 A6 F6 D6, 30 ms) |
+| **harvest** | "pop" + rising 3 notes (G5 B5 D6) |
+| **sell / coin** | 2 high notes (B6 E7, 50 ms) |
+| **cook done** | 2-note "ding-dong" (E6 C6, 150 ms) |
+| **rain** (study done, on Garden) | 6 random high drips over 1.2 s |
+| **miss / bug** | buzz (110 Hz, 120 ms) |
+| **shake** | short noise burst (alternating 300/600 Hz, 60 ms) |
+| **game end** | 4-note fanfare |
 
-**Study rewards** (completed FOCUS of L minutes):
-- XP +L
-- coins +floor(L/5)
-- happy +10, hunger −5, energy −5
-- `todayFocusMin += L`, `todaySessions++`, `totalFocusMin += L`, `teenFocusMin += L` (if teen)
-- Every `longEvery` sessions: +20 XP, +10 coins.
-- A finished break gives energy +5.
-- During FOCUS the pet's stats decay at 50 % (it's studying with you), and poops and sickness rolls are paused.
-- **Streak**: a day counts if ≥ 1 focus session was completed. If yesterday had none, the streak resets to 0 at the first midnight rollover (`bestStreak` is kept).
-- Today counters reset at local midnight (RTC).
-
-**Persistence** (Preferences namespace `lumbit`): save all stats, stage/form, counters, settings, timer phase + `phaseEndEpoch`, care log (ring of 8), and past pets (max 5). Save every 60 s, on every action, and on phase change.
-
----------------------------------------------------------------------------------------------------
-## 7. Sound (speaker, if available; all respect Sound on/off)
-Each event is a short square-wave beep pattern:
-- tap: 1 × 2 kHz, 15 ms
-- eat: 3 rising chirps
-- happy: 2 notes up
-- poop: 1 low note
-- sick: 2 notes down
-- focus done: 5-note jingle C-E-G-C-E
-- break done: 3 soft notes
-- evolve: 8-note arpeggio
-- warning: 3 × 880 Hz
-- catch: 1 × 3 kHz, 20 ms
+New enum values: `SND_PLANT, SND_WATER, SND_HARVEST, SND_COIN, SND_COOK, SND_RAIN, SND_MISS, SND_SHAKE, SND_GAME_END, SND_GROW` (`SND_EVOLVE` → `SND_GROW`; `SND_POOP` → `SND_MUD`).
 
 ---------------------------------------------------------------------------------------------------
-## 8. Dev / QA serial commands (handled by the app handler from `devhook.h`)
-Reply `OK <detail>` or `ERR <reason>`. Commands are case-insensitive and must work on any screen.
+## 8. Dev / QA serial commands
+All v1 commands stay, with these changes:
+- `SCREEN` names: `home stats garden study settings care feed plant market buy kitchen cooking games catch pull shake result done growup alert leaves welcome reset rain`
+- `STAGE 0|1` = kit / grown
+- `EVOLVE` = run the grow-up cutscene
+- `POOP` → `MUD [n]`, `CLEAN` → `BATH`
+- `POSE` accepts `water harvest cook`
+- `FEED <item>` with item ∈ carrot turnip strawberry pumpkin apple soup salad pie jam (consumes nothing)
+
+New farm commands:
 | Command | Effect |
 |---|---|
-| `SCREEN <home\|stats\|study\|settings\|care\|feed\|play\|result\|hatch\|evolve\|alert\|runaway\|done\|reset>` | jump to a tile or open that overlay with representative data (`done` = SESSION DONE overlay) |
-| `SET <hunger\|happy\|energy\|hygiene\|weight\|xp\|coins\|care\|age_h\|neglect_h\|streak\|today_min\|sessions> <v>` | set a stat (clamped) and refresh the UI |
-| `STAGE <0-4>` | 0 egg, 1 Pipli, 2 Lumbit, 3 Sagelume, 4 Dozelume (instant, no cutscene) |
-| `EVOLVE` | run the evolution cutscene to the next stage now (branch from current rules) |
-| `HATCH` | finish the egg now (plays hatch) |
-| `POSE <idle\|blink\|happy\|sad\|sleep\|eat\|study\|sick>` | force the pet pose for 10 s |
-| `ANIM <eat\|clean\|med\|pet\|refuse>` | play that care animation |
-| `POOP [n]` / `CLEAN` | add n poops (default 1, max 3) / clean |
-| `SICK <0\|1>` | set sickness |
-| `SLEEP <0\|1>` | lights off/on |
-| `FEED <berry\|bun\|cookie\|cake>` | feed directly (ignores coins) |
-| `FAST <n>` | time multiplier for decay/age/poop/timers (1–3600). `FAST 1` = normal |
-| `TIMER <start\|pause\|resume\|reset\|skip\|done\|focus\|break\|long\|idle>` | drive the study state machine (`done` = finish the current phase now) |
-| `TIMER SEC <n>` | set the remaining seconds of the current phase |
-| `PRESET <25\|50\|15\|custom>` | choose a preset |
-| `TIME <HH:MM>` | set the RTC wall clock (test night/sleepy/midnight rollover) |
-| `ALERT <neglect\|runaway\|none>` | show the warning or run-away dialog |
-| `GAME <start\|end> [score]` | start Glowbug Catch / end it now with a score |
-| `NAME <text>` | set the nickname (≤ 8 chars, uppercase) |
-| `BRIGHT <1-5>` / `SOUND <0\|1>` | settings |
-| `STATE` | one-line JSON dump: `{"stage":2,"form":"teen","hunger":..,"happy":..,"energy":..,"hygiene":..,"weight":..,"xp":..,"coins":..,"care":..,"sick":0,"asleep":0,"poops":0,"age_h":..,"neglect_h":..,"timer":"FOCUS","remain":1094,"session":2,"today_min":50,"streak":3,"screen":"study"}` |
-| `SAVE` / `LOAD` / `RESET` | persist now / reload / new egg (+ clear stats, keep settings) |
-| `WIPE` | factory reset (all prefs) |
+| `PLANT <plot 0-5> <carrot\|turnip\|strawberry\|pumpkin>` | plant (free) |
+| `GROW <plot\|all> <stage 0-3\|wilt\|ripe>` | set a plot's stage directly |
+| `GROWMIN <plot\|all> <minutes>` | advance growth |
+| `WATER <plot\|all>` / `DRY <plot\|all>` | set watered / dry |
+| `HARVEST <plot\|all>` | harvest now |
+| `CLEARPLOT <plot\|all>` | empty plots |
+| `UNLOCK <plots n>` | number of unlocked plots (4–6) |
+| `PANTRY <item> <n>` / `SEEDS <crop> <n>` | set counts |
+| `COINS <n>` / `XP <n>` / `LEVEL <n>` | set |
+| `DECOR <name> <L\|R\|own\|none>` | give/place decor (names: sunflower fence scarecrow birdhouse gnome_pot lamp) |
+| `COOK <soup\|salad\|pie\|jam>` | cook (ignores ingredients) and play the anim |
+| `SELL <item> <n>` | sell |
+| `GAME <catch\|pull\|shake> [start\|end <score>]` | run / finish a mini-game |
+| `RAIN` | play the study-rain effect on the Garden |
+| `SKY <day\|dusk\|night\|auto>` | force the sky |
+| `STATE` | JSON also includes `"form":"kit/bun","level":..,"plots":[{"c":"carrot","s":2,"w":1,"p":0.42},...],"pantry":{..},"coins":..` |
 
 ---------------------------------------------------------------------------------------------------
-## 9. Assets (`tamagotchi/sprites.h`, generated)
-Every sprite is a `const lv_img_dsc_t spr_<name>`. Helpers:
-- `spr_pet[PET_FORM_BABY|TEEN|SAGE|DOZE][POSE_IDLE_0 … POSE_SICK]`
-- `spr_digits[10]`
+## 9. Assets (`tamagotchi/sprites.h`, generated: 128 sprites, ≈ 525 KB const flash)
+Every sprite is a `const lv_img_dsc_t spr_<name>`. Helpers: `spr_pet[PET_FORM_KIT|PET_FORM_BUN][POSE_*]` and `spr_digits[10]`.
 
-**Creatures (32×32)** come in 4 forms (`baby`, `teen`, `sage`, `doze`), each with these 12 poses:
-`idle_0 idle_1 blink happy sad sleep_0 sleep_1 eat_0 eat_1 study_0 study_1 sick` (e.g. `spr_sage_study_1`).
-The egg has 4 frames: `egg_0 egg_1 egg_crack egg_hatch`.
+**Bunny (64×64):** `kit_*` and `bun_*`, each with the 15 poses
+`idle_0 idle_1 blink happy sad sleep_0 sleep_1 eat_0 eat_1 study_0 study_1 sick water harvest cook` (`POSE_IDLE_0 … POSE_COOK`).
 
-**Icons (16×16, full colour)**:
-- `ic_feed ic_play ic_clean ic_light ic_med ic_study ic_timer ic_stats ic_settings ic_home`
-- `ic_heart ic_heart_empty ic_coin ic_zzz ic_sparkle ic_flame ic_bolt ic_drop ic_food ic_sick ic_warn ic_trophy ic_note ic_sun`
-- `ic_poop_0 ic_poop_1 ic_glowbug_0 ic_glowbug_1 ic_sponge`
+**Crops (24×24):** `crop_{carrot,turnip,strawberry,pumpkin}_{1,2,3}`, `crop_seeded`, `crop_wilt`.
 
-**UI glyphs (16×16, white, recolour)**: `g_play g_pause g_reset g_skip g_close g_check g_plus g_minus g_back g_mute`.
+**Items (20×20):** `it_carrot it_turnip it_strawberry it_pumpkin it_apple it_soup it_salad it_pie it_jam it_seed_carrot it_seed_turnip it_seed_strawberry it_seed_pumpkin`.
 
-**Foods (16×16)**: `food_berry_0..2 food_bun_0..2 food_cookie_0..2 food_cake_0..2` (`_0` whole, `_1` bitten, `_2` almost gone).
+**Icons (20×20):**
+- care/actions: `ic_feed ic_play ic_bath ic_sleep ic_med ic_kitchen ic_market ic_garden ic_water ic_seeds ic_study ic_timer ic_stats ic_settings`
+- stats & status: `ic_heart ic_heart_empty ic_coin ic_food ic_bolt ic_drop ic_sick ic_warn ic_mud ic_lock`
+- weather & sparkle: `ic_sun ic_cloud ic_rain ic_sparkle ic_star ic_zzz`
+- misc: `ic_flame ic_trophy ic_note ic_hat`
 
-**Digits (6×10, colon 2×10, white)**: `dg_0 … dg_9 dg_colon`.
+**UI glyphs (16×16, white → recolour):** `g_play g_pause g_reset g_skip g_close g_check g_plus g_minus g_back g_mute`.
 
-The pixel data totals 115 sprites and about 200 KB of flash (const). Keep `LV_IMG_CACHE_DEF_SIZE 0` (built-in images are not cached anyway).
+**Decor (32×32):** `dc_sunflower dc_fence dc_scarecrow dc_birdhouse dc_gnome_pot dc_lamp`.
+
+**Game/scene:**
+- `gm_basket` (40×24), `gm_bug` (16)
+- `gm_tree`, `gm_tree_shake` (64)
+- `gm_turnip_pull_0`, `gm_turnip_pull_1` (32)
+- `gm_sun_big` (32), `gm_cloud_big` (40×20), `gm_raindrop` (8×12)
+- `gm_pot_big` (32)
+
+**Digits (12×18, colon 4×18, white):** `dg_0..dg_9 dg_colon`.
 
 ## 10. Art pipeline
-- `art/palette.txt`: char → hex. `art/{creature,icon,food,digit}/*.txt`: one char per pixel, `.` = transparent. **These files are the source of truth.**
-- `tools/make_art.py`: the seed generator that produced the txt files (shaded primitives + face/prop stamps for creatures; hand-drawn icons, auto-outlined). Re-running it overwrites hand edits.
-- `tools/gen_sprites.py` → `tamagotchi/sprites.{h,c}`. Run after any art change: `~/.venvs/esp/bin/python tools/gen_sprites.py`.
-- `tools/preview_sprites.py [sheet|screens|all]` → `art/preview/sheet.png` + `screen_*.png` (uses `tools/artlib.py` and `tools/mockups.py`, rendering text with the real LVGL font bitmaps).
+- `art/palette.txt` + `art/{bunny,crop,item,icon,decor,game,digit}/*.txt` (one char per pixel, `.` = transparent) are the source of truth.
+- `tools/make_art.py` regenerates them from flat vector shapes (2 px auto outline, 1 px inner edges, a flat shade crescent). It **overwrites** those dirs, so edit the script rather than the txt files. `tools/make_glyphs.py` holds the UI glyphs.
+- `tools/gen_sprites.py` → `tamagotchi/sprites.{h,c}` (`LV_IMG_CF_TRUE_COLOR_ALPHA`).
+- `tools/preview_sprites.py [sheet|screens|all]` → `art/preview/` (uses `artlib.py`, `mockups.py`).

@@ -6,62 +6,71 @@
 extern "C" {
 #endif
 
-// 115 sprites, LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
+// 128 sprites, LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 // Draw with lv_img_set_zoom(img, 256*scale) + lv_img_set_antialias(img, false).
 
-// ---- creature
-extern const lv_img_dsc_t spr_baby_blink;  // 32x32
-extern const lv_img_dsc_t spr_baby_eat_0;  // 32x32
-extern const lv_img_dsc_t spr_baby_eat_1;  // 32x32
-extern const lv_img_dsc_t spr_baby_happy;  // 32x32
-extern const lv_img_dsc_t spr_baby_idle_0;  // 32x32
-extern const lv_img_dsc_t spr_baby_idle_1;  // 32x32
-extern const lv_img_dsc_t spr_baby_sad;  // 32x32
-extern const lv_img_dsc_t spr_baby_sick;  // 32x32
-extern const lv_img_dsc_t spr_baby_sleep_0;  // 32x32
-extern const lv_img_dsc_t spr_baby_sleep_1;  // 32x32
-extern const lv_img_dsc_t spr_baby_study_0;  // 32x32
-extern const lv_img_dsc_t spr_baby_study_1;  // 32x32
-extern const lv_img_dsc_t spr_doze_blink;  // 32x32
-extern const lv_img_dsc_t spr_doze_eat_0;  // 32x32
-extern const lv_img_dsc_t spr_doze_eat_1;  // 32x32
-extern const lv_img_dsc_t spr_doze_happy;  // 32x32
-extern const lv_img_dsc_t spr_doze_idle_0;  // 32x32
-extern const lv_img_dsc_t spr_doze_idle_1;  // 32x32
-extern const lv_img_dsc_t spr_doze_sad;  // 32x32
-extern const lv_img_dsc_t spr_doze_sick;  // 32x32
-extern const lv_img_dsc_t spr_doze_sleep_0;  // 32x32
-extern const lv_img_dsc_t spr_doze_sleep_1;  // 32x32
-extern const lv_img_dsc_t spr_doze_study_0;  // 32x32
-extern const lv_img_dsc_t spr_doze_study_1;  // 32x32
-extern const lv_img_dsc_t spr_egg_0;  // 32x32
-extern const lv_img_dsc_t spr_egg_1;  // 32x32
-extern const lv_img_dsc_t spr_egg_crack;  // 32x32
-extern const lv_img_dsc_t spr_egg_hatch;  // 32x32
-extern const lv_img_dsc_t spr_sage_blink;  // 32x32
-extern const lv_img_dsc_t spr_sage_eat_0;  // 32x32
-extern const lv_img_dsc_t spr_sage_eat_1;  // 32x32
-extern const lv_img_dsc_t spr_sage_happy;  // 32x32
-extern const lv_img_dsc_t spr_sage_idle_0;  // 32x32
-extern const lv_img_dsc_t spr_sage_idle_1;  // 32x32
-extern const lv_img_dsc_t spr_sage_sad;  // 32x32
-extern const lv_img_dsc_t spr_sage_sick;  // 32x32
-extern const lv_img_dsc_t spr_sage_sleep_0;  // 32x32
-extern const lv_img_dsc_t spr_sage_sleep_1;  // 32x32
-extern const lv_img_dsc_t spr_sage_study_0;  // 32x32
-extern const lv_img_dsc_t spr_sage_study_1;  // 32x32
-extern const lv_img_dsc_t spr_teen_blink;  // 32x32
-extern const lv_img_dsc_t spr_teen_eat_0;  // 32x32
-extern const lv_img_dsc_t spr_teen_eat_1;  // 32x32
-extern const lv_img_dsc_t spr_teen_happy;  // 32x32
-extern const lv_img_dsc_t spr_teen_idle_0;  // 32x32
-extern const lv_img_dsc_t spr_teen_idle_1;  // 32x32
-extern const lv_img_dsc_t spr_teen_sad;  // 32x32
-extern const lv_img_dsc_t spr_teen_sick;  // 32x32
-extern const lv_img_dsc_t spr_teen_sleep_0;  // 32x32
-extern const lv_img_dsc_t spr_teen_sleep_1;  // 32x32
-extern const lv_img_dsc_t spr_teen_study_0;  // 32x32
-extern const lv_img_dsc_t spr_teen_study_1;  // 32x32
+// ---- bunny
+extern const lv_img_dsc_t spr_bun_blink;  // 64x64
+extern const lv_img_dsc_t spr_bun_cook;  // 64x64
+extern const lv_img_dsc_t spr_bun_eat_0;  // 64x64
+extern const lv_img_dsc_t spr_bun_eat_1;  // 64x64
+extern const lv_img_dsc_t spr_bun_happy;  // 64x64
+extern const lv_img_dsc_t spr_bun_harvest;  // 64x64
+extern const lv_img_dsc_t spr_bun_idle_0;  // 64x64
+extern const lv_img_dsc_t spr_bun_idle_1;  // 64x64
+extern const lv_img_dsc_t spr_bun_sad;  // 64x64
+extern const lv_img_dsc_t spr_bun_sick;  // 64x64
+extern const lv_img_dsc_t spr_bun_sleep_0;  // 64x64
+extern const lv_img_dsc_t spr_bun_sleep_1;  // 64x64
+extern const lv_img_dsc_t spr_bun_study_0;  // 64x64
+extern const lv_img_dsc_t spr_bun_study_1;  // 64x64
+extern const lv_img_dsc_t spr_bun_water;  // 64x64
+extern const lv_img_dsc_t spr_kit_blink;  // 64x64
+extern const lv_img_dsc_t spr_kit_cook;  // 64x64
+extern const lv_img_dsc_t spr_kit_eat_0;  // 64x64
+extern const lv_img_dsc_t spr_kit_eat_1;  // 64x64
+extern const lv_img_dsc_t spr_kit_happy;  // 64x64
+extern const lv_img_dsc_t spr_kit_harvest;  // 64x64
+extern const lv_img_dsc_t spr_kit_idle_0;  // 64x64
+extern const lv_img_dsc_t spr_kit_idle_1;  // 64x64
+extern const lv_img_dsc_t spr_kit_sad;  // 64x64
+extern const lv_img_dsc_t spr_kit_sick;  // 64x64
+extern const lv_img_dsc_t spr_kit_sleep_0;  // 64x64
+extern const lv_img_dsc_t spr_kit_sleep_1;  // 64x64
+extern const lv_img_dsc_t spr_kit_study_0;  // 64x64
+extern const lv_img_dsc_t spr_kit_study_1;  // 64x64
+extern const lv_img_dsc_t spr_kit_water;  // 64x64
+
+// ---- crop
+extern const lv_img_dsc_t spr_crop_carrot_1;  // 24x24
+extern const lv_img_dsc_t spr_crop_carrot_2;  // 24x24
+extern const lv_img_dsc_t spr_crop_carrot_3;  // 24x24
+extern const lv_img_dsc_t spr_crop_pumpkin_1;  // 24x24
+extern const lv_img_dsc_t spr_crop_pumpkin_2;  // 24x24
+extern const lv_img_dsc_t spr_crop_pumpkin_3;  // 24x24
+extern const lv_img_dsc_t spr_crop_seeded;  // 24x24
+extern const lv_img_dsc_t spr_crop_strawberry_1;  // 24x24
+extern const lv_img_dsc_t spr_crop_strawberry_2;  // 24x24
+extern const lv_img_dsc_t spr_crop_strawberry_3;  // 24x24
+extern const lv_img_dsc_t spr_crop_turnip_1;  // 24x24
+extern const lv_img_dsc_t spr_crop_turnip_2;  // 24x24
+extern const lv_img_dsc_t spr_crop_turnip_3;  // 24x24
+extern const lv_img_dsc_t spr_crop_wilt;  // 24x24
+
+// ---- item
+extern const lv_img_dsc_t spr_it_apple;  // 20x20
+extern const lv_img_dsc_t spr_it_carrot;  // 20x20
+extern const lv_img_dsc_t spr_it_jam;  // 20x20
+extern const lv_img_dsc_t spr_it_pie;  // 20x20
+extern const lv_img_dsc_t spr_it_pumpkin;  // 20x20
+extern const lv_img_dsc_t spr_it_salad;  // 20x20
+extern const lv_img_dsc_t spr_it_seed_carrot;  // 20x20
+extern const lv_img_dsc_t spr_it_seed_pumpkin;  // 20x20
+extern const lv_img_dsc_t spr_it_seed_strawberry;  // 20x20
+extern const lv_img_dsc_t spr_it_seed_turnip;  // 20x20
+extern const lv_img_dsc_t spr_it_soup;  // 20x20
+extern const lv_img_dsc_t spr_it_strawberry;  // 20x20
+extern const lv_img_dsc_t spr_it_turnip;  // 20x20
 
 // ---- icon
 extern const lv_img_dsc_t spr_g_back;  // 16x16
@@ -74,69 +83,77 @@ extern const lv_img_dsc_t spr_g_play;  // 16x16
 extern const lv_img_dsc_t spr_g_plus;  // 16x16
 extern const lv_img_dsc_t spr_g_reset;  // 16x16
 extern const lv_img_dsc_t spr_g_skip;  // 16x16
-extern const lv_img_dsc_t spr_ic_bolt;  // 16x16
-extern const lv_img_dsc_t spr_ic_clean;  // 16x16
-extern const lv_img_dsc_t spr_ic_coin;  // 16x16
-extern const lv_img_dsc_t spr_ic_drop;  // 16x16
-extern const lv_img_dsc_t spr_ic_feed;  // 16x16
-extern const lv_img_dsc_t spr_ic_flame;  // 16x16
-extern const lv_img_dsc_t spr_ic_food;  // 16x16
-extern const lv_img_dsc_t spr_ic_glowbug_0;  // 16x16
-extern const lv_img_dsc_t spr_ic_glowbug_1;  // 16x16
-extern const lv_img_dsc_t spr_ic_heart;  // 16x16
-extern const lv_img_dsc_t spr_ic_heart_empty;  // 16x16
-extern const lv_img_dsc_t spr_ic_home;  // 16x16
-extern const lv_img_dsc_t spr_ic_light;  // 16x16
-extern const lv_img_dsc_t spr_ic_med;  // 16x16
-extern const lv_img_dsc_t spr_ic_note;  // 16x16
-extern const lv_img_dsc_t spr_ic_play;  // 16x16
-extern const lv_img_dsc_t spr_ic_poop_0;  // 16x16
-extern const lv_img_dsc_t spr_ic_poop_1;  // 16x16
-extern const lv_img_dsc_t spr_ic_settings;  // 16x16
-extern const lv_img_dsc_t spr_ic_sick;  // 16x16
-extern const lv_img_dsc_t spr_ic_sleep;  // 16x16
-extern const lv_img_dsc_t spr_ic_sparkle;  // 16x16
-extern const lv_img_dsc_t spr_ic_sponge;  // 16x16
-extern const lv_img_dsc_t spr_ic_stats;  // 16x16
-extern const lv_img_dsc_t spr_ic_study;  // 16x16
-extern const lv_img_dsc_t spr_ic_sun;  // 16x16
-extern const lv_img_dsc_t spr_ic_timer;  // 16x16
-extern const lv_img_dsc_t spr_ic_trophy;  // 16x16
-extern const lv_img_dsc_t spr_ic_warn;  // 16x16
-extern const lv_img_dsc_t spr_ic_zzz;  // 16x16
+extern const lv_img_dsc_t spr_ic_bath;  // 20x20
+extern const lv_img_dsc_t spr_ic_bolt;  // 20x20
+extern const lv_img_dsc_t spr_ic_cloud;  // 20x20
+extern const lv_img_dsc_t spr_ic_coin;  // 20x20
+extern const lv_img_dsc_t spr_ic_drop;  // 20x20
+extern const lv_img_dsc_t spr_ic_feed;  // 20x20
+extern const lv_img_dsc_t spr_ic_flame;  // 20x20
+extern const lv_img_dsc_t spr_ic_food;  // 20x20
+extern const lv_img_dsc_t spr_ic_garden;  // 20x20
+extern const lv_img_dsc_t spr_ic_hat;  // 20x20
+extern const lv_img_dsc_t spr_ic_heart;  // 20x20
+extern const lv_img_dsc_t spr_ic_heart_empty;  // 20x20
+extern const lv_img_dsc_t spr_ic_kitchen;  // 20x20
+extern const lv_img_dsc_t spr_ic_lock;  // 20x20
+extern const lv_img_dsc_t spr_ic_market;  // 20x20
+extern const lv_img_dsc_t spr_ic_med;  // 20x20
+extern const lv_img_dsc_t spr_ic_mud;  // 20x20
+extern const lv_img_dsc_t spr_ic_note;  // 20x20
+extern const lv_img_dsc_t spr_ic_play;  // 20x20
+extern const lv_img_dsc_t spr_ic_rain;  // 20x20
+extern const lv_img_dsc_t spr_ic_seeds;  // 20x20
+extern const lv_img_dsc_t spr_ic_settings;  // 20x20
+extern const lv_img_dsc_t spr_ic_sick;  // 20x20
+extern const lv_img_dsc_t spr_ic_sleep;  // 20x20
+extern const lv_img_dsc_t spr_ic_sparkle;  // 20x20
+extern const lv_img_dsc_t spr_ic_star;  // 20x20
+extern const lv_img_dsc_t spr_ic_stats;  // 20x20
+extern const lv_img_dsc_t spr_ic_study;  // 20x20
+extern const lv_img_dsc_t spr_ic_sun;  // 20x20
+extern const lv_img_dsc_t spr_ic_timer;  // 20x20
+extern const lv_img_dsc_t spr_ic_trophy;  // 20x20
+extern const lv_img_dsc_t spr_ic_warn;  // 20x20
+extern const lv_img_dsc_t spr_ic_water;  // 20x20
+extern const lv_img_dsc_t spr_ic_zzz;  // 20x20
 
-// ---- food
-extern const lv_img_dsc_t spr_food_berry_0;  // 16x16
-extern const lv_img_dsc_t spr_food_berry_1;  // 16x16
-extern const lv_img_dsc_t spr_food_berry_2;  // 16x16
-extern const lv_img_dsc_t spr_food_bun_0;  // 16x16
-extern const lv_img_dsc_t spr_food_bun_1;  // 16x16
-extern const lv_img_dsc_t spr_food_bun_2;  // 16x16
-extern const lv_img_dsc_t spr_food_cake_0;  // 16x16
-extern const lv_img_dsc_t spr_food_cake_1;  // 16x16
-extern const lv_img_dsc_t spr_food_cake_2;  // 16x16
-extern const lv_img_dsc_t spr_food_cookie_0;  // 16x16
-extern const lv_img_dsc_t spr_food_cookie_1;  // 16x16
-extern const lv_img_dsc_t spr_food_cookie_2;  // 16x16
+// ---- decor
+extern const lv_img_dsc_t spr_dc_birdhouse;  // 32x32
+extern const lv_img_dsc_t spr_dc_fence;  // 32x32
+extern const lv_img_dsc_t spr_dc_gnome_pot;  // 32x32
+extern const lv_img_dsc_t spr_dc_lamp;  // 32x32
+extern const lv_img_dsc_t spr_dc_scarecrow;  // 32x32
+extern const lv_img_dsc_t spr_dc_sunflower;  // 32x32
+
+// ---- game
+extern const lv_img_dsc_t spr_gm_basket;  // 40x24
+extern const lv_img_dsc_t spr_gm_bug;  // 16x16
+extern const lv_img_dsc_t spr_gm_cloud_big;  // 40x20
+extern const lv_img_dsc_t spr_gm_pot_big;  // 32x32
+extern const lv_img_dsc_t spr_gm_raindrop;  // 8x12
+extern const lv_img_dsc_t spr_gm_sun_big;  // 32x32
+extern const lv_img_dsc_t spr_gm_tree;  // 64x64
+extern const lv_img_dsc_t spr_gm_tree_shake;  // 64x64
+extern const lv_img_dsc_t spr_gm_turnip_pull_0;  // 32x32
+extern const lv_img_dsc_t spr_gm_turnip_pull_1;  // 32x32
 
 // ---- digit
-extern const lv_img_dsc_t spr_dg_0;  // 6x10
-extern const lv_img_dsc_t spr_dg_1;  // 6x10
-extern const lv_img_dsc_t spr_dg_2;  // 6x10
-extern const lv_img_dsc_t spr_dg_3;  // 6x10
-extern const lv_img_dsc_t spr_dg_4;  // 6x10
-extern const lv_img_dsc_t spr_dg_5;  // 6x10
-extern const lv_img_dsc_t spr_dg_6;  // 6x10
-extern const lv_img_dsc_t spr_dg_7;  // 6x10
-extern const lv_img_dsc_t spr_dg_8;  // 6x10
-extern const lv_img_dsc_t spr_dg_9;  // 6x10
-extern const lv_img_dsc_t spr_dg_colon;  // 2x10
+extern const lv_img_dsc_t spr_dg_0;  // 12x18
+extern const lv_img_dsc_t spr_dg_1;  // 12x18
+extern const lv_img_dsc_t spr_dg_2;  // 12x18
+extern const lv_img_dsc_t spr_dg_3;  // 12x18
+extern const lv_img_dsc_t spr_dg_4;  // 12x18
+extern const lv_img_dsc_t spr_dg_5;  // 12x18
+extern const lv_img_dsc_t spr_dg_6;  // 12x18
+extern const lv_img_dsc_t spr_dg_7;  // 12x18
+extern const lv_img_dsc_t spr_dg_8;  // 12x18
+extern const lv_img_dsc_t spr_dg_9;  // 12x18
+extern const lv_img_dsc_t spr_dg_colon;  // 4x18
 
 typedef enum {
-  PET_FORM_BABY,
-  PET_FORM_TEEN,
-  PET_FORM_SAGE,
-  PET_FORM_DOZE,
+  PET_FORM_KIT,
+  PET_FORM_BUN,
   PET_FORM_COUNT
 } pet_form_t;
 
@@ -153,12 +170,15 @@ typedef enum {
   POSE_STUDY_0,
   POSE_STUDY_1,
   POSE_SICK,
+  POSE_WATER,
+  POSE_HARVEST,
+  POSE_COOK,
   POSE_COUNT
 } pet_pose_t;
 
 // spr_pet[form][pose]
 extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];
-// pixel digits 0-9 (6x10, white, recolourable) and colon (2x10)
+// digits 0-9 (12x18, white, recolourable) and colon (4x18)
 extern const lv_img_dsc_t *const spr_digits[10];
 
 #ifdef __cplusplus

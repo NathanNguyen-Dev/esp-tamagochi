@@ -1,41 +1,36 @@
 # char hex name   ('.' = transparent). Shared by every file under art/.
-K #24121F outline / ink (dark plum)
-W #FFFFFF white / eye shine
-w #DCDDEE paper shade / light grey
-g #9294B0 mid grey
-G #55566E dark grey
-1 #CDEEFF lantern-blue body highlight
-2 #92CEF5 lantern-blue body base
-3 #679FE3 lantern-blue body shade
-4 #4565B5 lantern-blue body deep
-c #FFF6E2 cream highlight (belly, shell)
-C #F2D0A4 cream shade
-y #FFFBCF glow core
-Y #FFE15C glow yellow
-O #F5A524 glow orange / gold
-o #B86A12 gold deep
-p #FF8FB0 blush pink
-P #FF4D6D heart red-pink
-R #B3264A deep red
-5 #F3E6FF lavender highlight
-6 #CDADF7 lavender base
-7 #9D7AE0 lavender shade
-8 #6649A8 lavender deep
-s #EAF7CF sick highlight
-t #C4E3A0 sick base
-u #93C27C sick shade
-v #5E8F5E sick deep
-n #1F2E6B navy deep
-N #3654AD navy
-b #6F9BFF sky blue
-B #C2E6FF ice / lens / water light
-l #BDF27E leaf light
-L #5EC24B leaf
-m #2F7D3B leaf deep
-e #E8AE70 brown light (cookie, bun crust)
-E #AD6C3B brown
-d #6B3F24 brown deep
-r #FF6B5E red-orange
-q #D63A45 red deep
-a #5EF0D0 teal (UI break accent)
-A #1FA394 teal deep
+K #2A1E1B ink (outlines, eyes)
+W #FFFFFF white
+c #FFF4DE cream / paper / muzzle
+C #EED9B4 cream shade
+f #F3D3A6 fur (biscuit)
+F #DDB07C fur shade
+i #F7A9A8 inner ear pink
+p #FF8C8C blush
+n #D9645E nose
+r #E8473E red (overalls, tomato, strawberry)
+R #B8302B red shade
+y #FFD23F yellow (buttons, coin, sun)
+Y #E5A823 yellow shade / gold
+h #F7DC84 straw
+H #D8AE4E straw shade
+b #2F6FD6 primary blue (hat band, can, book)
+B #1F4C9E blue shade
+w #7CCBF2 water / sky blue
+u #D2F0FF water light
+g #6CC24A leaf green
+G #3E8E3A leaf shade
+l #A6E07A leaf light
+o #F58A2A carrot / pumpkin orange
+O #C9621A orange shade
+v #A274D9 turnip purple
+V #754CB0 turnip shade
+s #A0693F soil / wood
+S #6E4428 soil shade / dark wood
+t #D49A5C light wood / bread
+e #BFC2D0 grey
+E #858AA3 grey shade
+q #DCE7BE sick fur
+Q #B9C98F sick fur shade
+P #FF5D7A heart pink
+m #8B5A3C mud

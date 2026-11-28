@@ -6,8 +6,8 @@ Format: LV_IMG_CF_TRUE_COLOR_ALPHA, LV_COLOR_DEPTH 16, LV_COLOR_16_SWAP 0
         -> 3 bytes per pixel: RGB565 low byte, RGB565 high byte, alpha (0 or 255).
 
 Naming: every art file <name>.txt becomes `const lv_img_dsc_t spr_<name>;`
-        e.g. art/creature/baby_idle_0.txt -> spr_baby_idle_0, art/icon/ic_feed.txt -> spr_ic_feed.
-Also emitted: pose enum + lookup table spr_pet[PET_FORM_COUNT][POSE_COUNT].
+        e.g. art/bunny/bun_idle_0.txt -> spr_bun_idle_0, art/icon/ic_feed.txt -> spr_ic_feed.
+Also emitted: pose enum + lookup table spr_pet[PET_FORM_COUNT][POSE_COUNT] (forms: kit, bun).
 
 Run: ~/.venvs/esp/bin/python tools/gen_sprites.py
 """
@@ -18,9 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from artlib import ROOT, all_sprites, load_palette  # noqa: E402
 
 OUT_DIR = os.path.join(ROOT, "tamagotchi")
-FORMS = ["baby", "teen", "sage", "doze"]
+FORMS = ["kit", "bun"]
 POSES = ["idle_0", "idle_1", "blink", "happy", "sad", "sleep_0", "sleep_1", "eat_0", "eat_1",
-         "study_0", "study_1", "sick"]
+         "study_0", "study_1", "sick", "water", "harvest", "cook"]
 
 
 def rgb565(r, g, b):
@@ -50,7 +50,7 @@ def main():
     h += ["", "typedef enum {"] + [f"  PET_FORM_{f.upper()}," for f in FORMS] + ["  PET_FORM_COUNT", "} pet_form_t;", ""]
     h += ["typedef enum {"] + [f"  POSE_{p.upper()}," for p in POSES] + ["  POSE_COUNT", "} pet_pose_t;", ""]
     h += ["// spr_pet[form][pose]", "extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];",
-          "// pixel digits 0-9 (6x10, white, recolourable) and colon (2x10)",
+          "// digits 0-9 (12x18, white, recolourable) and colon (4x18)",
           "extern const lv_img_dsc_t *const spr_digits[10];", "",
           "#ifdef __cplusplus", "}", "#endif", ""]
 

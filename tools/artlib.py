@@ -7,7 +7,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
 LVGL_FONT_DIR = os.path.join(ROOT, "libs", "lvgl", "src", "font")
-SPRITE_DIRS = ["creature", "icon", "food", "digit"]
+SPRITE_DIRS = ["bunny", "crop", "item", "icon", "decor", "game", "digit"]
 
 
 def load_palette():
