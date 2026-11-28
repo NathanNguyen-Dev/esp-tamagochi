@@ -190,9 +190,9 @@ void settings_scroll(int dy);
 // overlays (lv_layer_top)
 enum OvKind {
   OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_PLANT, OV_MARKET, OV_KITCHEN, OV_COOKING, OV_CATCH, OV_PULL, OV_SHAKE, OV_RESULT,
-  OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME
+  OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME, OV_GOODNIGHT
 };
-enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP, AL_STOP };
+enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP, AL_STOP, AL_POWER, AL_OFF };
 OvKind ov_kind();
 const char *ov_name();
 void ov_close();
@@ -217,4 +217,5 @@ void ov_open_growup(bool apply);
 void ov_open_alert(AlertKind k);
 void ov_open_done(bool demo);
 void ov_open_welcome();
+void ov_open_goodnight(bool off);   // short bedtime card before deep sleep / power off
 void games_drag(int x);              // dev DRAG helper target (basket x)

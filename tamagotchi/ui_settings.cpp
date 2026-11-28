@@ -4,10 +4,11 @@
 #include "study.h"
 #include "hw.h"
 #include "sound.h"
+#include "power.h"
 #include <math.h>
 
 static lv_obj_t *list, *slider, *swSound, *swAuto, *nameLbl, *resetBar, *resetRow;
-static lv_obj_t *stepVal[4];
+static lv_obj_t *stepVal[4], *powVal[2];
 static uint32_t holdT0 = 0;
 static bool holding = false;
 
@@ -76,6 +77,31 @@ static void mk_step_btn(lv_obj_t *row, int cx, const lv_img_dsc_t *g, int idx) {
   make_pressable(b, C_PAPER3);
   lv_obj_set_ext_click_area(b, 10);
   lv_obj_add_event_cb(b, step_cb, LV_EVENT_CLICKED, (void *)(intptr_t)idx);
+  lv_obj_t *i = lv_img_create(b);
+  lv_img_set_src(i, sx(g, 1));
+  tint(i, C_INK);
+  lv_obj_center(i);
+}
+
+static void pow_step_cb(lv_event_t *e) {  // Screen off / Auto sleep choice steppers
+  int v = (int)(intptr_t)lv_event_get_user_data(e);
+  int k = v & 1, dir = (v & 2) ? 1 : -1;
+  uint8_t *f = k == 0 ? &PC.screenIdx : &PC.deepIdx;
+  int nv = *f + dir;
+  if (nv < 0 || nv > 3) { shake_obj(lv_event_get_target(e)); return; }
+  *f = nv;
+  sound_play(SND_TAP);
+  power_save_cfg();
+  power_apply_cfg();
+  settings_refresh();
+}
+
+static void pow_step_btn(lv_obj_t *row, int cx, const lv_img_dsc_t *g, int v) {
+  lv_obj_t *b = mk_rect(row, 0, 0, 38, 38, LV_RADIUS_CIRCLE, C_PAPER, 2);
+  lv_obj_align(b, LV_ALIGN_LEFT_MID, cx - 19, 0);
+  make_pressable(b, C_PAPER3);
+  lv_obj_set_ext_click_area(b, 10);
+  lv_obj_add_event_cb(b, pow_step_cb, LV_EVENT_CLICKED, (void *)(intptr_t)v);
   lv_obj_t *i = lv_img_create(b);
   lv_img_set_src(i, sx(g, 1));
   tint(i, C_INK);
@@ -187,6 +213,32 @@ void settings_build(lv_obj_t *t) {
     store_save_settings();
   }, LV_EVENT_VALUE_CHANGED, NULL);
 
+  // ---- Power
+  lv_obj_t *ph = lv_label_create(list);
+  lv_obj_set_style_text_font(ph, F_M14, 0);
+  lv_obj_set_style_text_color(ph, COL(C_DIM), 0);
+  lv_obj_set_style_pad_top(ph, 4, 0);
+  lv_label_set_text(ph, "Power");
+  static const char *PL[2] = {"Screen off", "Auto sleep"};
+  static const lv_img_dsc_t *PWR_ICONS[2] = {&spr_ic_sun, &spr_ic_sleep};
+  for (int k = 0; k < 2; k++) {
+    r = mk_srow(PWR_ICONS[k], PL[k]);
+    pow_step_btn(r, 263 - 83 - 2, &spr_g_minus, k);
+    pow_step_btn(r, 361 - 83 - 2, &spr_g_plus, k | 2);
+    powVal[k] = lv_label_create(r);
+    lv_obj_set_style_text_font(powVal[k], F_M14, 0);
+    lv_obj_set_style_text_color(powVal[k], COL(C_INK), 0);
+    lv_obj_align(powVal[k], LV_ALIGN_CENTER, 312 - 83 - 150, 0);
+  }
+  r = mk_srow(&spr_ic_sleep, "Sleep now");
+  make_pressable(r, C_PAPER3);
+  lv_obj_set_style_transform_zoom(r, 252, LV_STATE_PRESSED);
+  lv_obj_add_event_cb(r, [](lv_event_t *) { sound_play(SND_TAP); power_sleep_now(); }, LV_EVENT_CLICKED, NULL);
+  r = mk_srow(&spr_ic_bolt, "Turn off");
+  make_pressable(r, C_PAPER3);
+  lv_obj_set_style_transform_zoom(r, 252, LV_STATE_PRESSED);
+  lv_obj_add_event_cb(r, [](lv_event_t *) { sound_play(SND_TAP); ov_open_alert(AL_OFF); }, LV_EVENT_CLICKED, NULL);
+
   r = mk_srow(&spr_ic_heart, nullptr);
   nameLbl = lv_label_create(r);
   lv_obj_set_style_text_font(nameLbl, F_M16, 0);
@@ -274,6 +326,7 @@ void settings_build(lv_obj_t *t) {
 }
 
 void settings_refresh() {
+  if (powVal[0]) { set_text(powVal[0], power_screen_label()); set_text(powVal[1], power_deep_label()); }
   if (lv_slider_get_value(slider) != S.bright) lv_slider_set_value(slider, S.bright, LV_ANIM_OFF);
   if (S.sound != lv_obj_has_state(swSound, LV_STATE_CHECKED)) {
     if (S.sound) lv_obj_add_state(swSound, LV_STATE_CHECKED); else lv_obj_clear_state(swSound, LV_STATE_CHECKED);

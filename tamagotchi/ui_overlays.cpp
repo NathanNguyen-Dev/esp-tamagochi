@@ -4,6 +4,7 @@
 #include "study.h"
 #include "hw.h"
 #include "sound.h"
+#include "power.h"
 #include <math.h>
 
 static lv_obj_t *root = nullptr;
@@ -15,7 +16,7 @@ lv_obj_t *ov_root() { return root; }
 uint32_t ov_t0() { return ovT0; }
 const char *ov_name() {
   static const char *n[] = {"none", "care", "feed", "games", "plant", "market", "kitchen", "cooking", "catch", "pull",
-                            "shake", "result", "done", "growup", "alert", "welcome"};
+                            "shake", "result", "done", "growup", "alert", "welcome", "goodnight"};
   return n[kind];
 }
 
@@ -305,6 +306,8 @@ static void alert_primary(lv_event_t *) {
     case AL_RESET: pet_reset_all(); ov_close(); ui_goto(TILE_HOME, false); ui_refresh(); break;
     case AL_SKIP: study_skip_confirmed(); ov_close(); study_ui_refresh(); break;
     case AL_STOP: study_reset(); ov_close(); study_ui_refresh(); break;
+    case AL_POWER: ov_close(); power_sleep_now(); break;
+    case AL_OFF: ov_close(); power_off_now(); break;
   }
 }
 static void alert_secondary(lv_event_t *) { sound_play(SND_TAP); ov_close(); }
@@ -312,7 +315,8 @@ static void alert_secondary(lv_event_t *) { sound_play(SND_TAP); ov_close(); }
 void ov_open_alert(AlertKind k) {
   alKind = k;
   lv_obj_t *r = ov_begin(OV_ALERT, 150, k != AL_LEAVES);
-  uint32_t col = k == AL_LEAVES ? C_MUTE : C_RED;
+  if (k == AL_POWER) close_on_root(r);  // tap outside = cancel
+  uint32_t col = k == AL_LEAVES ? C_MUTE : k == AL_POWER ? C_BLUE : C_RED;
   mk_circle(r, 372, C_PAPER, 233, 233, 4, col);
   char title[32], body[180], cap[48] = "";
   const char *n = nick();
@@ -337,6 +341,17 @@ void ov_open_alert(AlertKind k) {
       snprintf(body, sizeof(body), "Begin again with a new kit and a fresh garden? %s moves to Past bunnies.", n);
       ps = pet_sprite(P.form, POSE_SAD);
       break;
+    case AL_POWER:
+      snprintf(title, sizeof(title), "Power");
+      snprintf(body, sizeof(body), "Sleep rests the screen and chip; a running timer still wakes %s. Turn off saves and powers down.", n);
+      snprintf(cap, sizeof(cap), "Tap the screen or BOOT to wake  " BULLET "  PWR to turn on");
+      ps = pet_sprite(P.form, POSE_SLEEP_0);
+      break;
+    case AL_OFF:
+      snprintf(title, sizeof(title), "Turn off?");
+      snprintf(body, sizeof(body), "%s saves her day and the board powers down. Press PWR to turn it on again.", n);
+      ps = pet_sprite(P.form, POSE_SLEEP_0);
+      break;
     case AL_STOP:
       snprintf(title, sizeof(title), "Stop this session?");
       snprintf(body, sizeof(body), "The timer resets and this session won't count. %s will be a little sad.", n);
@@ -351,7 +366,7 @@ void ov_open_alert(AlertKind k) {
   lv_obj_t *pi = lv_img_create(r);
   lv_img_set_src(pi, sz(ps, 90, 96));
   place(pi, 233, 124);
-  mk_label(r, F_M20, k == AL_LEAVES ? C_INK : C_RED, title, 233, 192);
+  mk_label(r, F_M20, (k == AL_LEAVES || k == AL_POWER) ? C_INK : C_RED, title, 233, 192);
   lv_obj_t *bl = lv_label_create(r);
   lv_obj_set_width(bl, 286);
   lv_label_set_long_mode(bl, LV_LABEL_LONG_WRAP);
@@ -366,6 +381,12 @@ void ov_open_alert(AlertKind k) {
   else if (k == AL_RESET) {
     mk_pill_btn(r, 171, 322, 120, 52, C_PAPER, "Cancel", C_INK, alert_secondary);
     mk_pill_btn(r, 295, 322, 120, 52, C_RED, "Reset", C_PAPER, alert_primary);
+  } else if (k == AL_POWER) {
+    mk_pill_btn(r, 171, 322, 120, 52, C_BLUE, "Sleep", C_PAPER, alert_primary);
+    mk_pill_btn(r, 295, 322, 120, 52, C_RED, "Turn off", C_PAPER, [](lv_event_t *) { sound_play(SND_TAP); ov_open_alert(AL_OFF); }, nullptr, F_M16);
+  } else if (k == AL_OFF) {
+    mk_pill_btn(r, 171, 322, 120, 52, C_PAPER, "Cancel", C_INK, alert_secondary);
+    mk_pill_btn(r, 295, 322, 120, 52, C_RED, "Turn off", C_PAPER, alert_primary, nullptr, F_M16);
   } else {
     mk_pill_btn(r, 171, 322, 120, 52, C_PAPER, "Keep", C_INK, alert_secondary);
     mk_pill_btn(r, 295, 322, 120, 52, C_RED, k == AL_STOP ? "Stop" : "Skip", C_PAPER, alert_primary);
@@ -550,6 +571,22 @@ void ov_open_welcome() {
     ui_goto(TILE_HOME, false);
     home_action(ACT_HAPPY);
   }, LV_EVENT_CLICKED, NULL);
+}
+
+// ================================================================== GOOD NIGHT (before deep sleep / power off)
+void ov_open_goodnight(bool off) {
+  lv_obj_t *r = ov_begin(OV_GOODNIGHT, 255, false);
+  scene_img(r, SC_MEADOW_NIGHT);
+  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_SLEEP_0), 3, 233, 222);
+  tint(pe, 0x1A2350, 110);
+  lv_obj_t *z = mk_img(r, &spr_ic_zzz, 2, 300, 150);
+  anim_float_fade(z, 0, 30, 1400, 0, false);
+  lv_obj_t *card = mk_rect(r, 233 - 140, 330, 280, 70, 24, C_PAPER, 3);
+  char b[40];
+  snprintf(b, sizeof(b), "Good night, %s", nick());
+  child_lbl(card, F_M20, C_INK, b, 0, -12);
+  child_lbl(card, F_M14, C_DIM, off ? "Turning off... press PWR to wake" : "Sleeping... tap to wake", 0, 14);
+  sound_play(SND_BREAK_DONE);
 }
 
 // ================================================================== dispatcher

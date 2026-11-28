@@ -34,3 +34,11 @@ void hw_block_input(uint32_t ms);    // ignore presses that start within the nex
 uint32_t hw_flush_us();               // accumulated flush time (BENCH)
 bool hw_flush_dma();                  // switch to esp_lcd DMA flush (one-way until reboot)
 bool hw_flush_is_dma();
+void hw_set_screen_timeout(uint32_t ms);
+uint32_t hw_idle_ms();
+void hw_screen_off();               // CO5300 display-off + sleep-in, LVGL rendering paused
+int hw_pwr_key();                    // 0 none, 1 short, 2 long press of PWR (AXP2101)
+void hw_power_info(char *out, size_t n);
+void hw_power_off();                 // AXP2101 shutdown (all rails off; PWR turns it back on)
+void hw_deep_sleep(uint32_t wakeSecs);  // never returns
+const char *hw_wake_cause();

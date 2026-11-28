@@ -7,6 +7,8 @@
 #include "SensorPCF85063.hpp"
 #include "XPowersLib.h"
 #include "devhook.h"
+#include "driver/rtc_io.h"
+#include "driver/gpio.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_io_spi.h"
 
@@ -98,22 +100,64 @@ void hw_set_bright_level(uint8_t lvl) {
   brightLevel = constrain(lvl, 1, 5);
   if (!dispAsleep && !dispDim) apply_bright(level_to_raw(brightLevel));
 }
+// ---- panel power (CO5300): display-off + sleep-in while the screen is off; LVGL rendering paused
+static uint32_t screenOffMs = 60000;
+void hw_set_screen_timeout(uint32_t ms) { screenOffMs = ms < 10000 ? 10000 : ms; }
+uint32_t hw_idle_ms() { return millis() - lastActivity; }
+static void panel_cmd(uint8_t c) {
+  if (lcdIo) { esp_lcd_panel_io_tx_param(lcdIo, (0x02 << 24) | (c << 8), NULL, 0); return; }
+  xSemaphoreTake(gfxMutex, portMAX_DELAY);
+  bus->beginWrite();
+  bus->writeCommand(c);
+  bus->endWrite();
+  xSemaphoreGive(gfxMutex);
+}
+static void panel_sleep(bool sleep) {
+  lv_disp_t *disp = lv_disp_get_default();
+  if (sleep) {
+    if (disp && disp->refr_timer) lv_timer_pause(disp->refr_timer);  // no rendering while dark
+    panel_cmd(0x28);  // display off
+    delay(20);
+    panel_cmd(0x10);  // sleep in
+    delay(120);
+  } else {
+    panel_cmd(0x11);  // sleep out
+    delay(120);
+    panel_cmd(0x29);  // display on
+    uint8_t v = curBright;
+    curBright = 0xFF;
+    apply_bright(v);
+    if (disp && disp->refr_timer) lv_timer_resume(disp->refr_timer);
+    lv_obj_invalidate(lv_scr_act());
+  }
+}
+void hw_screen_off() {
+  if (dispAsleep) return;
+  dispAsleep = true;
+  dispDim = false;
+  panel_sleep(true);
+}
 void hw_wake() {
   lastActivity = millis();
-  if (dispAsleep || dispDim) {
-    dispAsleep = dispDim = false;
+  if (dispAsleep) {
+    dispAsleep = false;
+    curBright = level_to_raw(brightLevel);
+    panel_sleep(false);
+  } else if (dispDim) {
+    dispDim = false;
     apply_bright(level_to_raw(brightLevel));
-    lv_obj_invalidate(lv_scr_act());
   }
 }
 bool hw_display_asleep() { return dispAsleep; }
 void hw_display_tick(bool focusRunning) {
   uint32_t idle = millis() - lastActivity;
-  if (focusRunning) {
-    if (!dispDim && !dispAsleep && idle > 30000) { dispDim = true; apply_bright(level_to_raw(1)); }
+  if (dispAsleep) return;
+  if (focusRunning) {  // keep the timer readable: dim first, panel off only after twice the timeout
+    if (!dispDim && idle > 30000) { dispDim = true; apply_bright(level_to_raw(1)); }
+    if (idle > 2 * screenOffMs) hw_screen_off();
   } else {
-    if (!dispAsleep && idle > 60000) { dispAsleep = true; dispDim = false; apply_bright(0); }
-    else if (dispDim) hw_wake();  // focus ended while dimmed
+    if (idle > screenOffMs) hw_screen_off();
+    else if (dispDim) hw_wake();
   }
 }
 
@@ -283,6 +327,9 @@ static void poll_pmu() {
 }
 
 void hw_init() {
+  // after a deep sleep: return the wake pins to normal GPIO and drop pad holds
+  rtc_gpio_deinit((gpio_num_t)TP_INT);
+  gpio_deep_sleep_hold_dis();
   Wire.begin(IIC_SDA, IIC_SCL);
   Wire.setClock(400000);
 
@@ -306,6 +353,12 @@ void hw_init() {
     pmu.enableBattVoltageMeasure();
     pmu.enableVbusVoltageMeasure();
     pmu.enableSystemVoltageMeasure();
+    // PWR key: long-press IRQ at 1.5 s (our power menu), hardware power-off only after 10 s (no clash)
+    pmu.setIrqLevelTime(XPOWERS_AXP2101_IRQ_TIME_1S5);
+    pmu.setPowerKeyPressOffTime(XPOWERS_POWEROFF_10S);
+    pmu.disableIRQ(XPOWERS_AXP2101_ALL_IRQ);
+    pmu.clearIrqStatus();
+    pmu.enableIRQ(XPOWERS_AXP2101_PKEY_SHORT_IRQ | XPOWERS_AXP2101_PKEY_LONG_IRQ);
     poll_pmu();
   } else {
     Serial.println("PMU not found");
@@ -403,3 +456,71 @@ void hw_loop() {
 }
 
 uint32_t hw_flush_us() { return flushUs; }
+
+// ------------------------------------------------------------------ power key / power info / off / deep sleep
+#include "esp_sleep.h"
+#include "driver/rtc_io.h"
+#include "driver/gpio.h"
+
+int hw_pwr_key() {  // 0 none, 1 short press, 2 long press (AXP2101 IRQ flags, polled over I2C)
+  static uint32_t last = 0;
+  if (!pmuOk || millis() - last < 80) return 0;
+  last = millis();
+  pmu.getIrqStatus();
+  int r = 0;
+  if (pmu.isPekeyLongPressIrq()) r = 2;
+  else if (pmu.isPekeyShortPressIrq()) r = 1;
+  if (r) pmu.clearIrqStatus();
+  return r;
+}
+
+void hw_power_info(char *out, size_t n) {
+  int mv = pmuOk ? pmu.getBattVoltage() : 0;
+  int vb = pmuOk ? pmu.getVbusVoltage() : 0;
+  snprintf(out, n, "batt=%d%% batt_mv=%d charging=%d vbus=%d vbus_mv=%d sys_mv=%d", battPct, mv, pmuOk && pmu.isCharging(),
+           pmuOk && pmu.isVbusIn(), vb, pmuOk ? pmu.getSystemVoltage() : 0);
+}
+
+void hw_power_off() {
+  panel_sleep(true);
+  Serial.println("[power] AXP2101 shutdown");
+  Serial.flush();
+  delay(50);
+  if (pmuOk) pmu.shutdown();
+  delay(2000);  // rails drop; if still alive (unlikely), fall back to deep sleep without wake timer
+  esp_sleep_enable_ext1_wakeup((1ULL << TP_INT) | (1ULL << 0), ESP_EXT1_WAKEUP_ANY_LOW);
+  esp_deep_sleep_start();
+}
+
+// Deep sleep: panel off+sleep, IMU powered down, audio already shut by the caller; wake on touch INT (GPIO11),
+// BOOT (GPIO0) or a timer. The board restarts through setup() on wake.
+void hw_deep_sleep(uint32_t wakeSecs) {
+  if (!dispAsleep) panel_sleep(true);
+  dispAsleep = true;
+  if (imuOk) imu.powerDown();
+  // wait for the finger to lift so touch INT isn't held low (else we'd wake at once)
+  uint32_t t0 = millis();
+  while (digitalRead(TP_INT) == LOW && millis() - t0 < 3000) delay(10);
+  delay(150);
+  rtc_gpio_pullup_en((gpio_num_t)TP_INT);
+  rtc_gpio_pulldown_dis((gpio_num_t)TP_INT);
+  esp_sleep_enable_ext1_wakeup((1ULL << TP_INT) | (1ULL << 0), ESP_EXT1_WAKEUP_ANY_LOW);
+  if (wakeSecs) esp_sleep_enable_timer_wakeup((uint64_t)wakeSecs * 1000000ULL);
+  gpio_deep_sleep_hold_en();
+  Serial.printf("[power] deep sleep, timer=%lus\n", (unsigned long)wakeSecs);
+  Serial.flush();
+  delay(30);
+  esp_deep_sleep_start();
+}
+
+const char *hw_wake_cause() {
+  switch (esp_sleep_get_wakeup_cause()) {
+    case ESP_SLEEP_WAKEUP_EXT1: {
+      uint64_t m = esp_sleep_get_ext1_wakeup_status();
+      return (m & (1ULL << TP_INT)) ? "touch" : (m & 1ULL) ? "boot_btn" : "ext1";
+    }
+    case ESP_SLEEP_WAKEUP_TIMER: return "timer";
+    case ESP_SLEEP_WAKEUP_UNDEFINED: return "none";
+    default: return "other";
+  }
+}

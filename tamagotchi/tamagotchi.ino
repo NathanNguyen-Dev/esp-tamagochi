@@ -19,6 +19,7 @@
 #include "devhook.h"
 #include "devcmd.h"
 #include "diag.h"
+#include "power.h"
 
 void setup() {
   Serial.begin(115200);
@@ -26,6 +27,7 @@ void setup() {
   hw_init();
   store_init();
   hw_set_bright_level(S.bright);
+  power_init();
   sound_init();
   sound_enable(S.sound);
   pet_tick();  // offline catch-up (capped at 8 h)
@@ -48,6 +50,7 @@ void loop() {
   devhook_poll();
   hw_loop();
   hw_display_tick(study_focus_running());
+  power_tick();
   lv_timer_handler();
   delay(2);
 }

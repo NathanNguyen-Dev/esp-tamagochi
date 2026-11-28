@@ -9,6 +9,7 @@ extern "C" {
 static I2SClass i2s;
 static QueueHandle_t q = nullptr;
 static bool ok = false;
+static es8311_handle_t esh = nullptr;
 static volatile bool enabled = true;
 static const int RATE = 16000;
 
@@ -99,7 +100,9 @@ void sound_init() {
     Serial.println("I2S init failed");
     return;
   }
+  gpio_hold_dis((gpio_num_t)PA);  // released after a deep-sleep hold
   es8311_handle_t es = es8311_create(0, ES8311_ADDRRES_0);
+  esh = es;
   if (!es) { Serial.println("ES8311 create failed"); return; }
   const es8311_clock_config_t clk = {
     .mclk_inverted = false, .sclk_inverted = false, .mclk_from_mclk_pin = true,
@@ -122,3 +125,13 @@ void sound_play(Snd s) {
 }
 void sound_enable(bool on) { enabled = on; }
 bool sound_ok() { return ok; }
+
+// Before deep sleep / power off: mute the codec, stop I2S clocks, amp off and held low through sleep.
+void sound_shutdown() {
+  if (q) xQueueReset(q);
+  if (esh) es8311_voice_mute(esh, true);
+  if (ok) i2s.end();
+  ok = false;
+  digitalWrite(PA, LOW);
+  gpio_hold_en((gpio_num_t)PA);
+}

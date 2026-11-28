@@ -1,6 +1,7 @@
 // Dev / QA serial commands (DESIGN.md section 8, v2). Registered with devhook_set_app_handler().
 #include "devcmd.h"
 #include "diag.h"
+#include "power.h"
 #include <Preferences.h>
 #include "ui.h"
 #include "pet.h"
@@ -117,7 +118,7 @@ static bool screen_cmd(const String &a1) {
 }
 
 bool devcmd_handle(const String &raw) {
-  hw_wake();
+  if (!raw.startsWith("POWER")) hw_wake();
   String c = raw;
   c.trim();
   String up = c;
@@ -579,6 +580,21 @@ bool devcmd_handle(const String &raw) {
       return true;
     }
     ok("mode=%s", hw_flush_is_dma() ? "dma" : "gfx");
+    return true;
+  }
+  if (cmd == "POWER") {  // POWER screenoff | wake | sleep | off | menu
+    if (a1 == "screenoff") { hw_screen_off(); ok("screen off"); return true; }
+    if (a1 == "wake") { hw_wake(); ok("awake"); return true; }
+    if (a1 == "menu") { ov_open_alert(AL_POWER); ok("menu"); return true; }
+    if (a1 == "sleep") { ok("deep sleep in ~1.4 s, wake timer %lus", (unsigned long)power_next_wake_s()); Serial.flush(); power_sleep_now(); return true; }
+    if (a1 == "off") { ok("power off in ~1.8 s"); Serial.flush(); power_off_now(); return true; }
+    return err("screenoff|wake|sleep|off|menu");
+  }
+  if (cmd == "POWERINFO") {
+    char b[160];
+    hw_power_info(b, sizeof(b));
+    ok("%s wake=%s reset=%s screen_off=%s auto_sleep=%s screen=%s next_wake=%lus", b, hw_wake_cause(), diag_reset_reason(),
+       power_screen_label(), power_deep_label(), hw_display_asleep() ? "off" : "on", (unsigned long)power_next_wake_s());
     return true;
   }
   if (cmd == "HANG") {  // watchdog test: busy-loop the app task; the task WDT must reboot the board

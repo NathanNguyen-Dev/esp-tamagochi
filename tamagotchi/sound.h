@@ -11,3 +11,4 @@ void sound_init();              // codec + I2S + player task (call after Wire is
 void sound_play(Snd s);         // non-blocking; respects the Sound setting
 void sound_enable(bool on);
 bool sound_ok();
+void sound_shutdown();          // codec muted, I2S stopped, amp (GPIO46) held low
