@@ -1,4 +1,5 @@
-"""Shared helpers: load art/ ASCII sprites + palette, and render LVGL bitmap fonts with Pillow."""
+"""Shared helpers: load the v3 sprite PNGs (art/png, drawn by tools/draw_tuffet.py) and render LVGL bitmap fonts
+with Pillow. The legacy ASCII pixel-art loaders are kept for reference only (art/<group>/*.txt is v2 history)."""
 import os
 import re
 
@@ -66,12 +67,72 @@ def sprite_image(rows, scale=1, pal=None, tint=None):
     return im
 
 
-def sprite(name, scale=1, tint=None):
-    for d in SPRITE_DIRS:
-        p = os.path.join(ART, d, name + ".txt")
-        if os.path.exists(p):
-            return sprite_image(load_grid(p), scale, tint=tint)
-    raise KeyError(name)
+PNG = os.path.join(ART, "png")
+_MAN = None
+
+
+def manifest():
+    """name -> (group, native_scale), in generation order."""
+    global _MAN
+    if _MAN is None:
+        _MAN = {}
+        with open(os.path.join(PNG, "manifest.txt")) as f:
+            for line in f:
+                if line.strip() and not line.startswith("#"):
+                    n, g, ns = line.split()
+                    _MAN[n] = (g, int(ns))
+    return _MAN
+
+
+def png(name):
+    g, _ = manifest()[name]
+    return Image.open(os.path.join(PNG, g, name + ".png")).convert("RGBA")
+
+
+def scaled_size(w, h, nominal, ns):
+    """Same rounding as spr_get() in sprites.c."""
+    return max(1, (w * nominal + ns // 2) // ns), max(1, (h * nominal + ns // 2) // ns)
+
+
+def _area_w(n, N):
+    import numpy as np
+    f = n / N
+    M = np.zeros((N, n))
+    for o in range(N):
+        a0, a1 = o * f, o * f + f
+        for i in range(int(a0), min(n, int(np.ceil(a1)))):
+            M[o, i] = max(0.0, min(i + 1, a1) - max(i, a0))
+    return M
+
+
+def area_resample(im, W, H):
+    """Exact fractional area average in premultiplied alpha == spr_resample() in sprites.c."""
+    import numpy as np
+    a = np.asarray(im).astype(np.float64)
+    al = a[..., 3]
+    pm = a[..., :3] * al[..., None]
+    Wy, Wx = _area_w(im.size[1], H), _area_w(im.size[0], W)
+    sw = Wy.sum(1)[:, None] * Wx.sum(1)[None, :]
+    sa = Wy @ al @ Wx.T
+    rgb = np.stack([Wy @ pm[..., c] @ Wx.T for c in range(3)], -1)
+    A = sa / sw
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rgb = np.where(sa[..., None] > 0, rgb / sa[..., None], 0)
+    out = np.dstack([rgb, A])
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGBA")
+
+
+def sprite(name, scale=None, tint=None):
+    """Sprite as shown on the device when requested at nominal `scale` (None = native, zoom 1)."""
+    im = png(name)
+    ns = manifest()[name][1]
+    if scale is not None and scale != ns:
+        im = area_resample(im, *scaled_size(im.size[0], im.size[1], scale, ns))
+    if tint is not None:
+        a = im.getchannel("A")
+        im = Image.new("RGBA", im.size, tuple(tint[:3]) + (255,))
+        im.putalpha(a)
+    return im
 
 
 # ------------------------------------------------------------------ LVGL font renderer (for mockups)

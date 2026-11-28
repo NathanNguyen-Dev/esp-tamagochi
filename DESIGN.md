@@ -12,13 +12,13 @@ When this doc and a mockup disagree, **this doc wins**. v1 (Lumbit) assets are g
 Her look is ORIGINAL, and differs deliberately from Miffy, Peter Rabbit, Molang and Cinnamoroll:
 - **Fur:** warm biscuit colour (not white).
 - **Ears:** one upright ear with a pink inner, and **one lop ear** folded down over the right side.
-- **Face:** two dot eyes, a tiny pink nose, a small curved smile (dot-and-curve; **never an X mouth**) and round blush.
-- **Clothes:** **tomato-red gardener overalls** with yellow buttons, a darker pocket and a green leaf patch on the knee.
-- **Hat:** a **straw hat** with a blue band and a red flower, worn by the grown form only.
+- **Face:** two glossy dot eyes (one white catch-light), a tiny pink nose, a single small curved smile (dot-and-curve; **never an X mouth, never an "ω" mouth**) and soft oval blush, all set low and wide on a wide "mochi" head.
+- **Clothes:** **tomato-red gardener overalls** (shorts with a bib and a leg notch: never a dress). No buttons, pocket or patches (v3 simplification).
+- **Hat:** a small **straw hat** with a green band, tilted toward the lop ear; the upright ear pokes through a slit in the brim. Grown form only, taken off to sleep.
 
 | Form | Name | Look | Sprite prefix |
 |---|---|---|---|
-| 0 | **Kit** | smaller, big head, a green sprout tuft instead of the hat | `kit_` |
+| 0 | **Kit** | 86 % size, even bigger head, a two-leaf green sprout instead of the hat | `kit_` |
 | 1 | **Tuffet** (grown) | full size with the straw hat | `bun_` |
 
 Growing up (kit → grown) is the only evolution, so the asset count stays sane. The nickname defaults to "Tuffet" and can be renamed in Settings (`TUFFET, CLOVER, BISCUIT, PEBBLE, MAPLE, JUNIPER, SORREL, BRAMBLE`). Pronoun in copy: "she".
@@ -29,7 +29,7 @@ Growing up (kit → grown) is the only evolution, so the asset count stays sane.
 ### 2.1 Direction
 - Every page is a **round storybook picture**: a flat-colour **scene disc** (radius 198, centre 233,233) inside a **cream frame ring** (radii 198–204, `FFF4DE`, 6 px).
 - Outside the frame is the **true-black rim** (pixels off), which holds the thin stat or timer arcs and the page dots.
-- Sprites are flat colours with **2 px ink outlines** at sprite resolution, plus at most one flat shade tone. They are drawn nearest-neighbour at integer scale; the bunny at ×3 has 6 px lines.
+- **v3 (current): sprites are smooth, anti-aliased vector-style art rendered at final display resolution** (no pixel art, no integer up-scaling). Flat colours, uniform round-capped **ink outlines** (≈4.4 px on the Home bunny, 3–3.4 px on items/crops/decor, 2.8 px on 40 px icons) and at most one flat tone. See §2.7.
 - LVGL vector shapes use a **3 px ink (`2A1E1B`) border** so they match the sprites.
 - There are no gradients. Scenes are a handful of big flat LVGL circles.
 
@@ -71,7 +71,7 @@ Sprite colours live in `art/palette.txt` (35 chars → hex).
 | Page titles, big headings ("Garden", "Session done!") | `lv_font_montserrat_24` or `_20`, INK, Title case |
 | Body, chips, buttons, list labels | `lv_font_montserrat_16` |
 | Captions, sub-labels, badges | `lv_font_montserrat_14` / `_12` |
-| Clock & timer | **digit sprites** `spr_dg_0..9` (12×18) + `spr_dg_colon` (4×18), recoloured (INK on sky/paper, PAPER at night). Clock ×2, timer ×3. Advance = (glyph width + 1) × scale |
+| Clock & timer | **digit sprites** `spr_dg_0..9` (36×54 native, ns 3) + `spr_dg_colon` (12×54), rounded bold strokes, white, recoloured (INK on sky/paper, PAPER at night). Clock = `spr_get(d, 2)` (24×36), timer = native (zoom 1). Advance = glyph width + 1 px |
 
 `unscii` is no longer used, because pixel text clashes with storybook. The separator is "•" (`"\xE2\x80\xA2"`); never use "·" or "›".
 
@@ -84,20 +84,48 @@ Sprite colours live in `art/palette.txt` (35 chars → hex).
 - **Page dots:** 5 dots. On black (y 446): active 22×8 PAPER pill, others Ø8 DOT_OFF. On paper pages where the rim is busy (Study, y 422): active INK, others PAPER3.
 - **Coordinates:** all are **element centres** in screen space unless given as x,y,w,h.
 
-### 2.5 Sprites in LVGL
-| Group | Base size | Shown at |
-|---|---|---|
-| Bunny frames | 64×64 | Home ×3 (192), Study/Stats/mini-games/dialogs ×2 (128) |
-| Crops | 24×24 | ×3 (72) on plots |
-| Items (produce/dishes/seed packets) | 20×20 | ×3 in pickers, ×2 in cards, ×1 in rows/chips |
-| Icons | 20×20 | ×2 buttons, ×1 chips |
-| Decor | 32×32 | ×2 |
-| Game sprites | various (see §9) | ×2–×4 |
+### 2.5 Sprites in LVGL (v3 size / zoom contract)
+**Sprites are drawn at zoom 1. There is no pre-scaling any more.** Every PNG is rendered at its *largest* use and
+carries a native scale `ns` = the old nominal integer scale it already includes (listed in `sprites.h` after each
+name and in `spr_ns[]`). Layout code keeps passing the old nominal scales:
 
-- White `g_*` glyphs (16×16) and `dg_*` digits are recoloured, usually to INK.
-- Use the engine's pre-scaled cache (`sx()`) with integer scales only.
-- **Memory:** pre-scale only the current form's frames. 15 × 192×192×3 ≈ 1.6 MB of PSRAM at ×3 is fine; build the others lazily.
-- **Sleep dim:** pet `img_recolor 1A2350` at opa 110. **Sick** frames are already tinted (pale green fur).
+```c
+const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) { return spr_get(src, scale); }  // the whole function
+```
+`spr_get(src, s)` returns `src` itself when `s == ns` (zoom 1, the normal case). For other scales it returns a
+cached **area-averaged** TRUE_COLOR_ALPHA copy of `round(w·s/ns) × round(h·s/ns)` in PSRAM (≤ 384 cache entries).
+`sprites.h` defines `SPR_NATIVE 1` and `SPRITES_NATIVE_RES 1` (the latter already makes `art_scale()` return 1).
+Remove `lv_img_set_antialias(false)` (harmless either way). `art_scale()` must stay 1 (it is also the 1 px digit gap).
+
+| Group | Native px (zoom 1) | ns | Other uses via `spr_get` |
+|---|---|---|---|
+| Bunny `kit_*` / `bun_*` (one shared 180×192 canvas, feet baseline y 184) | 180×192 | 3 | ×2 → 120×128 (Study, Stats, games, dialogs) |
+| Crops | 72×72 | 3 | – |
+| Items (produce, dishes, seed packets) | 60×60 | 3 | ×2 → 40, ×1 → 20 |
+| Icons `ic_*` | 40×40 | 2 | ×1 → 20 (chips/rows) |
+| `ic_sleep`, `ic_mud` | 60×60 | 3 | ×2 → 40, ×1 → 20 |
+| UI glyphs `g_*` (white) | 32×32 | 2 | ×1 → 16 |
+| `g_play`, `g_pause` (white) | 48×48 | 3 | ×2 → 32 |
+| Decor `dc_*` | 64×64 | 2 | ×1 → 32 |
+| `gm_basket` | 120×72 | 3 | ×2 → 80×48 |
+| `gm_tree`, `gm_tree_shake` | 192×192 | 3 | – |
+| `gm_turnip_pull_0/1` | 128×128 | 4 | ×2 → 64 (games picker) |
+| `gm_pot_big` | 96×96 | 3 | – |
+| `gm_sun_big` | 64×64 | 2 | – |
+| `gm_cloud_big` | 80×40 | 2 | ×1 → 40×20 |
+| `gm_raindrop` | 16×24 | 2 | ×1 → 8×12 |
+| `gm_bug` | 32×32 | 2 | – |
+| Digits `dg_0..9` / `dg_colon` (white) | 36×54 / 12×54 | 3 | ×2 → 24×36 / 8×36 (clock) |
+
+- **Formats:** 127 of 128 sprites are `LV_IMG_CF_INDEXED_8BIT` (256-entry palette with per-entry alpha + 1 byte/px,
+  quantised in premultiplied space; visually lossless), `gm_raindrop` is `TRUE_COLOR_ALPHA`. LVGL's built-in decoder
+  draws INDEXED images line by line at zoom 1: **never call `lv_img_set_zoom/angle` on an indexed sprite** (use the
+  `spr_get` copy, or obj-level `style_transform_zoom`, which renders through a layer and is fine, e.g. `anim_pop`).
+- `img_recolor` works on both formats: white `g_*`/`dg_*` are tinted (usually INK); sleep dim = recolor `1A2350` opa 110.
+- Positions in this doc are element **centres**, so they still hold; sizes come from `lv_img_dsc_t`, never hard-coded.
+- **Memory:** flash 1.50 MB of const pixel data (was 0.53 MB). PSRAM: only the `spr_get` copies (a full ×2 pose set
+  for one form ≈ 15 × 46 KB = 0.7 MB; build lazily as poses are shown).
+- **Sick** frames are already tinted (pale sage fur).
 
 ### 2.6 Scene recipes (LVGL objects, static; build once per page)
 The scene disc is `lv_obj` 396×396 at (35,35), `radius LV_RADIUS_CIRCLE`, `clip_corner true`, no scroll. Its children are big circles (`radius CIRCLE`, 3 px INK border). On top of it is the frame ring: a Ø408 `lv_obj` at (29,29), transparent bg, 6 px PAPER border.
@@ -110,7 +138,47 @@ The scene disc is `lv_obj` 396×396 at (35,35), `radius LV_RADIUS_CIRCLE`, `clip
 | **Shop** (Market, Feed) | PAPER2 fill (Market: striped awning above y 112: 27 px stripes RED/PAPER, BLUE/PAPER on the Buy tab; scallop circles Ø32 at y 112) |
 | **Game hills** | SKY + one hill circle (233, 740–800) r 440 |
 
+- **Meadow flowers (v3 cuteness pass, Home/Meadow only):** 7 static Ø7 circles, no border, on the front hill:
+  (76,330) PAPER, (150,352) PINK, (300,338) PAPER, (352,318) YELLOW, (404,352) PINK, (118,300) YELLOW, (262,378) PAPER.
+  At night they are all `C9D9E8`. Clouds (`gm_cloud_big`) now have a tiny sleepy face; the sun has a smile.
+
 Keep it static: animated things are small sprites only (pet, crops, clouds drift ±20 px every 10 s, raindrops). Never animate the hills or the disc.
+
+### 2.7 Art direction v3 (Tuffet redraw)
+Goal: top-tier, picture-book cuteness that reads as *our* character at 120 px. Genre principles of bold-line
+minimalist picture books, with no copying of any existing character (no X/ω mouth, no white bunny with two plain
+ears in a solid dress). Study sheet: `art/preview/tuffet_study.png`.
+
+**Proportions (bun, 180×192 canvas, feet at y 184):** head ≈ 116×91 px wide "mochi" (fullest at the cheeks), ≈ 50 %
+of total height alone and ≈ 65 % with ears + hat; body a small pear ≈ 58×56 px; stubby oval arms and feet. The upright
+ear is long and slim (≈ 62 px, leans out 10°), the lop ear flops over the crown and hangs to cheek level, showing a
+pink inner stripe. Kit = 86 % of the bun with a 4 % bigger head and a two-leaf sprout.
+**Face:** eyes 9×12 ink ovals with one white catch-light, 46 px apart, at 58 % of head height (low and wide); nose a
+tiny rounded pink triangle; one small curved smile 9 px wide; blush ovals 16×9 just outside and below the eyes.
+**Line:** one ink colour `2A1E1B`, round joins/caps; 4.6 px on the 180 px canvas (scaled ×0.95), 0.6–0.8× for
+inner details (mouth, brows, leg notch, overall waist). Every part is "flat fill + uniform stroke" painted back to
+front, so overlaps give sticker-style inner lines. Max one flat tone per object; no gradients, no texture.
+**Palette (sprites):**
+
+| Token | Hex | Token | Hex |
+|---|---|---|---|
+| ink | `2A1E1B` | overall (tomato) | `E8574A` |
+| fur (biscuit) | `F4D7AE` | straw / straw tone | `F7D47C` / `E3B256` |
+| fur tone | `E6BC8A` | band / leaf / leaf tone | `7CC461` / `7CC461` / `58A547` |
+| ear inner | `F7AFAE` | sick fur / tone | `D9E3B4` / `BFCC92` |
+| blush | `F9A9A4` | carrot / tone | `F58A2A` / `E06F1C` |
+| nose / mouth inside / tongue | `E86F72` / `D9545C` / `F58C92` | water / tone | `8ED3F5` / `5DB7E8` |
+| book & bowl blue | `5A9BEA` | paper | `FFF4DE` |
+The full sprite palette lives in `tools/tufflib.py` (`PAL`).
+**Expression rules:** emotion comes from eyes + ears + small body tilt/squash, never from added clutter.
+idle_1 = 3.5 % squash with ears settling; blink = soft down-curves; happy = ∩ eyes, open mouth, paws to cheeks,
+4 px hop + stretch, lop ear lifts; sad = glossy eyes looking down, slanted brows, tear, both ears droop 15–20°,
+head tilts; sleep = ∪ eyes, tiny "o" mouth, head tilt 8°, hat off, ears relaxed, sleep_1 breathes (squash);
+eat = carrot held upright in both paws, chew frame puffs cheeks; study = eyes down on an open blue book, page
+turn + head nod on frame 1; sick = sage fur, droopy worried lids, wavy mouth, thermometer, sweat drop;
+water = can tipped right with drops; harvest = hugs a big carrot; cook = holds a steaming bowl.
+Ripe crops, the sun, clouds, sunflower, scarecrow, ladybug and the pull-game turnip get the same tiny dot face;
+food items and UI icons do not.
 
 ---------------------------------------------------------------------------------------------------
 ## 3. Navigation
@@ -477,37 +545,45 @@ New farm commands:
 | `STATE` | JSON also includes `"form":"kit/bun","level":..,"plots":[{"c":"carrot","s":2,"w":1,"p":0.42},...],"pantry":{..},"coins":..` |
 
 ---------------------------------------------------------------------------------------------------
-## 9. Assets (`tamagotchi/sprites.h`, generated: 128 sprites, ≈ 525 KB const flash)
-Every sprite is a `const lv_img_dsc_t spr_<name>`. Helpers: `spr_pet[PET_FORM_KIT|PET_FORM_BUN][POSE_*]` and `spr_digits[10]`.
+## 9. Assets (`tamagotchi/sprites.h`, generated: 128 sprites, ≈ 1.50 MB const flash)
+Every sprite is a `const lv_img_dsc_t spr_<name>` (**names unchanged since v2**). Helpers: `spr_pet[PET_FORM_KIT|PET_FORM_BUN][POSE_*]`,
+`spr_digits[10]`, `spr_all[]`/`spr_ns[]`, `spr_native_scale()`, `spr_get(src, nominal)`, `spr_resample(src, w, h)`.
+Sizes below are native (zoom 1); see §2.5 for `ns` and the derived sizes.
 
-**Bunny (64×64):** `kit_*` and `bun_*`, each with the 15 poses
+**Bunny (180×192, ns 3):** `kit_*` and `bun_*`, each with the 15 poses
 `idle_0 idle_1 blink happy sad sleep_0 sleep_1 eat_0 eat_1 study_0 study_1 sick water harvest cook` (`POSE_IDLE_0 … POSE_COOK`).
+All poses share the canvas and feet baseline, so frames swap without re-positioning.
 
-**Crops (24×24):** `crop_{carrot,turnip,strawberry,pumpkin}_{1,2,3}`, `crop_seeded`, `crop_wilt`.
+**Crops (72×72, ns 3):** `crop_{carrot,turnip,strawberry,pumpkin}_{1,2,3}`, `crop_seeded`, `crop_wilt`.
 
-**Items (20×20):** `it_carrot it_turnip it_strawberry it_pumpkin it_apple it_soup it_salad it_pie it_jam it_seed_carrot it_seed_turnip it_seed_strawberry it_seed_pumpkin`.
+**Items (60×60, ns 3):** `it_carrot it_turnip it_strawberry it_pumpkin it_apple it_soup it_salad it_pie it_jam it_seed_carrot it_seed_turnip it_seed_strawberry it_seed_pumpkin`.
 
-**Icons (20×20):**
+**Icons (40×40, ns 2; `ic_sleep`, `ic_mud` 60×60, ns 3):**
 - care/actions: `ic_feed ic_play ic_bath ic_sleep ic_med ic_kitchen ic_market ic_garden ic_water ic_seeds ic_study ic_timer ic_stats ic_settings`
 - stats & status: `ic_heart ic_heart_empty ic_coin ic_food ic_bolt ic_drop ic_sick ic_warn ic_mud ic_lock`
 - weather & sparkle: `ic_sun ic_cloud ic_rain ic_sparkle ic_star ic_zzz`
 - misc: `ic_flame ic_trophy ic_note ic_hat`
 
-**UI glyphs (16×16, white → recolour):** `g_play g_pause g_reset g_skip g_close g_check g_plus g_minus g_back g_mute`.
+**UI glyphs (32×32, ns 2; `g_play`/`g_pause` 48×48, ns 3; white → recolour):** `g_play g_pause g_reset g_skip g_close g_check g_plus g_minus g_back g_mute`.
 
-**Decor (32×32):** `dc_sunflower dc_fence dc_scarecrow dc_birdhouse dc_gnome_pot dc_lamp`.
+**Decor (64×64, ns 2):** `dc_sunflower dc_fence dc_scarecrow dc_birdhouse dc_gnome_pot dc_lamp`.
 
 **Game/scene:**
-- `gm_basket` (40×24), `gm_bug` (16)
-- `gm_tree`, `gm_tree_shake` (64)
-- `gm_turnip_pull_0`, `gm_turnip_pull_1` (32)
-- `gm_sun_big` (32), `gm_cloud_big` (40×20), `gm_raindrop` (8×12)
-- `gm_pot_big` (32)
+- `gm_basket` (120×72, ns 3), `gm_bug` (32, ns 2)
+- `gm_tree`, `gm_tree_shake` (192, ns 3)
+- `gm_turnip_pull_0`, `gm_turnip_pull_1` (128, ns 4)
+- `gm_sun_big` (64, ns 2), `gm_cloud_big` (80×40, ns 2), `gm_raindrop` (16×24, ns 2)
+- `gm_pot_big` (96, ns 3)
 
-**Digits (12×18, colon 4×18, white):** `dg_0..dg_9 dg_colon`.
+**Digits (36×54, colon 12×54, ns 3, white):** `dg_0..dg_9 dg_colon`.
 
 ## 10. Art pipeline
-- `art/palette.txt` + `art/{bunny,crop,item,icon,decor,game,digit}/*.txt` (one char per pixel, `.` = transparent) are the source of truth.
-- `tools/make_art.py` regenerates them from flat vector shapes (2 px auto outline, 1 px inner edges, a flat shade crescent). It **overwrites** those dirs, so edit the script rather than the txt files. `tools/make_glyphs.py` holds the UI glyphs.
-- `tools/gen_sprites.py` → `tamagotchi/sprites.{h,c}` (`LV_IMG_CF_TRUE_COLOR_ALPHA`).
-- `tools/preview_sprites.py [sheet|screens|all]` → `art/preview/` (uses `artlib.py`, `mockups.py`).
+- **Source of truth (v3):** `tools/draw_tuffet.py` (character + study sheet) and `tools/draw_assets.py` (everything
+  else), both on `tools/tufflib.py` (skia-python vector kit: fill + uniform round ink stroke; `pip install skia-python numpy`
+  into `~/.venvs/esp`). `~/.venvs/esp/bin/python tools/draw_tuffet.py all` writes `art/png/<group>/<name>.png` +
+  `art/png/manifest.txt` (name, group, ns) and `art/preview/tuffet_study.png`.
+- `tools/gen_sprites.py` → `tamagotchi/sprites.{h,c}` (indexed-8 / true-colour-alpha, `spr_get` runtime).
+- `tools/preview_sprites.py [sheet|screens|all]` → `art/preview/` (uses `artlib.py`, whose `sprite(name, scale)`
+  reproduces `spr_get` exactly, and `mockups.py`).
+- The v2 ASCII pixel art (`art/<group>/*.txt`, `art/palette.txt`, `tools/make_art.py`, `make_glyphs.py`) is legacy
+  and no longer feeds the build.

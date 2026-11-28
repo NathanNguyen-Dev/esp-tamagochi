@@ -137,14 +137,13 @@ class Screen:
         return F[size].width(s)
 
     def digits(self, s, cx, cy, scale, color=INK):
-        widths = [(4 if ch == ":" else 12) for ch in s]
-        total = (sum(widths) + (len(s) - 1)) * scale
+        # mirrors Digits::set(): glyph width + 1 px (sprites are native-res; spr_get(src, scale))
+        ims = [sprite("dg_colon" if ch == ":" else f"dg_{ch}", scale, tint=color[:3]) for ch in s]
+        total = sum(im.size[0] for im in ims) + (len(s) - 1)
         x = cx - total / 2
-        for ch, w in zip(s, widths):
-            name = "dg_colon" if ch == ":" else f"dg_{ch}"
-            im = sprite(name, scale, tint=color[:3])
-            self.img.alpha_composite(im, (int(x), int(cy - 9 * scale)))
-            x += (w + 1) * scale
+        for im in ims:
+            self.img.alpha_composite(im, (int(x), int(cy - im.size[1] / 2)))
+            x += im.size[0] + 1
 
     def page_dots(self, active, n=5, y=446, on_paper=False):
         w_total = (n - 1) * 14 + 22
@@ -179,6 +178,14 @@ def hills(sc, top=282, night=False, field=False):
     front = hx("4F7F45") if night else HILL
     sc.circle(110, top + 360, 720, fill=back, stroke=INK, sw=3, clip=True)      # back hill: centre (110,642) r 360
     sc.circle(330, top + 478, 940, fill=front, stroke=INK, sw=3, clip=True)     # front hill: centre (330,760) r 470
+    if not field:
+        # v3 cuteness pass: tiny static meadow flowers (Ø7 PAPER/PINK/YELLOW circles, no border), DESIGN.md §2.6
+        for x, y, col in MEADOW_FLOWERS:
+            sc.circle(x, y + top - 282, 7, fill=hx("C9D9E8") if night else col)
+
+
+MEADOW_FLOWERS = [(76, 330, PAPER), (150, 352, PINK), (300, 338, PAPER), (352, 318, YELLOW), (404, 352, PINK),
+                  (118, 300, YELLOW), (262, 378, PAPER)]
 
 
 def sky_scene(sc, sky=SKY, night=False, top=282):
