@@ -186,6 +186,11 @@ typedef enum {
   POSE_COUNT
 } pet_pose_t;
 
+// Harvest overlay (v4): POSE_HARVEST shows empty paws held out front. Draw the harvested crop's it_* sprite
+// on top, centred at spr_pet_hold[form] (native px from the pet sprite's top-left; scale by nominal/3,
+// e.g. pet at x2 -> multiply by 2/3), using the same nominal scale as the pet.
+extern const int16_t spr_pet_hold[PET_FORM_COUNT][2];
+
 // spr_pet[form][pose]  (all 180x192, ns=3: zoom 1 on Home, spr_get(.., 2) -> 120x128 elsewhere)
 extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];
 // digits 0-9 (36x54, ns=3, white, recolourable) and colon (12x54)

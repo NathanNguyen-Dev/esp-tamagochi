@@ -222,6 +222,16 @@ def main():
             h.append(f"extern const lv_img_dsc_t spr_{n};  // {w}x{hh} ns={ns}")
     h += ["", "typedef enum {"] + [f"  PET_FORM_{f.upper()}," for f in FORMS] + ["  PET_FORM_COUNT", "} pet_form_t;", ""]
     h += ["typedef enum {"] + [f"  POSE_{p.upper()}," for p in POSES] + ["  POSE_COUNT", "} pet_pose_t;", ""]
+    anchors = {}
+    with open(os.path.join(PNG, "anchors.txt")) as f:
+        for line in f:
+            if line.strip() and not line.startswith("#"):
+                fm, x, y = line.split()
+                anchors[fm] = (int(x), int(y))
+    h += ["// Harvest overlay (v4): POSE_HARVEST shows empty paws held out front. Draw the harvested crop's it_* sprite",
+          "// on top, centred at spr_pet_hold[form] (native px from the pet sprite's top-left; scale by nominal/3,",
+          "// e.g. pet at x2 -> multiply by 2/3), using the same nominal scale as the pet.",
+          "extern const int16_t spr_pet_hold[PET_FORM_COUNT][2];", ""]
     h += ["// spr_pet[form][pose]  (all 180x192, ns=3: zoom 1 on Home, spr_get(.., 2) -> 120x128 elsewhere)",
           "extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];",
           "// digits 0-9 (36x54, ns=3, white, recolourable) and colon (12x54)",
@@ -263,6 +273,8 @@ def main():
     for f in FORMS:
         c.append("  {" + ", ".join(f"&spr_{f}_{p}" for p in POSES) + "},")
     c.append("};")
+    c.append("const int16_t spr_pet_hold[PET_FORM_COUNT][2] = {" +
+             ", ".join(f"{{{anchors[f][0]}, {anchors[f][1]}}}" for f in FORMS) + "};")
     c.append("const lv_img_dsc_t *const spr_digits[10] = {" + ", ".join(f"&spr_dg_{i}" for i in range(10)) + "};")
     c.append("const lv_img_dsc_t *const spr_all[SPR_COUNT] = {")
     for i in range(0, len(sprites), 6):

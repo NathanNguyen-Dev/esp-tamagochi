@@ -12,7 +12,7 @@ When this doc and a mockup disagree, **this doc wins**. v1 (Lumbit) assets are g
 Her look is ORIGINAL, and differs deliberately from Miffy, Peter Rabbit, Molang and Cinnamoroll:
 - **Fur:** warm biscuit colour (not white).
 - **Ears:** one upright ear with a pink inner, and **one lop ear** folded down over the right side.
-- **Face:** two glossy dot eyes (one white catch-light), a tiny pink nose, a single small curved smile (dot-and-curve; **never an X mouth, never an "ω" mouth**) and soft oval blush, all set low and wide on a wide "mochi" head.
+- **Face (v4 deadpan):** two tiny solid ink dot eyes set very wide apart (no catch-lights, no blush), a tiny pink nose and a tiny mouth: a short flat line by default, or a little "o", a wobble or a tongue-out (**never an X mouth, never an "ω" mouth**), low on a wide "mochi" head. The comedy is earnest seriousness about trivial tasks.
 - **Clothes:** **tomato-red gardener overalls** (shorts with a bib and a leg notch: never a dress). No buttons, pocket or patches (v3 simplification).
 - **Hat:** a small **straw hat** with a green band, tilted toward the lop ear; the upright ear pokes through a slit in the brim. Grown form only, taken off to sleep.
 
@@ -29,7 +29,7 @@ Growing up (kit → grown) is the only evolution, so the asset count stays sane.
 ### 2.1 Direction
 - Every page is a **round storybook picture**: a flat-colour **scene disc** (radius 198, centre 233,233) inside a **cream frame ring** (radii 198–204, `FFF4DE`, 6 px).
 - Outside the frame is the **true-black rim** (pixels off), which holds the thin stat or timer arcs and the page dots.
-- **v3 (current): sprites are smooth, anti-aliased vector-style art rendered at final display resolution** (no pixel art, no integer up-scaling). Flat colours, uniform round-capped **ink outlines** (≈4.4 px on the Home bunny, 3–3.4 px on items/crops/decor, 2.8 px on 40 px icons) and at most one flat tone. See §2.7.
+- **v4 (current): sprites are anti-aliased, naive hand-inked picture-book art (wobbly brush line, §2.7) rendered at final display resolution** (no pixel art, no integer up-scaling). Flat colours, uniform round-capped **ink outlines** (≈4.4 px on the Home bunny, 3–3.4 px on items/crops/decor, 2.8 px on 40 px icons) and at most one flat tone. See §2.7.
 - LVGL vector shapes use a **3 px ink (`2A1E1B`) border** so they match the sprites.
 - There are no gradients. Scenes are a handful of big flat LVGL circles.
 
@@ -46,9 +46,9 @@ Growing up (kit → grown) is the only evolution, so the asset count stays sane.
 | SKY | `A9DEF9` | day sky |
 | SKY_DUSK | `F9C59A` | 17:00–19:59 |
 | SKY_NIGHT | `26315F` | 20:00–05:59 (and lights off) |
-| HILL | `7CCB5A` | front hill / field |
-| HILL_BACK | `5DAF45` | back hill |
-| HILL_SHADOW | `4E9A3C` | pet ground shadow |
+| HILL | `62B544` | front hill / field (v4: bolder picture-book green) |
+| HILL_BACK | `3F9440` | back hill |
+| HILL_SHADOW | `357F37` | pet ground shadow |
 | NIGHT hills | `4F7F45` / `3F6B3A` | hills at night |
 | SOIL / SOIL_DARK | `9A6440` / `6E4428` | plots, furrows |
 | RED | `E8473E` | Focus, primary action buttons, warnings |
@@ -144,41 +144,38 @@ The scene disc is `lv_obj` 396×396 at (35,35), `radius LV_RADIUS_CIRCLE`, `clip
 
 Keep it static: animated things are small sprites only (pet, crops, clouds drift ±20 px every 10 s, raindrops). Never animate the hills or the disc.
 
-### 2.7 Art direction v3 (Tuffet redraw)
-Goal: top-tier, picture-book cuteness that reads as *our* character at 120 px. Genre principles of bold-line
-minimalist picture books, with no copying of any existing character (no X/ω mouth, no white bunny with two plain
-ears in a solid dress). Study sheet: `art/preview/tuffet_study.png`.
+### 2.7 Art direction v4: deadpan picture-book silliness (supersedes v3 polish)
+Study sheet: `art/preview/tuffet_study_v4.png` (v3 kept as `tuffet_study.png` for history). Original character, no
+copying: no X/ω mouth, not white, no plain twin ears or solid dress; only the genre principles of bold, naive picture books.
 
-**Proportions (bun, 180×192 canvas, feet at y 184):** head ≈ 116×91 px wide "mochi" (fullest at the cheeks), ≈ 50 %
-of total height alone and ≈ 65 % with ears + hat; body a small pear ≈ 58×56 px; stubby oval arms and feet. The upright
-ear is long and slim (≈ 62 px, leans out 10°), the lop ear flops over the crown and hangs to cheek level, showing a
-pink inner stripe. Kit = 86 % of the bun with a 4 % bigger head and a two-leaf sprout.
-**Face:** eyes 9×12 ink ovals with one white catch-light, 46 px apart, at 58 % of head height (low and wide); nose a
-tiny rounded pink triangle; one small curved smile 9 px wide; blush ovals 16×9 just outside and below the eyes.
-**Line:** one ink colour `2A1E1B`, round joins/caps; 4.6 px on the 180 px canvas (scaled ×0.95), 0.6–0.8× for
-inner details (mouth, brows, leg notch, overall waist). Every part is "flat fill + uniform stroke" painted back to
-front, so overlaps give sticker-style inner lines. Max one flat tone per object; no gradients, no texture.
-**Palette (sprites):**
+1. **Deadpan.** Eyes are tiny solid dots (6×7 px on the Home bunny) 56 px apart, with no catch-lights and no blush. The
+   mouth is tiny. The default face is a flat line, i.e. serious concentration. Feelings come from body, ears and props.
+2. **Hand-inked line.** Every stroke is a brush of round dabs (`tufflib.brush_path`). Its centre wanders by ±13 % of the
+   width and its width breathes ±16 %, with low-frequency noise and slightly heavier ends. Base ink is 5.0 px at the
+   180 canvas (×0.88 body scale, so ≈ 4.4 px). Crops, items, icons, glyphs, digits and game art all use the same brush.
+3. **Oversized props, awkward bodies.** The bun is drawn at 0.88 of the canvas and the kit at 0.86 of that, which leaves
+   room for jumps and giant props. Arms are stubby ovals and feet are planted apart.
+4. **Physical comedy per pose:**
 
-| Token | Hex | Token | Hex |
-|---|---|---|---|
-| ink | `2A1E1B` | overall (tomato) | `E8574A` |
-| fur (biscuit) | `F4D7AE` | straw / straw tone | `F7D47C` / `E3B256` |
-| fur tone | `E6BC8A` | band / leaf / leaf tone | `7CC461` / `7CC461` / `58A547` |
-| ear inner | `F7AFAE` | sick fur / tone | `D9E3B4` / `BFCC92` |
-| blush | `F9A9A4` | carrot / tone | `F58A2A` / `E06F1C` |
-| nose / mouth inside / tongue | `E86F72` / `D9545C` / `F58C92` | water / tone | `8ED3F5` / `5DB7E8` |
-| book & bowl blue | `5A9BEA` | paper | `FFF4DE` |
-The full sprite palette lives in `tools/tufflib.py` (`PAL`).
-**Expression rules:** emotion comes from eyes + ears + small body tilt/squash, never from added clutter.
-idle_1 = 3.5 % squash with ears settling; blink = soft down-curves; happy = ∩ eyes, open mouth, paws to cheeks,
-4 px hop + stretch, lop ear lifts; sad = glossy eyes looking down, slanted brows, tear, both ears droop 15–20°,
-head tilts; sleep = ∪ eyes, tiny "o" mouth, head tilt 8°, hat off, ears relaxed, sleep_1 breathes (squash);
-eat = carrot held upright in both paws, chew frame puffs cheeks; study = eyes down on an open blue book, page
-turn + head nod on frame 1; sick = sage fur, droopy worried lids, wavy mouth, thermometer, sweat drop;
-water = can tipped right with drops; harvest = hugs a big carrot; cook = holds a steaming bowl.
-Ripe crops, the sun, clouds, sunflower, scarecrow, ladybug and the pull-game turnip get the same tiny dot face;
-food items and UI icons do not.
+| Pose | Gag |
+|---|---|
+| idle_0 / idle_1 | stands perfectly still, deadpan; frame 1 = 4 % squash, ears settle |
+| blink | flat line eyes |
+| happy | stiff little jump (16 px): rigid body, feet dangling, arms straight out, lop ear flying, hat popped off above her head, "boing" ticks; ∩ eyes + "o" |
+| sad | full-body droop: squashed 12 %, head sunk + tilted, upright ear fallen flat sideways, hat slipping, wobbly mouth |
+| sleep_0 / sleep_1 | slumped "loaf" sprawl, feet splayed, head lolled, the upright ear flopped right across her face, hat on the ground; frame 1 breathes |
+| eat_0 / eat_1 | a torso-sized carrot held upside-down, eaten from the tip; frame 1 = cheeks stuffed huge, crumbs |
+| study_0 / study_1 | squinting with furrowed brows into a giant book held far too close (there is an upside-down carrot on its back cover); frame 1 tilts the book and head |
+| sick | sage fur, woozy eyes (one spiral, one low dot), a ridiculous thermometer, ear flat, leaning |
+| water | a watering can bigger than her torso, leaning back to hold it, tongue out |
+| harvest | proud deadpan presentation with paws held out front. **The crop is a separate overlay** (see §9 `spr_pet_hold`) |
+| cook | stirring a huge pot with a spoon taller than she is, tongue out |
+
+5. **Flat bold colour.** No gradients or soft shading; one flat tone at most. Props use primary blue (`5A9BEA`), tomato red
+   and carrot orange. Scenes are bolder and earthier: hills `62B544` / `3F9440` (§2.2), soil `A86E47`.
+Character palette is unchanged from v3 (fur `F4D7AE`, overalls `E8574A`, straw `F7D47C`, band/leaf `7CC461`, ear inner
+`F7AFAE`, nose `E86F72`, ink `2A1E1B`; full list in `tools/tufflib.py` `PAL`). Blush is no longer used. Tiny faces
+on ripe crops, the sun, clouds, sunflower, scarecrow and the pull-game turnip are deadpan too: dot eyes, flat mouth.
 
 ---------------------------------------------------------------------------------------------------
 ## 3. Navigation
@@ -549,6 +546,12 @@ New farm commands:
 Every sprite is a `const lv_img_dsc_t spr_<name>` (**names unchanged since v2**). Helpers: `spr_pet[PET_FORM_KIT|PET_FORM_BUN][POSE_*]`,
 `spr_digits[10]`, `spr_all[]`/`spr_ns[]`, `spr_native_scale()`, `spr_get(src, nominal)`, `spr_resample(src, w, h)`.
 Sizes below are native (zoom 1); see §2.5 for `ns` and the derived sizes.
+
+**Harvest overlay (v4, new symbol, no new sprites):** `POSE_HARVEST` holds empty paws out front. Draw the harvested
+crop's `it_*` sprite as a separate `lv_img` on top of the pet, centred at
+`spr_pet_hold[form]` = native px from the pet sprite's top-left (bun `{90,145}`, kit `{90,155}`), with the **same
+nominal scale as the pet**. At ×2, multiply the offset by 2/3, i.e.
+`cx = pet_x - 60 + hold[0]*2/3`, `cy = pet_y - 64 + hold[1]*2/3`, `spr_get(it, 2)`. Without an overlay the pose still reads as a proud "ta-da".
 
 **Bunny (180×192, ns 3):** `kit_*` and `bun_*`, each with the 15 poses
 `idle_0 idle_1 blink happy sad sleep_0 sleep_1 eat_0 eat_1 study_0 study_1 sick water harvest cook` (`POSE_IDLE_0 … POSE_COOK`).

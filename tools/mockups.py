@@ -33,9 +33,9 @@ FRAME = hx("FFF4DE")
 SKY = hx("A9DEF9")
 SKY_DUSK = hx("F9C59A")
 SKY_NIGHT = hx("26315F")
-HILL_BACK = hx("5DAF45")
-HILL = hx("7CCB5A")
-HILL_SHADOW = hx("4E9A3C")
+HILL_BACK = hx("3F9440")
+HILL = hx("62B544")
+HILL_SHADOW = hx("357F37")
 SOIL = hx("9A6440")
 SOIL_DARK = hx("6E4428")
 RED = hx("E8473E")
@@ -165,6 +165,20 @@ class Screen:
 
 
 # ------------------------------------------------------------------ building blocks
+def harvest(sc, form, cx, cy, scale, item):
+    """POSE_HARVEST + crop overlay at spr_pet_hold (v4)."""
+    sc.spr(f"{form}_harvest", cx, cy, scale)
+    anc = {}
+    for line in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "art", "png",
+                                  "anchors.txt")):
+        if line.strip() and not line.startswith("#"):
+            f, x, y = line.split()
+            anc[f] = (int(x), int(y))
+    ax, ay = anc[form]
+    k = scale / 3
+    sc.spr(item, cx + (ax - 90) * k, cy + (ay - 96) * k, scale)
+
+
 def disc(sc, fill):
     sc.circle(C, C, DISC_R * 2, fill=fill)
 
@@ -634,7 +648,7 @@ def scr_game_result(out):
         a = i * 30
         sc.arc(198, 198, a - 6, a + 6, hx("FFE27A"), rounded=False)
     sc.circle(C, C, 340, fill=PAPER, stroke=INK, sw=3)
-    sc.spr("bun_harvest", C, 140, 2)
+    harvest(sc, "bun", C, 140, 2, "it_carrot")
     sc.text(24, C, 222, "Great haul!", INK)
     sc.text(16, C, 252, "12 carrots caught", TXT_DIM)
     sc.spr("it_carrot", C - 76, 286, 1)
@@ -727,7 +741,7 @@ def scr_study(out):
     sc.spr("gm_cloud_big", 140, 110, 2)
     for x, y in [(110, 150), (140, 176), (170, 150), (125, 200)]:
         sc.spr("gm_raindrop", x, y, 2)
-    sc.spr("bun_harvest", C, 198, 3)
+    harvest(sc, "bun", C, 198, 3, "it_turnip")
     frame(sc)
     sc.arc(219, 12, 0, 360, RED, rounded=False)
     sc.text(24, C, 64, "Session done!", INK)

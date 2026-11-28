@@ -1,0 +1,3 @@
+# form hold_x hold_y  (harvest overlay item centre, native px from sprite top-left)
+kit 90 155
+bun 90 145

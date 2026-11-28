@@ -4,6 +4,7 @@ Every shape is "fill, then stroke with INK" (round joins/caps), painted back to 
 parts get the sticker-style inner outline automatically. Coordinates are floats in final pixels.
 """
 import math
+import random
 
 import numpy as np
 import skia
@@ -42,16 +43,48 @@ def C(name_or_hex, a=255):
     return skia.Color(r, g, b, a)
 
 
-class Pen:
-    """Wraps a skia canvas; lw = default ink line width."""
+def brush_path(path, width, rnd, amp=0.13, wvar=0.16, step=0.55):
+    """v4 naive hand-inked line: the stroke is a chain of round dabs whose centre wanders slightly off the curve
+    (amp x width) and whose width breathes (+-wvar), with smooth low-frequency noise. Closed contours loop seamlessly."""
+    out = skia.Path()
+    m = skia.PathMeasure(path, False, 1)
+    while True:
+        L = m.getLength()
+        if L > 0.01:
+            closed = m.isClosed()
+            n = max(2, int(L / step))
+            waves = []
+            for lam in (rnd.uniform(26, 44), rnd.uniform(9, 15), rnd.uniform(30, 60), rnd.uniform(11, 19)):
+                k = max(1, round(L / lam)) if closed else L / lam
+                waves.append((2 * math.pi * k / L, rnd.uniform(0, 2 * math.pi)))
+            for i in range(n + (0 if closed else 1)):
+                d = L * i / n
+                pos, tan = m.getPosTan(d)
+                off = amp * width * (0.7 * math.sin(waves[0][0] * d + waves[0][1]) +
+                                     0.3 * math.sin(waves[1][0] * d + waves[1][1]))
+                wf = 1 + wvar * (0.65 * math.sin(waves[2][0] * d + waves[2][1]) +
+                                 0.35 * math.sin(waves[3][0] * d + waves[3][1]))
+                if not closed:   # marker ends: a touch heavier where the pen lands/lifts
+                    e = min(d, L - d)
+                    wf *= 1 + 0.12 * max(0.0, 1 - e / (1.5 * width))
+                out.addCircle(pos.x() - tan.y() * off, pos.y() + tan.x() * off, width / 2 * wf)
+        if not m.nextContour():
+            break
+    return out
 
-    def __init__(self, w, h, lw=4.0):
+
+class Pen:
+    """Wraps a skia canvas; lw = default ink line width. wobble > 0 -> hand-inked brush strokes (v4)."""
+
+    def __init__(self, w, h, lw=4.0, wobble=1.0, seed=1):
         self.w, self.h = w, h
         self.surface = skia.Surface(w, h)
         self.c = self.surface.getCanvas()
         self.c.clear(skia.ColorTRANSPARENT)
         self.lw = lw
         self.ink = C("ink")
+        self.wobble = wobble
+        self.rnd = random.Random(seed)
 
     # transforms
     def save(self):
@@ -78,6 +111,20 @@ class Pen:
         self.c.drawPath(path, p)
 
     def stroke(self, path, lw=None, color=None, cap=True):
+        width = self.lw if lw is None else lw
+        col = self.ink if color is None else (C(color) if isinstance(color, str) else color)
+        if self.wobble > 0 and width > 0.6:
+            # brush in device space so jitter is in real pixels whatever the transform
+            m = self.c.getTotalMatrix()
+            sc = math.sqrt(abs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY())) or 1.0
+            dev = skia.Path(path)
+            dev.transform(m)
+            bp = brush_path(dev, width * sc, self.rnd, 0.13 * self.wobble, 0.16 * self.wobble)
+            self.c.save()
+            self.c.resetMatrix()
+            self.c.drawPath(bp, skia.Paint(AntiAlias=True, Color=col))
+            self.c.restore()
+            return
         p = skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style,
                        StrokeWidth=self.lw if lw is None else lw,
                        Color=self.ink if color is None else (C(color) if isinstance(color, str) else color),

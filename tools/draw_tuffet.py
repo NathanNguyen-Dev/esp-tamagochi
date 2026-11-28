@@ -21,38 +21,57 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
 PNG = os.path.join(ART, "png")
 
-# ================================================================= the character
+# ================================================================= the character (v4: deadpan picture-book comedy)
 PET_W, PET_H = 180, 192   # canvas (both forms) -> zoom 1 on Home; nominal x2 screens get 120x128
 PET = PET_W
 GROUND = 184       # feet baseline inside the canvas
-LW = 4.6           # ink line at PET size
+LW = 5.0           # ink line at PET size (before the 0.88 body scale)
+BODY_K = 0.88      # bun scale inside the canvas (headroom for jumps + giant props)
+KIT_K = 0.86       # kit relative to bun
 
-BASE = dict(sx=1.0, sy=1.0, lift=0, tilt=0, ear_up=0, ear_lop=0, eyes="open", mouth="smile", brows=None,
-            arms="rest", prop=None, sick=False, hat=True, tear=False, sweat=False, look=0, blush=True,
-            head_dy=0, step=0)
+# arms: (x, y, rot, front)   x,y = paw centre in body space (y up < 0), rot = oval tilt
+ARMS_REST = [(-29, -30, 24, True), (29, -30, -24, True)]
+
+BASE = dict(sx=1.0, sy=1.0, lift=0, rot=0, piv=(0, 0), dx=0,
+            tilt=0, head_dy=0, head_dx=0,
+            ear_up=0, ear_lop=0, eyes="dot", mouth="flat", cheeks=False, brows=None,
+            feet="stand", arms=ARMS_REST, prop=None, sick=False, hat="on", sweat=False, ear_front=False, boing=False)
 
 POSES = {
+    # deadpan default: tiny wide dot eyes, tiny flat mouth, feet a bit apart
     "idle_0": dict(),
-    "idle_1": dict(sx=1.035, sy=0.955, ear_up=4, ear_lop=3, head_dy=2),
-    "blink": dict(eyes="blink"),
-    "happy": dict(sx=0.97, sy=1.04, lift=4, eyes="happy", mouth="open", arms="up", ear_up=-6, ear_lop=-16,
-                  tilt=-4),
-    "sad": dict(eyes="sad", mouth="frown", brows="sad", ear_up=22, ear_lop=14, tilt=5, sy=0.98, head_dy=3,
-                tear=True, look=1),
-    "sleep_0": dict(eyes="sleep", mouth="o", ear_up=30, ear_lop=10, tilt=8, hat=False, blush=True, head_dy=2),
-    "sleep_1": dict(eyes="sleep", mouth="o_small", ear_up=33, ear_lop=12, tilt=8, hat=False, sx=1.035, sy=0.96,
-                    head_dy=4),
-    "eat_0": dict(eyes="open", mouth="open_small", arms="hold", prop="carrot_eat", ear_lop=-6, look=1),
-    "eat_1": dict(eyes="happy", mouth="chew", arms="hold", prop="carrot_bit", ear_lop=-10, sx=1.03, sy=0.97,
-                  ear_up=3),
-    "study_0": dict(eyes="down", mouth="smile", arms="hold", prop="book", tilt=-3, look=1),
-    "study_1": dict(eyes="down", mouth="smile", arms="hold", prop="book2", tilt=3, ear_up=8, ear_lop=-6, look=1),
-    "sick": dict(eyes="tired", mouth="wavy", sick=True, ear_up=26, ear_lop=16, sweat=True, sy=0.97, head_dy=3,
-                 blush=False),
-    "water": dict(arms="can", prop="can", eyes="happy", mouth="smile", tilt=-4, ear_lop=-6),
-    "harvest": dict(arms="hold", prop="carrot_hug", eyes="happy", mouth="open", lift=2, sy=1.02, ear_lop=-14,
-                    ear_up=-4, tilt=-5),
-    "cook": dict(arms="hold", prop="bowl", eyes="happy", mouth="smile", tilt=3, ear_lop=-6),
+    "idle_1": dict(sx=1.04, sy=0.95, ear_up=5, ear_lop=4, head_dy=2),
+    "blink": dict(eyes="shut"),
+    # stiff little jump: body rigid, feet dangling, ears + hat flying, arms stiff out
+    "happy": dict(lift=16, eyes="arc", mouth="o", feet="dangle", ear_up=-8, ear_lop=-62, hat="fly",
+                  arms=[(-40, -40, 72, True, 15, 30), (40, -40, -72, True, 15, 30)], sy=1.03, boing=True),
+    # full-body droop: head sinks, ears flat, arms hang, eyes low
+    "sad": dict(sy=0.88, sx=1.04, head_dy=10, tilt=9, ear_up=100, ear_lop=26, eyes="low", mouth="wobble",
+                arms=[(-25, -20, 8, True), (25, -20, -8, True)], feet="together", hat="slip"),
+    # slumped sprawl: legs splayed, head lolled, the upright ear flopped right across her face, hat on the ground
+    "sleep_0": dict(sy=0.84, sx=1.05, head_dy=12, tilt=16, ear_up=-150, ear_front=True, ear_lop=18, eyes="shut",
+                    mouth="o_small", hat="ground", feet="splay", arms=[(-31, -18, 50, True), (31, -18, -50, True)]),
+    "sleep_1": dict(sy=0.88, sx=1.03, head_dy=10, tilt=16, ear_up=-144, ear_front=True, ear_lop=14, eyes="shut",
+                    mouth="o", hat="ground", feet="splay", arms=[(-31, -20, 50, True), (31, -20, -50, True)]),
+    # huge carrot, chomp then cheeks stuffed
+    "eat_0": dict(eyes="dot", mouth="chomp", prop="carrot_big", arms=[], ear_lop=-4, feet="apart"),
+    "eat_1": dict(eyes="dot", mouth="chew", cheeks=True, prop="carrot_bit", arms=[], ear_lop=4, ear_up=4,
+                  sx=1.03, sy=0.97, feet="apart"),
+    # squinting into a giant book held far too close
+    "study_0": dict(eyes="squint", mouth="none", prop="book_big", arms=[], tilt=-3, brows="squint"),
+    "study_1": dict(eyes="squint", mouth="none", prop="book_big2", arms=[], tilt=5, head_dx=3, ear_up=14,
+                    ear_lop=-10, brows="squint"),
+    # woozy: mismatched eyes, ridiculous thermometer, leaning
+    "sick": dict(sick=True, eyes="woozy", mouth="thermo", rot=5, ear_up=70, ear_lop=20, sweat=True, sy=0.96,
+                 tilt=-8, arms=[(-27, -26, 14, True), (28, -28, -24, True)]),
+    # giant watering can she can barely hold, leaning back, tongue out
+    "water": dict(rot=-7, piv=(0, 0), dx=-5, prop="can_big", arms=[], eyes="dot", mouth="tongue", tilt=-6, ear_lop=-14,
+                  ear_up=6, feet="braced"),
+    # proud deadpan presentation: paws out front, the code draws the harvested crop between them (SPR_PET_HOLD)
+    "harvest": dict(rot=-4, feet="apart", eyes="dot", mouth="o", ear_lop=-30, ear_up=-6, sy=1.03, tilt=-6,
+                    arms=[(-22, -40, 30, True), (22, -40, -30, True)]),
+    # stirring a huge pot with a spoon taller than she is
+    "cook": dict(prop="pot_big", arms=[], eyes="low", mouth="tongue", tilt=4, ear_lop=-8, feet="apart"),
 }
 
 
@@ -61,42 +80,67 @@ class Tuffet:
         self.form = form            # "kit" | "bun"
         self.kit = form == "kit"
 
-    def draw(self, pose_name, size=PET):
+    def scale(self):
+        return BODY_K * (KIT_K if self.kit else 1.0)
+
+    def draw(self, pose_name, size=PET, wobble=1.0):
         P = dict(BASE)
         P.update(POSES[pose_name])
         k = size / PET
-        pen = Pen(size, round(PET_H * k), LW * k)
+        pen = Pen(size, round(PET_H * k), LW * k, wobble, seed=hash((self.form, pose_name)) & 0xFFFF)
         pen.save()
         pen.tr(size / 2, GROUND * k)
-        pen.c.scale(k, k)
-        pen.c.scale(0.95, 0.95)
-        if self.kit:
-            pen.c.scale(0.86, 0.86)
+        pen.c.scale(k * self.scale(), k * self.scale())
         self.P = P
         self._char(pen, P)
         pen.restore()
         return pen.image()
 
-    # ---------------------------------------------------------------- geometry (origin = feet centre, y up < 0)
+    def hold_anchor(self):
+        """Canvas px (zoom 1) where the harvest overlay item centre goes."""
+        s = self.scale()
+        bw = 0.86 if self.kit else 1.0
+        return PET / 2, GROUND + (-40 * bw - 4) * s
+
+    # ---------------------------------------------------------------- body (origin = feet centre, y up < 0)
     def _char(self, pen, P):
         kit = self.kit
-        fur = "fur_sick" if P["sick"] else "fur"
-        tone = "fur_sick_tone" if P["sick"] else "fur_tone"
-        self.fur, self.tone = fur, tone
-        pen.save()
-        pen.tr(0, -P["lift"])
-        pen.c.scale(P["sx"], P["sy"])
-
-        # body proportions: kit = chubbier smaller body, bigger head
+        self.fur = "fur_sick" if P["sick"] else "fur"
+        self.tone = "fur_sick_tone" if P["sick"] else "fur_tone"
+        fur = self.fur
         bw = 0.86 if kit else 1.0
+        self.bw = bw
+        pen.save()
+        pen.tr(P["dx"], -P["lift"])
+        if P["rot"]:
+            pen.rot(P["rot"], *P["piv"])
+        pen.c.scale(P["sx"], P["sy"])
         neck = -44 * bw
         self.neck = neck
 
         # feet
-        for s in (-1, 1):
-            pen.shape(oval(s * 13 * bw, -5, 25 * bw, 14), fur)
-        # back arms (raised)
-        # body (pear)
+        ft = P["feet"]
+        if ft == "dangle":
+            feet = [(-9, 2, 70), (9, 2, -70)]
+        elif ft == "apart":
+            feet = [(-17, -5, 12), (17, -5, -12)]
+        elif ft == "braced":
+            feet = [(-20, -5, 18), (18, -5, -4)]
+        elif ft == "together":
+            feet = [(-10, -5, 0), (10, -5, 0)]
+        elif ft == "tiptoe":
+            feet = [(-9, -3, 62), (9, -3, -62)]
+        elif ft == "splay":
+            feet = [(-16, -6, 40), (16, -6, -40)]
+        else:
+            feet = [(-14, -5, 6), (14, -5, -6)]
+        for x, y, r in feet:
+            pen.shape(xform(oval(0, 0, 24 * bw, 14), x * bw, y, r), fur)
+
+        for a in P["arms"]:
+            if not a[3]:
+                self._paw(pen, a)
+
         body = blob([(0, -60 * bw), (22 * bw, -54 * bw), (30 * bw, -28 * bw), (25 * bw, -7), (0, -4),
                      (-25 * bw, -7), (-30 * bw, -28 * bw), (-22 * bw, -54 * bw)])
         pen.fill(body, fur)
@@ -104,41 +148,44 @@ class Tuffet:
         pen.clip(body)
         ov = union(rrect(-40, -36 * bw, 80, 60, 2), rrect_c(0, -38 * bw, 26 * bw, 18, 6))
         pen.fill(ov, "overall")
-        pen.stroke(curve([(-40, -36 * bw), (-13 * bw, -36 * bw)]), pen.lw * 0.8)
-        pen.stroke(curve([(13 * bw, -36 * bw), (40, -36 * bw)]), pen.lw * 0.8)
-        pen.stroke(poly([(-13 * bw, -36 * bw), (-13 * bw, -47 * bw)], False), pen.lw * 0.8)
-        pen.stroke(poly([(13 * bw, -36 * bw), (13 * bw, -47 * bw)], False), pen.lw * 0.8)
+        lw2 = pen.lw * 0.8
+        pen.stroke(curve([(-40, -36 * bw), (-13 * bw, -36 * bw)]), lw2)
+        pen.stroke(curve([(13 * bw, -36 * bw), (40, -36 * bw)]), lw2)
+        pen.stroke(poly([(-13 * bw, -36 * bw), (-13 * bw, -47 * bw)], False), lw2)
+        pen.stroke(poly([(13 * bw, -36 * bw), (13 * bw, -47 * bw)], False), lw2)
         pen.restore()
         pen.stroke(body)
-        # leg notch
         pen.stroke(curve([(0, -5), (0, -15)]), pen.lw * 0.85)
 
-        # head group
+        if P["hat"] == "ground" and not kit:
+            pen.save()
+            pen.rot(-12, 60, -8)
+            self._hat_shape(pen, 58, 108, 0.62)
+            pen.restore()
+        if P["boing"]:
+            for x in (-12, 0, 12):
+                pen.stroke(curve([(x * 1.4, 10), (x * 1.7, 17)]), pen.lw * 0.6)
+
+        # head
         pen.save()
-        pen.tr(0, P["head_dy"])
+        pen.tr(P["head_dx"], P["head_dy"])
         pen.rot(P["tilt"], 0, neck)
         self._head(pen, P)
         pen.restore()
 
-        # front arms + props
-        if P["arms"] == "rest":
-            self._arm(pen, -1, "rest")
-            self._arm(pen, 1, "rest")
-        elif P["arms"] in ("hold", "can"):
+        for a in P["arms"]:
+            if a[3]:
+                self._paw(pen, a)
+        if P["prop"]:
             self._prop(pen, P)
-        elif P["arms"] == "up":
-            self._arm(pen, -1, "up")
-            self._arm(pen, 1, "up")
         pen.restore()
 
-    def _arm(self, pen, s, mode):
-        bw = 0.86 if self.kit else 1.0
-        if mode == "rest":
-            pen.shape(xform(oval(0, 0, 15, 22), s * 28 * bw, -30 * bw, s * -24), self.fur)
-        elif mode == "up":
-            pen.shape(xform(oval(0, 0, 15, 23), s * 37 * bw, -50 * bw, s * 58), self.fur)
-        elif mode == "front":
-            pen.shape(xform(oval(0, 0, 15, 20), s * 14 * bw, -36 * bw, s * 30), self.fur)
+    def _paw(self, pen, a, w=14, h=22):
+        x, y, r = a[:3]
+        if len(a) > 4:
+            w, h = a[4], a[5]
+        bw = self.bw
+        pen.shape(xform(oval(0, 0, w, h), x * bw, y * bw, r), self.fur)
 
     # ---------------------------------------------------------------- head
     def _ear_up(self, pen, P, hat):
@@ -154,49 +201,78 @@ class Tuffet:
                        (ex - 5, ey - 40)]), "ear_in")
         pen.restore()
 
-    def _head(self, pen, P):
-        kit = self.kit
-        fur, tone = self.fur, self.tone
-        hs = 1.0 if not kit else 1.04
-        pen.save()
-        pen.scale(hs, hs, 0, self.neck)
-        hat = P["hat"] and not kit
-        if not hat:
-            self._ear_up(pen, P, hat)
-
-        # head (mochi: wider at the cheeks)
-        head = blob([(0, -131), (38, -125), (57, -100), (58, -70), (42, -47), (0, -40), (-42, -47), (-58, -70),
-                     (-57, -100), (-38, -125)])
-        pen.shape(head, fur)
-        self._face(pen, P)
-
-        # lop ear (right): flops over the crown and hangs down past the cheek
+    def _lop(self, pen, P):
         lx, ly = 26, -124
         pen.save()
         pen.rot(P["ear_lop"], lx, ly)
         lop = blob([(lx - 12, ly - 2), (lx - 2, ly - 12), (lx + 16, ly - 12), (lx + 30, ly + 2), (lx + 38, ly + 26),
                     (lx + 39, ly + 50), (lx + 32, ly + 60), (lx + 24, ly + 54), (lx + 20, ly + 30), (lx + 10, ly + 10)])
-        pen.shape(lop, fur)
+        pen.shape(lop, self.fur)
         pen.fill(blob([(lx + 24, ly + 10), (lx + 31, ly + 26), (lx + 33, ly + 46), (lx + 29, ly + 52),
                        (lx + 25, ly + 36), (lx + 20, ly + 18)]), "ear_in")
         pen.restore()
 
+    def _head(self, pen, P):
+        kit = self.kit
+        hs = 1.0 if not kit else 1.04
+        pen.save()
+        pen.scale(hs, hs, 0, self.neck)
+        hat = P["hat"] in ("on", "slip") and not kit
+        if not hat and not P["ear_front"]:
+            self._ear_up(pen, P, False)
+        head = blob([(0, -131), (38, -125), (57, -100), (58, -70), (42, -47), (0, -40), (-42, -47), (-58, -70),
+                     (-57, -100), (-38, -125)])
+        if P["cheeks"]:
+            head = union(head, oval(-44, -62, 40, 34), oval(44, -62, 40, 34))
+        pen.shape(head, self.fur)
+        self._face(pen, P)
+        self._lop(pen, P)
+        if P["ear_front"]:
+            self._ear_up(pen, P, False)
+        if P["mouth"] == "thermo":
+            self._thermo(pen)
         if hat:
             self._hat(pen, P)
         elif kit:
             self._sprout(pen, P)
         pen.restore()
+        if P["hat"] == "fly" and not kit:
+            pen.save()
+            pen.tr(6, -16)
+            pen.rot(-14, 0, -124)
+            self._hat_shape(pen, 0, 0)
+            pen.restore()
+
+    def _hat_shape(self, pen, dx, dy, s=1.0):
+        pen.save()
+        pen.tr(dx, dy)
+        pen.scale(s, s, 0, -124)
+        brim = oval(4, -124, 116, 22)
+        pen.shape(brim, "straw")
+        crown = blob([(-24, -126), (-24, -141), (-12, -151), (6, -153), (22, -148), (29, -138), (30, -126),
+                      (3, -122)])
+        pen.fill(crown, "straw")
+        pen.save()
+        pen.clip(crown)
+        pen.fill(rrect(-40, -134, 80, 8, 0), "band")
+        pen.restore()
+        pen.stroke(crown)
+        pen.stroke(curve([(-24, -134), (3, -130.5), (30, -134)]), pen.lw * 0.7)
+        pen.restore()
 
     def _hat(self, pen, P):
+        ang = 7 if P["hat"] == "on" else 16
+        dy = 0 if P["hat"] == "on" else 7
         pen.save()
-        pen.rot(7, 0, -124)
+        pen.tr(0, dy)
+        pen.rot(ang, 0, -124)
         brim = oval(4, -124, 116, 22)
         pen.shape(brim, "straw")
         pen.restore()
-        # the upright ear pokes through a slit in the brim
         self._ear_up(pen, P, True)
         pen.save()
-        pen.rot(7, 0, -124)
+        pen.tr(0, dy)
+        pen.rot(ang, 0, -124)
         pen.save()
         pen.clip(diff(brim, rrect(-80, -170, 160, 46, 0)))
         pen.fill(brim, "straw")
@@ -215,166 +291,162 @@ class Tuffet:
 
     def _sprout(self, pen, P):
         b = (2, -129)
-        sway = P["tilt"] * 0.5
+        sway = P["tilt"] * 0.5 + (-18 if P["hat"] == "fly" else 0)
         pen.save()
         pen.rot(sway, *b)
         pen.stroke(curve([b, (2, -137), (3, -144)]), pen.lw * 0.9, "ink")
-        pen.stroke(curve([b, (2, -137), (3, -144)]), pen.lw * 0.35, "stem")
+        pen.stroke(curve([b, (2, -137), (3, -144)]), pen.lw * 0.3, "stem")
         lf = blob([(0, 0), (7, -7), (17, -8), (22, -3), (16, 3), (6, 3)])
         pen.shape(xform(lf, 3, -144, -28), "leaf", pen.lw * 0.8)
         pen.shape(xform(lf, 3, -144, 208, 1, -1), "leaf", pen.lw * 0.8)
         pen.restore()
 
-    # ---------------------------------------------------------------- face
+    def _thermo(self, pen):
+        pen.save()
+        pen.rot(-24, 4, -62)
+        pen.shape(rrect_c(30, -62, 60, 8, 4), "white", pen.lw * 0.75)
+        pen.fill(rrect_c(36, -62, 40, 3, 1.5), "red")
+        pen.shape(circle(60, -62, 6.5), "red", pen.lw * 0.75)
+        pen.restore()
+
+    # ---------------------------------------------------------------- face (deadpan)
     def _face(self, pen, P):
         ink = "ink"
-        ey, ex = -78, 23
+        ey, ex = -76, 28
         lw2 = pen.lw * 0.62
-        look = P["look"] * 2.5
-        if P["blush"]:
-            for s in (-1, 1):
-                pen.fill(oval(s * 37, -65, 16, 9), "blush")
         e = P["eyes"]
         for s in (-1, 1):
             x = s * ex
-            if e == "open" or e == "down" or e == "sad":
-                dy = look if e != "open" else look * 0.5
-                h = 11 if e != "down" else 9.5
-                pen.fill(oval(x, ey + dy, 9.4, h * 1.1), ink)
-                if e != "down":
-                    pen.fill(circle(x + 1.7, ey + dy - 2.6, 1.9), "white")
-            elif e == "blink":
-                pen.stroke(curve([(x - 5, ey + 1), (x, ey + 3), (x + 5, ey + 1)]), lw2 * 1.1)
-            elif e == "happy":
-                pen.stroke(curve([(x - 5.5, ey + 2), (x, ey - 3.5), (x + 5.5, ey + 2)]), lw2 * 1.1)
-            elif e == "sleep":
-                pen.stroke(curve([(x - 5.5, ey), (x, ey + 4), (x + 5.5, ey)]), lw2 * 1.1)
-            elif e == "tired":
-                lid = poly([(x - 8, ey - 1 - s * 2.5), (x + 8, ey - 1 + s * 2.5), (x + 8, ey + 9), (x - 8, ey + 9)])
-                pen.fill(inter(oval(x, ey + 1.5, 8.8, 11), lid), ink)
-                pen.stroke(curve([(x - 5.5, ey - 0.5 - s * 1.8), (x + 5.5, ey - 0.5 + s * 1.8)]), lw2)
-        if P["brows"] == "sad":
+            if e in ("dot", "low"):
+                dy = 3 if e == "low" else 0
+                pen.fill(oval(x, ey + dy, 6.4, 7.4), ink)
+            elif e == "shut":
+                pen.stroke(curve([(x - 4.5, ey + 1), (x + 4.5, ey + 1)]), lw2 * 1.15)
+            elif e == "arc":
+                pen.stroke(curve([(x - 4.5, ey + 2), (x, ey - 2.5), (x + 4.5, ey + 2)]), lw2 * 1.15)
+            elif e == "squint":
+                pen.stroke(curve([(x - 5, ey + 1 + s * 0.5), (x + 5, ey + 1 - s * 0.5)]), lw2 * 1.4)
+            elif e == "woozy":
+                if s < 0:
+                    sp = [(x + 6 * math.cos(t) * (t / 12.5), ey - 3 + 6 * math.sin(t) * (t / 12.5))
+                          for t in [i * 0.45 for i in range(29)]]
+                    pen.stroke(curve(sp), lw2 * 0.85)
+                else:
+                    pen.fill(oval(x, ey + 4, 6.4, 7.4), ink)
+        if P["brows"] == "squint":
             for s in (-1, 1):
-                pen.stroke(curve([(s * 18, ey - 12), (s * 27, ey - 15)]), lw2)
-        # nose + mouth
-        ny = -69
-        pen.fill(blob([(-4.2, ny - 1.5), (4.2, ny - 1.5), (0, ny + 3)], 0.6), "nose")
+                pen.stroke(curve([(s * 22, ey - 10), (s * 33, ey - 8)]), lw2)
+        # nose: tiny, no outline
+        ny = -68
+        pen.fill(oval(0, ny, 6, 4.2), "nose")
         m = P["mouth"]
-        my = ny + 4.5
-        if m == "smile":
-            pen.stroke(curve([(-4.5, my + 1), (0, my + 3.4), (4.5, my + 1)]), lw2)
-        elif m in ("open", "open_small"):
-            w, h = (11, 8) if m == "open" else (8, 6)
-            mouth = blob([(-w / 2, my), (w / 2, my), (w * 0.3, my + h * 0.8), (0, my + h), (-w * 0.3, my + h * 0.8)],
-                         0.8)
-            pen.fill(mouth, "mouth_in")
-            pen.save()
-            pen.clip(mouth)
-            pen.fill(oval(0, my + h, w * 0.8, h * 0.9), "tongue")
-            pen.restore()
-            pen.stroke(mouth, lw2)
+        my = ny + 6
+        if m == "flat":
+            pen.stroke(curve([(-2.6, my), (2.6, my)]), lw2)
+        elif m == "o":
+            pen.shape(oval(0, my + 1, 4.6, 5.4), "mouth_in", lw2 * 0.8)
+        elif m == "o_small":
+            pen.fill(oval(0, my + 1, 3.4, 3.8), ink)
+        elif m == "wobble":
+            pen.stroke(curve([(-4, my + 1), (-1.5, my), (1.5, my + 1.4), (4, my)]), lw2)
+        elif m == "tongue":
+            pen.shape(xform(oval(0, 0, 5, 6.5), 3.5, my + 3.5, -20), "tongue", lw2 * 0.75)
+            pen.stroke(curve([(-3, my), (3.5, my)]), lw2)
+        elif m == "chomp":
+            pen.shape(oval(0, my + 2, 7, 6), "mouth_in", lw2 * 0.8)
         elif m == "chew":
-            for s in (-1, 1):
-                pen.fill(oval(s * 33, -62, 15, 13), self.fur)
-            pen.stroke(curve([(-4, my + 2), (-1.5, my + 0.5), (1.5, my + 3), (4, my + 1.5)]), lw2)
-        elif m == "frown":
-            pen.stroke(curve([(-4.5, my + 3), (0, my + 0.8), (4.5, my + 3)]), lw2)
-        elif m in ("o", "o_small"):
-            r = 2.4 if m == "o" else 1.8
-            pen.shape(oval(0, my + 3, r * 2, r * 2.3), "mouth_in", lw2 * 0.9)
-        elif m == "wavy":
-            pen.stroke(curve([(-6, my + 2), (-3, my + 0.5), (0, my + 2.5), (3, my + 0.5), (6, my + 2)]), lw2)
-        if P["tear"]:
-            pen.shape(teardrop(-ex - 3, ey + 13, 6, 9), "water", lw2 * 0.8)
-        if P["mouth"] == "wavy":
-            pen.save()
-            pen.rot(-28, 3, my + 2)
-            pen.shape(rrect_c(14, my + 2, 22, 5.5, 2.75), "white", lw2 * 0.8)
-            pen.shape(circle(25, my + 2, 3.4), "red", lw2 * 0.8)
-            pen.restore()
+            pen.stroke(curve([(-3, my + 1), (-1, my), (1, my + 1.5), (3, my + 0.5)]), lw2)
+            for x, y in ((-16, -50), (14, -48), (20, -44)):
+                pen.fill(circle(x, y, 1.6), "carrot")
         if P["sweat"]:
-            pen.shape(teardrop(46, -106, 9, 13, 12), "water", lw2)
+            pen.shape(teardrop(48, -106, 9, 13, 12), "water", lw2)
 
-    # ---------------------------------------------------------------- props with holding hands
-    def _paws(self, pen, pts, rot=(30, -30)):
-        for (x, y), r in zip(pts, rot):
-            pen.shape(xform(oval(0, 0, 14, 17), x, y, r), self.fur)
-
-    def _carrot(self, pen, length=46, width=17, bite=False, lw2=3.4):
-        """Carrot along -y from origin (tip at origin, leaves at -length)."""
-        L, W = length, width
+    # ---------------------------------------------------------------- oversized props
+    def _carrot(self, pen, L, W, bite=False, lw2=3.4):
+        """Carrot along -y from origin (tip at origin, leaves at -L)."""
         for a in (-30, 0, 30):
             pen.shape(xform(blob([(0, 0), (W * 0.3, -W * 0.5), (0, -W * 1.05), (-W * 0.3, -W * 0.5)]), 0, -L + 2, a),
                       "leaf", lw2)
         body = blob([(-W / 2, -L), (W / 2, -L), (W * 0.36, -L * 0.45), (0, 0), (-W * 0.36, -L * 0.45)], 0.8)
-        if bite:
-            body = diff(body, union(circle(-2, -2, 6.5), circle(5, -9, 5.5)))
+        if bite:   # tip bitten off, two tooth scallops
+            body = diff(body, union(circle(-W * 0.12, 0, W * 0.3), circle(W * 0.2, -2, W * 0.27)))
         pen.shape(body, "carrot")
-        for i in range(2):
-            y = -L * (0.4 + i * 0.25)
-            pen.stroke(curve([(-W * 0.32 + i, y), (-W * 0.05 + i, y + 1)]), lw2 * 0.75)
+        for i in range(3):
+            y = -L * (0.3 + i * 0.2)
+            pen.stroke(curve([(-W * 0.3 + i * 2, y), (-W * 0.02 + i * 2, y + 1)]), lw2 * 0.75)
 
     def _prop(self, pen, P):
-        bw = 0.86 if self.kit else 1.0
+        bw = self.bw
         pr = P["prop"]
-        lw2 = pen.lw * 0.78
-        if pr in ("carrot_eat", "carrot_bit"):
+        lw2 = pen.lw * 0.85
+        paw = lambda x, y, r: self._paw(pen, (x, y, r, True), 15, 21)  # noqa: E731
+        if pr in ("carrot_big", "carrot_bit"):
+            # carrot as long as her torso, held upside-down, eaten from the tip
             pen.save()
-            pen.tr(0, -61 if pr == "carrot_eat" else -58)
+            pen.tr(3, -72 if pr == "carrot_big" else -70)
+            pen.c.scale(1, -1)
+            self._carrot(pen, 46, 28, pr == "carrot_bit", lw2)
+            pen.restore()
+            paw(-18, -30 * bw, 30)
+            paw(20, -28 * bw, -30)
+        elif pr in ("book_big", "book_big2"):
+            y = -60
+            ang = -4 if pr == "book_big" else 7
+            pen.save()
+            pen.rot(ang, 0, y)
+            pen.shape(rrect_c(0, y + 6, 104, 54, 6), "blue")
+            pen.stroke(curve([(0, y - 20), (0, y + 32)]), lw2 * 0.9)
+            # upside-down carrot on the back cover
+            pen.save()
+            pen.tr(-26, y + 4)
             pen.rot(180)
-            self._carrot(pen, 50, 20, pr == "carrot_bit", lw2)
+            pen.c.scale(0.5, 0.5)
+            self._carrot(pen, 36, 16, False, lw2 * 2)
             pen.restore()
-            self._paws(pen, [(-12, -40 * bw), (12, -40 * bw)], (35, -35))
-        elif pr in ("book", "book2"):
-            y = -40 * bw
-            pen.shape(rrect_c(0, y + 3, 72, 30, 6), "blue")
-            lp = blob([(-33, y - 12), (-14, y - 13), (-2, y - 9), (-2, y + 13), (-14, y + 9), (-33, y + 10)], 0.3)
-            pen.shape(lp, "paper", lw2)
-            if pr == "book":
-                pen.shape(xform(lp, sx=-1), "paper", lw2)
-                for i in range(2):
-                    pen.stroke(curve([(9, y - 3 + i * 7), (25, y - 4 + i * 7)]), lw2 * 0.55, "grey_tone")
-            else:
-                pen.shape(xform(lp, sx=-1), "paper", lw2)
-                pen.shape(blob([(2, y - 9), (14, y - 22), (26, y - 24), (22, y - 6), (2, y + 13)], 0.3), "paper",
-                          lw2)
-            for i in range(2):
-                pen.stroke(curve([(-25, y - 4 + i * 7), (-9, y - 3 + i * 7)]), lw2 * 0.55, "grey_tone")
-            self._paws(pen, [(-33, y + 6), (33, y + 6)], (20, -20))
-        elif pr == "bowl":
-            y = -38 * bw
-            for x in (-10, 0, 10):
-                pen.stroke(curve([(x, y - 14), (x + 3, y - 21), (x - 1, y - 28), (x + 2, y - 34)]), lw2 * 1.6)
-                pen.stroke(curve([(x, y - 14), (x + 3, y - 21), (x - 1, y - 28), (x + 2, y - 34)]), lw2 * 0.6,
-                           "white")
-            pen.shape(blob([(-31, y - 8), (31, y - 8), (24, y + 10), (0, y + 15), (-24, y + 10)], 0.7), "blue")
-            pen.shape(oval(0, y - 8, 62, 11), "carrot", lw2)
-            pen.fill(oval(-11, y - 9, 10, 4.5), "leaf")
-            pen.fill(oval(11, y - 8, 9, 4), "paper")
-            self._paws(pen, [(-31, y + 2), (31, y + 2)], (20, -20))
-        elif pr == "can":
-            self._arm(pen, -1, "rest")
+            pen.fill(rrect_c(26, y - 2, 30, 5, 2.5), "paper")
+            pen.fill(rrect_c(26, y + 8, 22, 5, 2.5), "paper")
+            pen.restore()
+            paw(-50, y + 14, 10)
+            paw(50, y + 14 + (6 if ang > 0 else -6), -10)
+        elif pr == "can_big":
+            # watering can bigger than her torso, held off to the right, pouring
             pen.save()
-            pen.tr(40, -40)
-            pen.rot(-16)
-            spout = poly([(12, -4), (38, -22), (41, -17), (14, 6)])
-            pen.shape(spout, "water_tone", lw2)
-            pen.shape(xform(oval(0, 0, 9, 14), 40, -21, -35), "water_tone", lw2)
-            pen.stroke(arc(-4, -16, 28, 22, 180, 180), lw2 * 2.2)
-            pen.stroke(arc(-4, -16, 28, 22, 180, 180), lw2 * 0.8, "water_tone")
-            pen.shape(rrect_c(-4, 0, 36, 30, 8), "water", lw2)
-            pen.fill(oval(-4, 1, 14, 8), "white")
+            pen.tr(42, -52)
+            pen.rot(10)
+            pen.c.scale(0.84, 0.84)
+            spout = poly([(26, 0), (70, -22), (73, -15), (28, 14)])
+            pen.shape(spout, "blue_tone", lw2)
+            rose = xform(oval(0, 0, 12, 20), 72, -18, -30)
+            pen.shape(rose, "blue_tone", lw2)
+            pen.stroke(arc(-4, -22, 50, 40, 180, 180), lw2 * 2.6)
+            pen.stroke(arc(-4, -22, 50, 40, 180, 180), lw2 * 1.0, "blue")
+            pen.shape(rrect_c(-4, 6, 64, 54, 12), "blue", lw2)
+            pen.fill(rrect_c(-4, 10, 26, 10, 5), "white")
             pen.restore()
-            for (x, y) in [(80, -48), (84, -33), (75, -26)]:
-                pen.shape(teardrop(x, y, 7, 10), "water", lw2 * 0.8)
-            self._paws(pen, [(24, -34 * bw)], (-30,))
-        elif pr == "carrot_hug":
+            for (x, y) in [(95, -50), (100, -36), (91, -28), (98, -16)]:
+                pen.shape(teardrop(x, y, 7, 10), "water", lw2 * 0.7)
+            paw(20, -60 * bw, -60)
+            paw(30, -38 * bw, -30)
+        elif pr == "arms_up":
+            pass
+        elif pr == "pot_big":
+            # spoon taller than her, then the huge pot in front
             pen.save()
-            pen.tr(-14, -8)
-            pen.rot(38)
-            self._carrot(pen, 66, 28, False, lw2)
+            pen.rot(18, 10, -40)
+            pen.shape(rrect_c(10, -110, 9, 150, 4.5), "wood", lw2)
             pen.restore()
-            self._paws(pen, [(-22, -36 * bw), (20, -42 * bw)], (40, -40))
+            for x in (-22, 0, 22):
+                pts = [(x, -66), (x + 4, -78), (x - 2, -90), (x + 2, -100)]
+                pen.stroke(curve(pts), lw2 * 1.8)
+                pen.stroke(curve(pts), lw2 * 0.7, "white")
+            for s in (-1, 1):
+                pen.shape(rrect_c(s * 50, -40, 16, 11, 4), "red_tone", lw2)
+            pen.shape(rrect_c(0, -28, 92, 50, 14), "red", lw2)
+            pen.shape(rrect_c(0, -54, 100, 10, 5), "red_tone", lw2)
+            pen.fill(oval(0, -26, 28, 13), "white")
+            paw(-2, -58, 40)
+            paw(16, -60, -30)
+
 
 
 # ================================================================= study sheet
@@ -394,38 +466,29 @@ def down(im, f):
 def study(path):
     from PIL import ImageDraw
     kit, bun = Tuffet("kit"), Tuffet("bun")
-    W = 1400
-    sheet = Image.new("RGBA", (W, 1000), (169, 222, 249, 255))
+    names = list(POSES)
+    W = 8 * 182 + 10
+    sheet = Image.new("RGBA", (W, 1010), (184, 132, 92, 255))      # picture-book brown
     d = ImageDraw.Draw(sheet)
-    d.rectangle([0, 600, W, 1000], fill=(124, 203, 90, 255))
+    d.rectangle([0, 404, W, 610], fill=(169, 222, 249, 255))
+    d.rectangle([0, 610, W, 1010], fill=(108, 191, 74, 255))
+    for i, n in enumerate(names):
+        x, y = 10 + (i % 8) * 182, 6 + (i // 8) * 198
+        sheet.alpha_composite(bun.draw(n), (x, y))
+    for i, n in enumerate(names):
+        x, y = 10 + (i % 8) * 182, 408 + (i // 8) * 140
+        if i // 8 == 0:
+            sheet.alpha_composite(down(kit.draw(n), 2 / 3), (x + 30, y))
+        else:
+            sheet.alpha_composite(down(kit.draw(n), 2 / 3), (x + 30, y + 4))
     x = 10
-    for t in (kit, bun):
-        im = t.draw("idle_0")
-        sheet.alpha_composite(im, (x, 20))
-        x += 190
-    for t in (kit, bun):
-        im = down(t.draw("idle_0"), 2 / 3)
-        sheet.alpha_composite(im, (x, 80))
-        sil = Image.new("RGBA", im.size, (0, 0, 0, 255))
+    for n in ("idle_0", "happy", "sad", "sleep_0", "eat_1", "study_0", "water", "sick"):
+        im = down(bun.draw(n), 2 / 3)
+        sheet.alpha_composite(im, (x + 28, 700))
+        sil = Image.new("RGBA", im.size, (42, 30, 27, 255))
         sil.putalpha(im.getchannel("A"))
-        sheet.alpha_composite(sil, (x, 210))
-        x += 130
-    # 3x zoom of the face for critique
-    big = bun.draw("idle_0").resize((540, 540), Image.LANCZOS)
-    sheet.alpha_composite(big, (x, 0))
-    # expressions row
-    x, y = 10, 380
-    for p in ["idle_1", "blink", "happy", "sad", "sleep_0", "eat_0", "eat_1"]:
-        sheet.alpha_composite(bun.draw(p), (x, y))
-        x += 180
-    x, y = 10, 600
-    for p in ["study_0", "study_1", "sick", "water", "harvest", "cook", "happy"]:
-        sheet.alpha_composite(bun.draw(p), (x, y))
-        x += 180
-    x, y = 10, 800
-    for p in ["idle_0", "happy", "sad", "sleep_0", "eat_1", "study_0", "water", "harvest"]:
-        sheet.alpha_composite(down(kit.draw(p), 2 / 3), (x, y + 40))
-        x += 130
+        sheet.alpha_composite(sil, (x + 28, 860))
+        x += 182
     sheet.convert("RGB").save(path)
     print("study ->", path)
 
@@ -448,6 +511,11 @@ def write_all():
         os.makedirs(os.path.join(PNG, group), exist_ok=True)
         draw_assets.render(entry).save(os.path.join(PNG, group, name + ".png"))
         man.append((name, group, ns))
+    with open(os.path.join(PNG, "anchors.txt"), "w") as f:
+        f.write("# form hold_x hold_y  (harvest overlay item centre, native px from sprite top-left)\n")
+        for form in ("kit", "bun"):
+            x, y = Tuffet(form).hold_anchor()
+            f.write(f"{form} {round(x)} {round(y)}\n")
     with open(os.path.join(PNG, "manifest.txt"), "w") as f:
         f.write("# name group native_scale  (generated by tools/draw_tuffet.py)\n")
         for n, g, ns in man:
@@ -458,6 +526,6 @@ def write_all():
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("study", "all"):
-        study(os.path.join(ART, "preview", "tuffet_study.png"))
+        study(os.path.join(ART, "preview", "tuffet_study_v4.png"))
     if what == "all":
         write_all()

@@ -26,21 +26,24 @@ def render(entry):
 
 
 # ---------------------------------------------------------------- shared bits
-def face(pen, cx, cy, s=1.0, blush=True, mouth="smile", eyes="dot", gap=None):
+def face(pen, cx, cy, s=1.0, blush=False, mouth="flat", eyes="dot", gap=None):
+    """v4 deadpan: tiny wide dot eyes, tiny flat mouth, no blush."""
     gap = 6 * s if gap is None else gap
     if blush:
         for k in (-1, 1):
             pen.fill(oval(cx + k * (gap + 3.5 * s), cy + 3 * s, 5 * s, 3 * s), "blush")
     for k in (-1, 1):
         if eyes == "dot":
-            pen.fill(oval(cx + k * gap, cy, 2.6 * s, 3.2 * s), "ink")
+            pen.fill(oval(cx + k * gap * 1.15, cy, 2.3 * s, 2.7 * s), "ink")
         elif eyes == "happy":
             pen.stroke(curve([(cx + k * gap - 2 * s, cy + 1 * s), (cx + k * gap, cy - 1.2 * s),
                               (cx + k * gap + 2 * s, cy + 1 * s)]), 1.1 * s)
         elif eyes == "shut":
             pen.stroke(curve([(cx + k * gap - 2 * s, cy - 0.5 * s), (cx + k * gap + 2 * s, cy + 0.6 * s * k)]),
                        1.1 * s)
-    if mouth == "smile":
+    if mouth == "flat":
+        pen.stroke(curve([(cx - 1.3 * s, cy + 2.8 * s), (cx + 1.3 * s, cy + 2.8 * s)]), 1.0 * s)
+    elif mouth == "smile":
         pen.stroke(curve([(cx - 1.8 * s, cy + 2.4 * s), (cx, cy + 3.6 * s), (cx + 1.8 * s, cy + 2.4 * s)]), 1.0 * s)
     elif mouth == "o":
         pen.fill(oval(cx, cy + 3.4 * s, 2.6 * s, 3 * s), "ink")
