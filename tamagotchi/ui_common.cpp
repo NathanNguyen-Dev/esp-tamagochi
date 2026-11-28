@@ -2,9 +2,9 @@
 #include "pet.h"
 #include "study.h"
 
-// ------------------------------------------------------------------ scaled sprite cache
+// ------------------------------------------------------------------ scaled sprite cache (PSRAM)
 struct ScaledEntry { const lv_img_dsc_t *src; uint8_t scale; lv_img_dsc_t *dsc; };
-static ScaledEntry cacheTab[400];
+static ScaledEntry cacheTab[500];
 static int cacheN = 0;
 
 const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) {
@@ -12,14 +12,15 @@ const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) {
   for (int i = 0; i < cacheN; i++)
     if (cacheTab[i].src == src && cacheTab[i].scale == scale) return cacheTab[i].dsc;
   int w = src->header.w, h = src->header.h, W = w * scale, H = h * scale;
-  const int bpp = LV_IMG_PX_SIZE_ALPHA_BYTE;  // 3 (RGB565 + A8)
+  const int bpp = LV_IMG_PX_SIZE_ALPHA_BYTE;
   uint8_t *d = (uint8_t *)heap_caps_malloc(W * H * bpp, MALLOC_CAP_SPIRAM);
   lv_img_dsc_t *dsc = (lv_img_dsc_t *)heap_caps_malloc(sizeof(lv_img_dsc_t), MALLOC_CAP_SPIRAM);
   if (!d || !dsc) return src;
   const uint8_t *s = src->data;
   for (int y = 0; y < H; y++) {
-    const uint8_t *row = s + (y / scale) * w * bpp;
     uint8_t *o = d + y * W * bpp;
+    if (y % scale) { memcpy(o, o - W * bpp, W * bpp); continue; }
+    const uint8_t *row = s + (y / scale) * w * bpp;
     for (int x = 0; x < w; x++) {
       for (int k = 0; k < scale; k++) { o[0] = row[0]; o[1] = row[1]; o[2] = row[2]; o += bpp; }
       row += bpp;
@@ -35,12 +36,7 @@ const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) {
 }
 
 // ------------------------------------------------------------------ object helpers
-const char *nick() {
-  static char b[12];
-  strlcpy(b, P.name, sizeof(b));
-  for (int i = 1; b[i]; i++) b[i] = tolower(b[i]);
-  return b;
-}
+const char *nick() { return pet_name_title(); }
 
 lv_obj_t *mk_box(lv_obj_t *parent) {
   lv_obj_t *o = lv_obj_create(parent);
@@ -88,10 +84,7 @@ lv_obj_t *mk_label_left(lv_obj_t *parent, const lv_font_t *f, uint32_t col, cons
   return l;
 }
 
-lv_obj_t *mk_circle(lv_obj_t *parent, int d, uint32_t fill, int cx, int cy, int bw, uint32_t bcol) {
-  lv_obj_t *o = mk_box(parent);
-  lv_obj_set_size(o, d, d);
-  lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+static void style_fill(lv_obj_t *o, uint32_t fill, int bw, uint32_t bcol) {
   lv_obj_set_style_bg_color(o, COL(fill), 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
   if (bw) {
@@ -99,17 +92,23 @@ lv_obj_t *mk_circle(lv_obj_t *parent, int d, uint32_t fill, int cx, int cy, int 
     lv_obj_set_style_border_color(o, COL(bcol), 0);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, 0);
   }
+}
+
+lv_obj_t *mk_circle(lv_obj_t *parent, int d, uint32_t fill, int cx, int cy, int bw, uint32_t bcol) {
+  lv_obj_t *o = mk_box(parent);
+  lv_obj_set_size(o, d, d);
+  lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+  style_fill(o, fill, bw, bcol);
   place(o, cx, cy);
   return o;
 }
 
-lv_obj_t *mk_rect(lv_obj_t *parent, int x, int y, int w, int h, int r, uint32_t fill) {
+lv_obj_t *mk_rect(lv_obj_t *parent, int x, int y, int w, int h, int r, uint32_t fill, int bw, uint32_t bcol) {
   lv_obj_t *o = mk_box(parent);
   lv_obj_set_size(o, w, h);
   lv_obj_set_pos(o, x, y);
   lv_obj_set_style_radius(o, r, 0);
-  lv_obj_set_style_bg_color(o, COL(fill), 0);
-  lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+  style_fill(o, fill, bw, bcol);
   return o;
 }
 
@@ -122,18 +121,16 @@ void make_pressable(lv_obj_t *o, uint32_t pressedFill) {
 }
 
 lv_obj_t *mk_pill_btn(lv_obj_t *parent, int cx, int cy, int w, int h, uint32_t fill, const char *txt, uint32_t txtcol,
-                      lv_event_cb_t cb, void *ud) {
+                      lv_event_cb_t cb, void *ud, const lv_font_t *f) {
   lv_obj_t *b = mk_box(parent);
   lv_obj_set_size(b, w, h);
   lv_obj_set_style_radius(b, h / 2, 0);
-  lv_obj_set_style_bg_color(b, COL(fill), 0);
-  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+  style_fill(b, fill, 3, C_INK);
   place(b, cx, cy);
-  lv_color_t pc = lv_color_darken(COL(fill), 40);
   make_pressable(b, 0);
-  lv_obj_set_style_bg_color(b, pc, LV_STATE_PRESSED);
+  lv_obj_set_style_bg_color(b, lv_color_darken(COL(fill), 30), LV_STATE_PRESSED);
   lv_obj_t *l = lv_label_create(b);
-  lv_obj_set_style_text_font(l, F_U16, 0);
+  lv_obj_set_style_text_font(l, f, 0);
   lv_obj_set_style_text_color(l, COL(txtcol), 0);
   lv_label_set_text(l, txt);
   lv_obj_center(l);
@@ -141,31 +138,102 @@ lv_obj_t *mk_pill_btn(lv_obj_t *parent, int cx, int cy, int w, int h, uint32_t f
   return b;
 }
 
+lv_obj_t *mk_round_btn(lv_obj_t *parent, int d, int cx, int cy, const lv_img_dsc_t *icon, int scale, lv_event_cb_t cb,
+                       void *ud, const char *label) {
+  lv_obj_t *b = mk_circle(parent, d, C_PAPER, cx, cy, 3, C_INK);
+  make_pressable(b, C_PAPER2);
+  if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
+  lv_obj_t *i = lv_img_create(b);
+  lv_img_set_src(i, sx(icon, scale));
+  if (icon->header.w == 16) tint(i, C_INK);  // white UI glyphs
+  lv_obj_align(i, LV_ALIGN_CENTER, 0, label ? -8 : 0);
+  if (label) {
+    lv_obj_t *l = lv_label_create(b);
+    lv_obj_set_style_text_font(l, F_M12, 0);
+    lv_obj_set_style_text_color(l, COL(C_INK), 0);
+    lv_label_set_text(l, label);
+    lv_obj_align(l, LV_ALIGN_CENTER, 0, 26);
+  }
+  return b;
+}
+
+lv_obj_t *mk_row(lv_obj_t *parent, int pad) {
+  lv_obj_t *r = mk_box(parent);
+  lv_obj_set_size(r, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(r, pad, 0);
+  return r;
+}
+lv_obj_t *row_img(lv_obj_t *row, const lv_img_dsc_t *src, int scale) {
+  lv_obj_t *i = lv_img_create(row);
+  lv_img_set_src(i, sx(src, scale));
+  return i;
+}
+lv_obj_t *row_lbl(lv_obj_t *row, const lv_font_t *f, uint32_t col, const char *txt) {
+  lv_obj_t *l = lv_label_create(row);
+  lv_obj_set_style_text_font(l, f, 0);
+  lv_obj_set_style_text_color(l, COL(col), 0);
+  lv_label_set_text(l, txt);
+  return l;
+}
+
+lv_obj_t *mk_chip(lv_obj_t *parent, int cy, lv_obj_t **icon, lv_obj_t **label) {
+  lv_obj_t *c = mk_box(parent);
+  lv_obj_set_size(c, LV_SIZE_CONTENT, 32);
+  lv_obj_set_style_radius(c, 16, 0);
+  style_fill(c, C_PAPER, 2, C_INK);
+  lv_obj_set_style_pad_hor(c, 15, 0);
+  lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(c, 6, 0);
+  place(c, 233, cy);
+  lv_obj_t *i = lv_img_create(c);
+  lv_obj_t *l = lv_label_create(c);
+  lv_obj_set_style_text_font(l, F_M16, 0);
+  lv_label_set_text(l, "");
+  if (icon) *icon = i;
+  if (label) *label = l;
+  return c;
+}
+
+void chip_set(lv_obj_t *chip, lv_obj_t *icon, lv_obj_t *label, const lv_img_dsc_t *ic, uint32_t col, const char *txt) {
+  if (!txt) { show(chip, false); return; }
+  show(chip, true);
+  if (ic) {
+    show(icon, true);
+    if (lv_img_get_src(icon) != ic) lv_img_set_src(icon, ic);
+  } else {
+    show(icon, false);
+  }
+  g_text_col(label, col);
+  set_text(label, txt);
+}
+
 static void anim_x_cb(void *o, int32_t v) { lv_obj_set_style_translate_x((lv_obj_t *)o, v, 0); }
 static void anim_y_cb(void *o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t *)o, v, 0); }
 static void anim_opa_cb(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, v, 0); }
+static void anim_zoom_cb(void *o, int32_t v) { lv_obj_set_style_transform_zoom((lv_obj_t *)o, v, 0); }
 
 static int32_t path_shake(const lv_anim_t *a) {
-  // 3 full oscillations, decaying
   int32_t t = lv_map(a->act_time, 0, a->time, 0, 1024);
-  int32_t s = lv_trigo_sin((t * 3 * 360) / 1024);  // -32767..32767
-  int32_t amp = a->end_value;
-  return (s * amp / 32767) * (1024 - t / 2) / 1024;
+  int32_t s = lv_trigo_sin((t * 3 * 360) / 1024);
+  return (s * a->end_value / 32767) * (1024 - t / 2) / 1024;
 }
 
-void shake_obj(lv_obj_t *o, int) {
+void shake_obj(lv_obj_t *o, int amp) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, o);
   lv_anim_set_exec_cb(&a, anim_x_cb);
-  lv_anim_set_values(&a, 0, 6);
+  lv_anim_set_values(&a, 0, amp);
   lv_anim_set_time(&a, 360);
   lv_anim_set_path_cb(&a, path_shake);
   lv_anim_set_ready_cb(&a, [](lv_anim_t *a) { lv_obj_set_style_translate_x((lv_obj_t *)a->var, 0, 0); });
   lv_anim_start(&a);
 }
 
-void anim_float_fade(lv_obj_t *o, int y0, int dy, uint32_t ms, uint32_t delay, bool del) {
+void anim_float_fade(lv_obj_t *o, int, int dy, uint32_t ms, uint32_t delay, bool del) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, o);
@@ -179,11 +247,10 @@ void anim_float_fade(lv_obj_t *o, int y0, int dy, uint32_t ms, uint32_t delay, b
   lv_anim_set_values(&a, 255, 0);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
   if (del) lv_anim_set_ready_cb(&a, [](lv_anim_t *a) { lv_obj_del((lv_obj_t *)a->var); });
-  else lv_anim_set_ready_cb(&a, nullptr);
   lv_anim_start(&a);
 }
 
-void anim_hop(lv_obj_t *o, int, int dy, uint32_t ms, int count) {
+void anim_hop(lv_obj_t *o, int dy, uint32_t ms, int count) {
   lv_anim_t a;
   lv_anim_init(&a);
   lv_anim_set_var(&a, o);
@@ -193,6 +260,22 @@ void anim_hop(lv_obj_t *o, int, int dy, uint32_t ms, int count) {
   lv_anim_set_playback_time(&a, ms);
   lv_anim_set_repeat_count(&a, count);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+  lv_anim_start(&a);
+}
+
+void anim_pop(lv_obj_t *o, uint32_t delay) {
+  lv_obj_set_style_transform_pivot_x(o, lv_pct(50), 0);
+  lv_obj_set_style_transform_pivot_y(o, lv_pct(50), 0);
+  lv_obj_set_style_transform_zoom(o, 154, 0);
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, o);
+  lv_anim_set_exec_cb(&a, anim_zoom_cb);
+  lv_anim_set_values(&a, 154, 256);
+  lv_anim_set_time(&a, 220);
+  lv_anim_set_delay(&a, delay);
+  lv_anim_set_early_apply(&a, true);
+  lv_anim_set_path_cb(&a, lv_anim_path_overshoot);
   lv_anim_start(&a);
 }
 
@@ -208,13 +291,13 @@ void Digits::create(lv_obj_t *parent, int s, int cx, int cy, uint32_t c, int max
   col = c;
   n = maxChars;
   cont = mk_box(parent);
-  lv_obj_set_size(cont, 10, 10 * s);
+  lv_obj_set_size(cont, 10, 18 * s);
   place(cont, cx, cy);
   for (int i = 0; i < n; i++) {
     ch[i] = lv_img_create(cont);
     lv_obj_clear_flag(ch[i], LV_OBJ_FLAG_CLICKABLE);
     tint(ch[i], col);
-    show(ch[i], false);
+    lv_obj_add_flag(ch[i], LV_OBJ_FLAG_HIDDEN);
   }
   cur[0] = 0;
 }
@@ -242,23 +325,20 @@ void Digits::color(uint32_t c) {
 
 void Digits::colon_visible(bool v) {
   for (int i = 0; cur[i] && i < n; i++)
-    if (cur[i] == ':') g_img_opa(ch[i], v ? LV_OPA_COVER : 70);
+    if (cur[i] == ':') g_img_opa(ch[i], v ? LV_OPA_COVER : 60);
 }
 
-// ------------------------------------------------------------------ pet sprite / animation
+// ------------------------------------------------------------------ bunny sprite / animation
 int8_t g_forcePose = -1;
 uint32_t g_forceUntil = 0;
 
 const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose) {
-  if (form == F_EGG || form > 4) {
-    if (pose == POSE_IDLE_1 || pose == POSE_SLEEP_1 || pose == POSE_EAT_1 || pose == POSE_STUDY_1) return &spr_egg_1;
-    return &spr_egg_0;
-  }
-  return spr_pet[form - 1][pose];
+  if (form > 1) form = 1;
+  if (pose >= POSE_COUNT) pose = POSE_IDLE_0;
+  return spr_pet[form][pose];
 }
 
 uint8_t ui_pose_set() {
-  if (P.form == F_EGG) return PS_EGG;
   if (pet_asleep()) return PS_SLEEP;
   if (P.sick) return PS_SICK;
   if (study_focus_running()) return PS_STUDY;
@@ -279,21 +359,13 @@ void PetView::create(lv_obj_t *parent, int s, int x, int y) {
   nextBlink = t0 + 3000;
 }
 
-void PetView::move(int x, int y) {
-  cx = x;
-  cy = y;
-  place(img, cx, cy);
-}
-
 void PetView::set_pose(uint8_t s) {
   if (s == set) return;
   set = s;
   t0 = millis();
 }
 
-void PetView::hop(int count) {
-  anim_hop(img, 0, 12, 180, count);
-}
+void PetView::hop(int count, int dy) { anim_hop(img, dy, 180, count); }
 
 static uint8_t forced_set(int8_t p, uint8_t &staticPose) {
   switch (p) {
@@ -305,6 +377,9 @@ static uint8_t forced_set(int8_t p, uint8_t &staticPose) {
     case POSE_EAT_0: return PS_EAT;
     case POSE_STUDY_0: return PS_STUDY;
     case POSE_SICK: return PS_SICK;
+    case POSE_WATER: return PS_WATER;
+    case POSE_HARVEST: return PS_HARVEST;
+    case POSE_COOK: return PS_COOK;
   }
   staticPose = p;
   return PS_STATIC;
@@ -313,7 +388,7 @@ static uint8_t forced_set(int8_t p, uint8_t &staticPose) {
 void PetView::update(uint32_t ms) {
   uint8_t s = set;
   uint8_t sp = staticPose;
-  if (g_forcePose >= 0 && (int32_t)(g_forceUntil - ms) > 0 && set != PS_EGG) s = forced_set(g_forcePose, sp);
+  if (g_forcePose >= 0 && (int32_t)(g_forceUntil - ms) > 0) s = forced_set(g_forcePose, sp);
   uint32_t e = ms - t0;
   uint8_t pose = POSE_IDLE_0;
   int sx_ = 0;
@@ -334,11 +409,12 @@ void PetView::update(uint32_t ms) {
       if ((e % 2000) < 200) sx_ = ((e / 50) & 1) ? 2 : -2;
       break;
     case PS_BLINK: pose = POSE_BLINK; break;
+    case PS_WATER: pose = POSE_WATER; break;
+    case PS_HARVEST: pose = POSE_HARVEST; break;
+    case PS_COOK: pose = POSE_COOK; break;
     case PS_STATIC: pose = sp; break;
-    case PS_EGG: pose = ((e / (eggFast ? 200 : 400)) & 1) ? POSE_IDLE_1 : POSE_IDLE_0; break;
   }
-  uint8_t f = (s == PS_EGG) ? F_EGG : (form >= 0 ? form : P.form);
-  const lv_img_dsc_t *src = pet_sprite(f, pose);
+  const lv_img_dsc_t *src = pet_sprite(form >= 0 ? form : P.form, pose);
   if (src != cur) {
     cur = src;
     lv_img_set_src(img, sx(src, scale));
@@ -351,25 +427,25 @@ void PetView::update(uint32_t ms) {
 
 // ------------------------------------------------------------------ page dots
 static lv_obj_t *dotsCont = nullptr;
-static lv_obj_t *dotObj[4];
+static lv_obj_t *dotObj[5];
 void dots_create(lv_obj_t *scr) {
   dotsCont = mk_box(scr);
-  lv_obj_set_size(dotsCont, 68, 8);
-  for (int i = 0; i < 4; i++) {
+  lv_obj_set_size(dotsCont, 4 * 14 + 22, 8);
+  for (int i = 0; i < 5; i++) {
     dotObj[i] = mk_box(dotsCont);
     lv_obj_set_style_bg_opa(dotObj[i], LV_OPA_COVER, 0);
     lv_obj_set_style_radius(dotObj[i], 4, 0);
   }
-  dots_set(1, 444);
+  dots_set(1, 446, false);
 }
-void dots_set(int active, int y) {
+void dots_set(int active, int y, bool onPaper) {
   int x = 0;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     bool a = i == active;
-    lv_obj_set_size(dotObj[i], a ? 20 : 8, 8);
+    lv_obj_set_size(dotObj[i], a ? 22 : 8, 8);
     lv_obj_set_pos(dotObj[i], x, 0);
-    lv_obj_set_style_bg_color(dotObj[i], COL(a ? C_TEXT : C_STROKE), 0);
-    x += a ? 28 : 16;
+    lv_obj_set_style_bg_color(dotObj[i], COL(a ? (onPaper ? C_INK : C_PAPER) : (onPaper ? C_PAPER3 : C_DOT_OFF)), 0);
+    x += a ? 28 : 14;
   }
   place(dotsCont, 233, y);
 }

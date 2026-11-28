@@ -291,7 +291,7 @@ void hw_loop() {
     if (imu.getAccelerometer(ax, ay, az)) {
       float g2 = ax * ax + ay * ay + az * az;
       if (g2 > 1.8f * 1.8f) {
-        if (++over >= 3 && ms - lastShake > 1500) {
+        if (++over >= 3 && ms - lastShake > 350) {
           lastShake = ms;
           shakeFlag = true;
           over = 0;

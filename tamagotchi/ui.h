@@ -1,4 +1,4 @@
-// UI shared declarations: palette, helpers, screens and overlays.
+// UI shared declarations: palette, helpers, scenes, screens and overlays (DESIGN.md v2).
 #pragma once
 #include <Arduino.h>
 #include <lvgl.h>
@@ -6,118 +6,148 @@
 
 // ---------------------------------------------------------------- palette (DESIGN.md 2.2)
 #define C_BG 0x000000
-#define C_SURF 0x1C1426
-#define C_SURF_HI 0x2E2240
-#define C_TRACK 0x2A2234
-#define C_STROKE 0x3D2F52
-#define C_TEXT 0xFFF6E2
-#define C_DIM 0xA898BC
-#define C_MUTE 0x6E6080
-#define C_INK 0x24121F
-#define C_FOCUS 0xFFE15C
-#define C_BREAK 0x5EF0D0
-#define C_LONG 0x6F9BFF
-#define C_HUNGER 0xF5A524
-#define C_HAPPY 0xFF7BA0
-#define C_ENERGY 0x8FB4FF
-#define C_DANGER 0xFF4D6D
-#define C_XP 0xC2E6FF
-#define C_BATT 0x7BE08A
-#define C_CLEAN 0x5EF0D0
-#define C_SLEEPTXT 0x8F86B0
-#define C_CLEANRING 0x8FD0FF
-#define C_FLAME 0xFF8A5C
+#define C_INK 0x2A1E1B
+#define C_PAPER 0xFFF4DE
+#define C_PAPER2 0xF3E3C3
+#define C_PAPER3 0xE6D2AC
+#define C_DIM 0x7A6A5E
+#define C_MUTE 0xA89A8C
+#define C_SKY 0xA9DEF9
+#define C_SKY_DUSK 0xF9C59A
+#define C_SKY_NIGHT 0x26315F
+#define C_HILL 0x7CCB5A
+#define C_HILL_BACK 0x5DAF45
+#define C_HILL_SHADOW 0x4E9A3C
+#define C_NHILL 0x4F7F45
+#define C_NHILL_BACK 0x3F6B3A
+#define C_SOIL 0x9A6440
+#define C_SOIL_DARK 0x6E4428
+#define C_RED 0xE8473E
+#define C_GREEN 0x6CC24A
+#define C_BLUE 0x2F6FD6
+#define C_YELLOW 0xFFD23F
+#define C_ORANGE 0xF58A2A
+#define C_PINK 0xFF5D7A
+#define C_WATER 0x7CCBF2
+#define C_TRACK 0x3A302B
+#define C_DOT_OFF 0x5A4E48
+#define C_COIN_TXT 0xC9961A
+#define C_TABLECLOTH 0xF4B9B2
+#define C_SLEEPTXT 0x5A5F86
 #define COL(h) lv_color_hex(h)
 
-#define F_U16 (&lv_font_unscii_16)
 #define F_M12 (&lv_font_montserrat_12)
 #define F_M14 (&lv_font_montserrat_14)
 #define F_M16 (&lv_font_montserrat_16)
 #define F_M20 (&lv_font_montserrat_20)
+#define F_M24 (&lv_font_montserrat_24)
 #define BULLET "\xE2\x80\xA2"
 
 // ---------------------------------------------------------------- helpers (ui_common.cpp)
-const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale);   // cached nearest-neighbour upscale
+const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale);   // cached nearest-neighbour upscale (PSRAM)
 lv_obj_t *mk_box(lv_obj_t *parent);                              // unstyled, non-clickable obj
 lv_obj_t *mk_img(lv_obj_t *parent, const lv_img_dsc_t *src, int scale, int cx, int cy);
 void set_img(lv_obj_t *img, const lv_img_dsc_t *src, int scale);
 void tint(lv_obj_t *img, uint32_t col, lv_opa_t opa = LV_OPA_COVER);
 lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *f, uint32_t col, const char *txt, int cx, int cy);
 lv_obj_t *mk_label_left(lv_obj_t *parent, const lv_font_t *f, uint32_t col, const char *txt, int x, int cy);
-lv_obj_t *mk_circle(lv_obj_t *parent, int d, uint32_t fill, int cx, int cy, int bw = 0, uint32_t bcol = 0);
-lv_obj_t *mk_rect(lv_obj_t *parent, int x, int y, int w, int h, int r, uint32_t fill);  // top-left
+lv_obj_t *mk_circle(lv_obj_t *parent, int d, uint32_t fill, int cx, int cy, int bw = 0, uint32_t bcol = C_INK);
+lv_obj_t *mk_rect(lv_obj_t *parent, int x, int y, int w, int h, int r, uint32_t fill, int bw = 0, uint32_t bcol = C_INK);
 lv_obj_t *mk_pill_btn(lv_obj_t *parent, int cx, int cy, int w, int h, uint32_t fill, const char *txt, uint32_t txtcol,
-                      lv_event_cb_t cb, void *ud = nullptr);
-const char *nick();                        // nickname in Title case for body copy
-void place(lv_obj_t *o, int cx, int cy);
+                      lv_event_cb_t cb, void *ud = nullptr, const lv_font_t *f = F_M20);
+lv_obj_t *mk_round_btn(lv_obj_t *parent, int d, int cx, int cy, const lv_img_dsc_t *icon, int scale, lv_event_cb_t cb,
+                       void *ud = nullptr, const char *label = nullptr);
+lv_obj_t *mk_chip(lv_obj_t *parent, int cy, lv_obj_t **icon, lv_obj_t **label);  // content-sized pill
+void chip_set(lv_obj_t *chip, lv_obj_t *icon, lv_obj_t *label, const lv_img_dsc_t *ic, uint32_t col, const char *txt);
+lv_obj_t *mk_row(lv_obj_t *parent, int pad = 6);                // flex row, content sized
+lv_obj_t *row_img(lv_obj_t *row, const lv_img_dsc_t *src, int scale = 1);
+lv_obj_t *row_lbl(lv_obj_t *row, const lv_font_t *f, uint32_t col, const char *txt);
+const char *nick();                        // nickname in Title case for copy
+void place(lv_obj_t *o, int cx, int cy);   // centre at screen coords (full-screen parent)
+void make_pressable(lv_obj_t *o, uint32_t pressedFill);  // PAPER2 + scale 0.94 on press
+void shake_obj(lv_obj_t *o, int amp = 6);
+void anim_float_fade(lv_obj_t *o, int y0, int dy, uint32_t ms, uint32_t delay, bool del);
+void anim_hop(lv_obj_t *o, int dy, uint32_t ms, int count);
+void anim_pop(lv_obj_t *o, uint32_t delay);  // zoom 0.6 -> 1.0 overshoot
+
 // change-guarded setters (LVGL invalidates on every style set, even with the same value)
 static inline void show(lv_obj_t *o, bool v) {
   if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) == v) { if (v) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
 }
-static inline void g_opa(lv_obj_t *o, lv_opa_t v, lv_style_selector_t s = 0) { if (lv_obj_get_style_opa(o, s) != v) lv_obj_set_style_opa(o, v, s); }
+static inline void g_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_opa(o, 0) != v) lv_obj_set_style_opa(o, v, 0); }
 static inline void g_img_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_img_opa(o, 0) != v) lv_obj_set_style_img_opa(o, v, 0); }
 static inline void g_bg_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_bg_opa(o, 0) != v) lv_obj_set_style_bg_opa(o, v, 0); }
 static inline void g_text_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_text_opa(o, 0) != v) lv_obj_set_style_text_opa(o, v, 0); }
 static inline void g_arc_opa(lv_obj_t *o, lv_opa_t v, lv_style_selector_t s) { if (lv_obj_get_style_arc_opa(o, s) != v) lv_obj_set_style_arc_opa(o, v, s); }
-static inline void g_arc_col(lv_obj_t *o, uint32_t c, lv_style_selector_t s) { if (lv_color_to32(lv_obj_get_style_arc_color(o, s)) != lv_color_to32(lv_color_hex(c))) lv_obj_set_style_arc_color(o, lv_color_hex(c), s); }
+static inline void g_arc_col(lv_obj_t *o, uint32_t c, lv_style_selector_t s) { if (lv_obj_get_style_arc_color(o, s).full != lv_color_hex(c).full) lv_obj_set_style_arc_color(o, lv_color_hex(c), s); }
 static inline void g_bg_col(lv_obj_t *o, uint32_t c) { if (lv_obj_get_style_bg_color(o, 0).full != lv_color_hex(c).full) lv_obj_set_style_bg_color(o, lv_color_hex(c), 0); }
 static inline void g_border_col(lv_obj_t *o, uint32_t c) { if (lv_obj_get_style_border_color(o, 0).full != lv_color_hex(c).full) lv_obj_set_style_border_color(o, lv_color_hex(c), 0); }
-static inline void g_border_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_border_opa(o, 0) != v) lv_obj_set_style_border_opa(o, v, 0); }
+static inline void g_border_w(lv_obj_t *o, lv_coord_t w) { if (lv_obj_get_style_border_width(o, 0) != w) lv_obj_set_style_border_width(o, w, 0); }
 static inline void g_text_col(lv_obj_t *o, uint32_t c) { if (lv_obj_get_style_text_color(o, 0).full != lv_color_hex(c).full) lv_obj_set_style_text_color(o, lv_color_hex(c), 0); }
 static inline void g_width(lv_obj_t *o, lv_coord_t w) { if (lv_obj_get_style_width(o, 0) != w) lv_obj_set_width(o, w); }
-static inline void g_translate_x(lv_obj_t *o, lv_coord_t v) { if (lv_obj_get_style_translate_x(o, 0) != v) lv_obj_set_style_translate_x(o, v, 0); }   // centre at screen coords (relative to a full-screen parent)
-void make_pressable(lv_obj_t *o, uint32_t pressedFill);  // SURF_HI + scale 0.94 on press
-void shake_obj(lv_obj_t *o, int cx);       // +-6 px, 3x
-void anim_float_fade(lv_obj_t *o, int y0, int dy, uint32_t ms, uint32_t delay, bool del);
-void anim_hop(lv_obj_t *o, int baseY, int dy, uint32_t ms, int count);
+static inline void g_translate_x(lv_obj_t *o, lv_coord_t v) { if (lv_obj_get_style_translate_x(o, 0) != v) lv_obj_set_style_translate_x(o, v, 0); }
+static inline void g_translate_y(lv_obj_t *o, lv_coord_t v) { if (lv_obj_get_style_translate_y(o, 0) != v) lv_obj_set_style_translate_y(o, v, 0); }
+static inline void set_text(lv_obj_t *l, const char *s) { if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s); }
 
 // Pixel digit string ("12:34") built from dg_* sprites
 struct Digits {
   lv_obj_t *cont = nullptr;
   lv_obj_t *ch[8] = {};
-  int scale = 3, n = 0;
+  int scale = 2, n = 0;
   char cur[9] = {};
-  uint32_t col = C_TEXT;
+  uint32_t col = C_INK;
   void create(lv_obj_t *parent, int scale, int cx, int cy, uint32_t col, int maxChars = 5);
   void set(const char *s);
   void color(uint32_t c);
   void colon_visible(bool v);
 };
 
-// Pet sprite with pose-set animation (DESIGN.md section 5)
-enum PoseSet : uint8_t { PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_EAT_SLOW, PS_STUDY, PS_SICK, PS_EGG, PS_BLINK, PS_STATIC };
+// Bunny sprite with pose-set animation (DESIGN.md section 5)
+enum PoseSet : uint8_t {
+  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_EAT_SLOW, PS_STUDY, PS_SICK, PS_BLINK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK
+};
 struct PetView {
   lv_obj_t *img = nullptr;
-  int scale = 5, cx = 233, cy = 222;
+  int scale = 3, cx = 233, cy = 222;
   uint8_t set = PS_IDLE;
   int8_t form = -1;   // -1 = follow P.form
   uint8_t staticPose = 0;
   uint32_t t0 = 0, nextBlink = 0, blinkUntil = 0;
-  int dy = 0, dx = 0;
-  bool hopping = false, eggFast = false;
+  int dx = 0;
   const lv_img_dsc_t *cur = nullptr;
   void create(lv_obj_t *parent, int scale, int cx, int cy);
   void set_pose(uint8_t s);
   void update(uint32_t ms);
-  void hop(int count = 2);
-  void move(int cx, int cy);
+  void hop(int count = 2, int dy = 12);
 };
-const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose);   // pose = pet_pose_t; form 0 = egg frames
-uint8_t ui_pose_set();               // home-style pose for the current pet state
+const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose);
+uint8_t ui_pose_set();               // home-style pose set for the current pet state
 extern int8_t g_forcePose;           // POSE dev command (-1 = none)
 extern uint32_t g_forceUntil;
 
 // Page dots (global, on the screen layer)
 void dots_create(lv_obj_t *scr);
-void dots_set(int active, int y);
+void dots_set(int active, int y, bool onPaper);
+
+// ---------------------------------------------------------------- scenes (ui_scene.cpp)
+// Static scene pictures (disc + hills/props + cream frame) rendered once to an image (412x412 at 27,27).
+enum SceneKind : uint8_t {
+  SC_MEADOW_DAY, SC_MEADOW_DUSK, SC_MEADOW_NIGHT, SC_FIELD, SC_PAPER, SC_KITCHEN, SC_SHOP, SC_MARKET_SELL, SC_MARKET_BUY,
+  SC_GAME_CATCH, SC_GAME_PULL, SC_GAME_SHAKE, SC_DONE, SC_GROWUP, SC_RESULT, SC_FIELD_NIGHT, SC_N
+};
+const lv_img_dsc_t *scene_get(SceneKind k);   // cached (tile scenes) or built on demand
+lv_obj_t *scene_img(lv_obj_t *parent, SceneKind k);  // image object placed at (27,27)
+void scene_swap(lv_obj_t *img, SceneKind from, SceneKind to);  // change a tile's scene (e.g. sky)
+int sky_now();                               // 0 day, 1 dusk, 2 night (honours SKY override + lights)
+extern int8_t g_skyOverride;                 // -1 auto
 
 // ---------------------------------------------------------------- app UI
-enum Tile { TILE_STATS = 0, TILE_HOME = 1, TILE_STUDY = 2, TILE_SETTINGS = 3 };
+enum Tile { TILE_STATS = 0, TILE_HOME = 1, TILE_GARDEN = 2, TILE_STUDY = 3, TILE_SETTINGS = 4 };
 void ui_init();
 void ui_goto(int tile, bool anim);
 int ui_tile();
-void ui_tick();                      // 50 ms animation clock
-void ui_refresh();                   // state changed: refresh visible data
+void ui_tick();
+void ui_refresh();
 const char *ui_screen_name();
 void ui_lock_scroll(bool lock);
 
@@ -125,10 +155,16 @@ void ui_lock_scroll(bool lock);
 void home_build(lv_obj_t *tile);
 void home_tick(uint32_t ms);
 void home_refresh();
-enum HomeAct { ACT_NONE, ACT_EAT, ACT_CLEAN, ACT_MED, ACT_PET, ACT_REFUSE, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD };
+enum HomeAct { ACT_NONE, ACT_EAT, ACT_BATH, ACT_MED, ACT_PET, ACT_REFUSE, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD,
+               ACT_WATER, ACT_HARVEST, ACT_COOK };
 void home_action(uint8_t act, int arg = 0);
 void home_feedback(const char *txt, const lv_img_dsc_t *icon, uint32_t col, uint32_t ms = 2500);
 bool home_busy();
+
+void garden_build(lv_obj_t *tile);
+void garden_tick(uint32_t ms);
+void garden_refresh();
+void garden_rain();                  // play the study-rain effect
 
 void study_build(lv_obj_t *tile);
 void study_ui_tick(uint32_t ms);
@@ -138,29 +174,40 @@ void study_show_next_time();
 void stats_build(lv_obj_t *tile);
 void stats_refresh();
 void stats_tick(uint32_t ms);
+void stats_scroll(int dy);
 
 void settings_build(lv_obj_t *tile);
 void settings_refresh();
-void stats_scroll(int dy);
 void settings_scroll(int dy);
 
 // overlays (lv_layer_top)
-enum OvKind { OV_NONE, OV_CARE, OV_FEED, OV_PLAY, OV_RESULT, OV_HATCH, OV_EVOLVE, OV_ALERT, OV_DONE };
-enum AlertKind { AL_NEGLECT, AL_RUNAWAY, AL_RESET, AL_SKIP };
+enum OvKind {
+  OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_PLANT, OV_MARKET, OV_KITCHEN, OV_COOKING, OV_CATCH, OV_PULL, OV_SHAKE, OV_RESULT,
+  OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME
+};
+enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP };
 OvKind ov_kind();
 const char *ov_name();
 void ov_close();
 void ov_tick(uint32_t ms);
 lv_obj_t *ov_begin(OvKind k, lv_opa_t backdrop, bool swipeClose);
+lv_obj_t *ov_root();
+uint32_t ov_t0();
+void ov_hub_reason(const char *txt);
 void ov_open_care();
 void ov_open_feed();
-void ov_open_play();
-void ov_open_result(int caught, bool apply);
-void ov_play_tick(uint32_t ms);
-void ov_play_end_now(int score);
-void ov_open_hatch(bool demo);
-void ov_hatch_now();
-void ov_open_evolve(int from, int to, bool apply);
+void ov_open_games();
+void ov_open_plant(int plot);
+void ov_open_market(bool buy);
+void ov_open_kitchen();
+void ov_open_cooking(int recipe);
+void ov_open_game(int which);        // 0 catch, 1 pull, 2 shake
+void ov_game_end_now(int score);
+void ov_open_result(int game, int n, bool apply);
+void ov_games_tick(uint32_t ms);
+void ov_farm_tick(uint32_t ms);
+void ov_open_growup(bool apply);
 void ov_open_alert(AlertKind k);
 void ov_open_done(bool demo);
-void ov_hub_reason(const char *txt);
+void ov_open_welcome();
+void games_drag(int x);              // dev DRAG helper target (basket x)
