@@ -4,10 +4,10 @@ W #FFFFFF white / eye shine
 w #DCDDEE paper shade / light grey
 g #9294B0 mid grey
 G #55566E dark grey
-1 #FFE4C8 coral body highlight
-2 #FFB48C coral body base
-3 #F2845E coral body shade
-4 #C4544A coral body deep
+1 #CDEEFF lantern-blue body highlight
+2 #92CEF5 lantern-blue body base
+3 #679FE3 lantern-blue body shade
+4 #4565B5 lantern-blue body deep
 c #FFF6E2 cream highlight (belly, shell)
 C #F2D0A4 cream shade
 y #FFFBCF glow core

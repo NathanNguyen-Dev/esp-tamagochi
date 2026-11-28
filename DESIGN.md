@@ -7,16 +7,16 @@ When this doc and a mockup disagree, **this doc wins**.
 ---------------------------------------------------------------------------------------------------
 ## 1. Concept
 
-**Lumbits** are pocket lamp-sprites: chubby coral creatures with an antenna **bulb that glows when you focus**.
+**Lumbits** are pocket lantern-sprites: round, lantern-blue creatures with a dominant antenna **bulb that glows when you focus**, a warm glowing **belly window**, drooping petal-ears and tiny yellow **glow freckles** (no round blush).
 They feed on attention: care keeps them happy, and studying beside them (the study timer) is what makes them grow.
-The look is original: no Pokémon/Digimon/Tamagotchi names, silhouettes or palettes are used.
+The look is original: no Pokémon/Digimon/Tamagotchi names, silhouettes or palettes are used. The line deliberately avoids yellow/brown bodies, tall pointed ears, round red cheeks and bushy tails.
 
 | Stage | Species | Look | Sprite prefix |
 |---|---|---|---|
-| 0 Egg | **Glow Egg** | cream egg with coral spots and a zig-zag band | `egg_` |
-| 1 Baby | **Pipli** | round coral dumpling, tiny feet, bulb on a curly stalk | `baby_` |
-| 2 Teen | **Lumbit** | side leaf-ears, little arms, tail curl, cream belly | `teen_` |
-| 3a Adult (great care + study) | **Sagelume** | tall ears, navy scholar scarf with gold pin, **star** bulb | `sage_` |
+| 0 Egg | **Glow Egg** | cream egg with lantern-blue spots and a zig-zag band | `egg_` |
+| 1 Baby | **Pipli** | round blue dumpling, tiny feet, bulb on a curly stalk | `baby_` |
+| 2 Teen | **Lumbit** | lantern body with navy cap-rim, drooping petal ears, glowing yellow belly window, bulb antenna (no tail) | `teen_` |
+| 3a Adult (great care + study) | **Sagelume** | big lantern: navy lantern-roof, **star** bulb on top, long hanging petal-tassels, red scholar scarf with gold pin, belly window | `sage_` |
 | 3b Adult (relaxed care) | **Dozelume** | wide lavender softie in a navy nightcap; the pom-pom is a dim bulb, sleepy half-lidded eyes | `doze_` |
 
 The pet also has a nickname (default picked at random from `MOCHI, PIP, NOVA, TOFU, BEAN, MOMO, LUMI, KIKI`, which Settings can change).
@@ -52,7 +52,7 @@ sprites, from thin rim arcs and from small dark-plum "surfaces". Vector UI (arcs
 | XP | `C2E6FF` | XP bar, "+XP" text, evolved-species name |
 | BATT_OK | `7BE08A` | battery fill (>20 %; DANGER below) |
 
-Sprite colours live in `art/palette.txt` (40 entries, char → hex). Ink/outline is `24121F` (a dark plum, never pure black, so it reads on black).
+Sprite colours live in `art/palette.txt` (40 entries, char → hex). Body ramp `1-4` = lantern blue (`CDEEFF 92CEF5 679FE3 4565B5`). Ink/outline is `24121F` (a dark plum, never pure black, so it reads on black).
 
 ### 2.3 Typography
 | Role | Font | Notes |

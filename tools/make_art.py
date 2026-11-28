@@ -25,10 +25,10 @@ PALETTE = [
     ("w", "DCDDEE", "paper shade / light grey"),
     ("g", "9294B0", "mid grey"),
     ("G", "55566E", "dark grey"),
-    ("1", "FFE4C8", "coral body highlight"),
-    ("2", "FFB48C", "coral body base"),
-    ("3", "F2845E", "coral body shade"),
-    ("4", "C4544A", "coral body deep"),
+    ("1", "CDEEFF", "lantern-blue body highlight"),
+    ("2", "92CEF5", "lantern-blue body base"),
+    ("3", "679FE3", "lantern-blue body shade"),
+    ("4", "4565B5", "lantern-blue body deep"),
     ("c", "FFF6E2", "cream highlight (belly, shell)"),
     ("C", "F2D0A4", "cream shade"),
     ("y", "FFFBCF", "glow core"),
@@ -74,6 +74,8 @@ RAMPS = {
     "gold": "YYOo",
     "white": "WWwg",
     "pink": "ppPR",
+    "window": "yyYO",
+    "red": "rrqR",
 }
 SICK_MAP = {"1": "s", "2": "t", "3": "u", "4": "v", "5": "s", "6": "t", "7": "u", "8": "v"}
 
@@ -272,7 +274,7 @@ def face(cv, st, eyes="open", mouth="smile", blush=True, dy=0, tear=False, sweat
     stamp(cv, flip_h(e) if eyes in ("sad", "dizzy") else e, rx - off, ey + dy)
     if blush:
         for bx, by in st["blush"]:
-            stamp(cv, ["pp"], bx, by + dy)
+            stamp(cv, ["Y.", ".Y"], bx, by + dy)  # glow freckles
     m = MOUTHS[mouth]
     mx, my = st["mouth"]
     stamp(cv, m, mx - len(m[0]) // 2, my + dy)
@@ -316,43 +318,40 @@ STAGES = {
         sweat=(23, 16), stalk=[(16, 14), (16, 13), (17, 12), (17, 11)], bulb=(18, 8.6, 2.6, 2.6),
         book=(9, 25), squash=0.07,
     ),
-    "teen": dict(
+    "teen": dict(  # lantern body, drooping petal ears, glowing belly window
         defs=[
-            E("body", 6.4, 12.6, 2.9, 4.6, z=0, rot=-48, inner="x"),
-            E("body", 25.6, 12.6, 2.9, 4.6, z=0, rot=48, inner="x"),
-            E("belly", 6.9, 13.0, 1.2, 2.8, z=0.5, rot=-48, bias=0.3),
-            E("belly", 25.1, 13.0, 1.2, 2.8, z=0.5, rot=48, bias=0.3),
-            E("body", 26.8, 25.5, 3.4, 2.2, z=0.8, rot=-30),
-            E("body", 16, 21, 10.2, 9.4, z=1),
-            E("belly", 16, 25.0, 6.2, 5.0, z=1.5, bias=0.2),
-            E("body", 6.6, 23.8, 2.0, 2.9, z=2, inner="x", rot=20),
-            E("body", 25.4, 23.8, 2.0, 2.9, z=2, inner="x", rot=-20),
+            E("body", 6.2, 17.6, 2.3, 4.6, z=0.5, rot=28, inner="x"),
+            E("body", 25.8, 17.6, 2.3, 4.6, z=0.5, rot=-28, inner="x"),
+            E("body", 16, 20.8, 10.0, 9.6, z=1),
+            E("navy", 16, 12.2, 5.6, 1.7, z=1.6, inner="x"),
+            E("window", 16, 25.9, 4.8, 3.3, z=1.5, inner="x", bias=0.2),
+            E("body", 7.0, 24.0, 2.0, 2.7, z=2, inner="x", rot=20),
+            E("body", 25.0, 24.0, 2.0, 2.7, z=2, inner="x", rot=-20),
             E("body", 11.5, 29.7, 3.0, 1.7, z=2.5, inner="x"),
             E("body", 20.5, 29.7, 3.0, 1.7, z=2.5, inner="x"),
         ],
-        eyes=(11, 19, 16), blush=[(8, 20), (22, 20)], mouth=(16, 21),
-        sweat=(24, 13), stalk=[(16, 11), (16, 10), (15, 9), (15, 8)], bulb=(15.5, 5.6, 2.8, 2.7),
+        eyes=(11, 19, 15), blush=[(8, 19), (22, 19)], mouth=(16, 20),
+        sweat=(24, 13), stalk=[(16, 10), (16, 9), (15, 8)], bulb=(15.5, 5.4, 2.8, 2.7),
         book=(9, 23), squash=0.06,
     ),
-    "sage": dict(  # Adult A — great care + focus
+    "sage": dict(  # Adult A — lantern roof, long hanging petal-tassels, red scholar scarf, star bulb
         defs=[
-            E("body", 6.0, 8.5, 2.9, 7.6, z=0, rot=-32, inner="x"),
-            E("body", 26.0, 8.5, 2.9, 7.6, z=0, rot=32, inner="x"),
-            E("belly", 6.6, 9.4, 1.2, 5.0, z=0.5, rot=-32, bias=0.3),
-            E("belly", 25.4, 9.4, 1.2, 5.0, z=0.5, rot=32, bias=0.3),
-            E("body", 28.0, 24.6, 3.4, 2.6, z=0.8, rot=-40),
-            E("body", 16, 19.8, 11.6, 10.6, z=1),
-            E("belly", 16, 25.0, 7.0, 5.4, z=1.5, bias=0.2),
-            E("navy", 16, 21.0, 10.6, 1.9, z=1.8, inner="x"),
-            E("navy", 21.0, 24.4, 1.7, 2.9, z=1.9, inner="x", rot=-12),
-            E("body", 5.6, 24.2, 2.1, 3.1, z=2, inner="x", rot=22),
-            E("body", 26.4, 24.2, 2.1, 3.1, z=2, inner="x", rot=-22),
+            E("body", 4.4, 19.5, 2.3, 6.6, z=0.5, rot=10, inner="x"),
+            E("body", 27.6, 19.5, 2.3, 6.6, z=0.5, rot=-10, inner="x"),
+            E("body", 16, 20.0, 11.6, 10.4, z=1),
+            ("poly", "navy", 1.7, "x", dict(pts=[(6.5, 11.8), (25.5, 11.8), (21.5, 7.6), (10.5, 7.6)],
+                                            cx=16, cy=9, rx=9, ry=3)),
+            E("window", 16, 25.4, 6.0, 4.0, z=1.5, inner="x", bias=0.2),
+            E("red", 16, 20.6, 10.6, 1.8, z=1.8, inner="x"),
+            E("red", 21.4, 23.6, 1.6, 2.8, z=1.9, inner="x", rot=-12),
+            E("body", 6.2, 24.6, 2.1, 3.0, z=2, inner="x", rot=22),
+            E("body", 25.8, 24.6, 2.1, 3.0, z=2, inner="x", rot=-22),
             E("body", 11.0, 29.7, 3.2, 1.8, z=2.5, inner="x"),
             E("body", 21.0, 29.7, 3.2, 1.8, z=2.5, inner="x"),
         ],
-        eyes=(10, 20, 13), blush=[(7, 17), (23, 17)], mouth=(16, 18),
-        sweat=(25, 10), stalk=[(16, 9), (16, 8), (16, 7)], star=(13, 1),
-        pin=(10, 20), book=(9, 23), squash=0.05,
+        eyes=(10, 20, 13), blush=[(7, 16), (23, 16)], mouth=(16, 17),
+        sweat=(25, 10), stalk=[], star=(13, 1),
+        pin=(10, 19), book=(9, 23), squash=0.05,
     ),
     "doze": dict(  # Adult B — relaxed care
         defs=[
