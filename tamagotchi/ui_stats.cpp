@@ -52,12 +52,12 @@ void stats_build(lv_obj_t *t) {
   lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLL_MOMENTUM);
   lv_obj_clear_flag(scroll, LV_OBJ_FLAG_SCROLL_ELASTIC);
 
-  pet.create(scroll, 2, 233, 106);
-  nameLbl = lbl_center(scroll, F_M24, C_INK, 178, "");
-  subLbl = lbl_center(scroll, F_M14, C_DIM, 200, "");
-  mk_rect(scroll, 113, 212, 240, 12, 6, C_PAPER3, 2);
-  xpFill = mk_rect(scroll, 115, 214, 120, 8, 4, C_GREEN);
-  xpCap = lbl_center(scroll, F_M12, C_DIM, 236, "");
+  pet.create(scroll, 2, 233, 114);  // ears stay inside the disc
+  nameLbl = lbl_center(scroll, F_M24, C_INK, 186, "");
+  subLbl = lbl_center(scroll, F_M14, C_DIM, 207, "");
+  mk_rect(scroll, 113, 218, 240, 12, 6, C_PAPER3, 2);
+  xpFill = mk_rect(scroll, 115, 220, 120, 8, 4, C_GREEN);
+  xpCap = lbl_center(scroll, F_M12, C_DIM, 240, "");
 
   static const lv_img_dsc_t *icons[6] = {&spr_ic_timer, &spr_ic_flame, &spr_it_carrot, &spr_ic_kitchen, &spr_ic_heart, &spr_ic_trophy};
   static const char *labels[6] = {"focused", "streak", "harvested", "dishes", "care score", "sessions"};

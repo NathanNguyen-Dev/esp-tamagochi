@@ -18,9 +18,11 @@
 #include "ui.h"
 #include "devhook.h"
 #include "devcmd.h"
+#include "diag.h"
 
 void setup() {
   Serial.begin(115200);
+  diag_init();
   hw_init();
   store_init();
   hw_set_bright_level(S.bright);
@@ -37,10 +39,12 @@ void setup() {
   }
   ui_init();
   devhook_set_app_handler(devcmd_handle);
-  Serial.println("Lumbit ready");
+  diag_wdt_start(5000);  // a hung loop/LVGL task reboots instead of freezing
+  Serial.println("Tuffet ready");
 }
 
 void loop() {
+  diag_wdt_feed();
   devhook_poll();
   hw_loop();
   hw_display_tick(study_focus_running());

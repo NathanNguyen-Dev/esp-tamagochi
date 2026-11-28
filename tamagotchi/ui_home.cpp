@@ -4,6 +4,7 @@
 #include "study.h"
 #include "hw.h"
 #include "sound.h"
+#include "snap.h"
 #include <math.h>
 
 static lv_obj_t *tile, *sceneImg;
@@ -16,11 +17,14 @@ static lv_img_dsc_t *statSnap[4];
 struct Box { int x, y, w, h; };
 static Box statBox[4];
 static void stat_bake(int i) {  // re-render one stat into its cached image
-  lv_obj_update_layout(statWrap[i]);
-  lv_img_dsc_t *snap = lv_snapshot_take(statWrap[i], LV_IMG_CF_TRUE_COLOR_ALPHA);
+  if (statSnap[i] && snap_retake(statWrap[i], LV_IMG_CF_TRUE_COLOR_ALPHA, statSnap[i])) {
+    lv_obj_invalidate(statImg[i]);  // same buffer, new pixels
+    return;
+  }
+  lv_img_dsc_t *snap = snap_take(statWrap[i], LV_IMG_CF_TRUE_COLOR_ALPHA);
   if (!snap) return;
   lv_img_set_src(statImg[i], snap);
-  if (statSnap[i]) lv_snapshot_free(statSnap[i]);
+  if (statSnap[i]) snap_free(statSnap[i]);
   statSnap[i] = snap;
 }
 static lv_obj_t *clouds[2], *decorImg[2], *shadow;
@@ -211,6 +215,8 @@ void home_action(uint8_t act, int arg) {
   actStep = 0;
   show(itemImg, false);
   show(medImg, false);
+  show(eatOv, false);           // overlays are strictly tied to the current action's pose
+  pet.holdItem = -1;
   char b[40];
   switch (act) {
     case ACT_EAT: {
@@ -262,6 +268,7 @@ void home_action(uint8_t act, int arg) {
 static void end_action() {
   actK = ACT_NONE;
   show(eatOv, false);
+  pet.holdItem = -1;
   show(itemImg, false);
   show(medImg, false);
   lv_obj_set_style_translate_x(pet.img, 0, 0);
@@ -328,15 +335,16 @@ static uint8_t run_action(uint32_t ms) {
     case ACT_HAPPY: if (e < 800) return PS_HAPPY; break;
     case ACT_SAD: if (e < 3000) return PS_SAD; break;
     case ACT_WATER: {
+      if (e > 2400) break;
       if (actStep < 3 && e > (uint32_t)(300 + actStep * 450)) {
         lv_obj_t *d = mk_img(tile, &spr_gm_raindrop, 1, 323, 262);
         anim_float_fade(d, 0, -30, 600, 0, true);
         actStep++;
       }
-      if (e < 2000) return PS_WATER;
+      return PS_WATER;
       break;
     }
-    case ACT_HARVEST: if (e < 1200) return PS_HARVEST; break;
+    case ACT_HARVEST: if (e < 2400) return PS_HARVEST; break;  // pose lasts as long as the chip
     case ACT_COOK: if (e < 2000) return PS_COOK; break;
   }
   end_action();

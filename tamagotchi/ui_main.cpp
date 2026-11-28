@@ -4,6 +4,8 @@
 #include "study.h"
 #include "hw.h"
 #include "sound.h"
+#include "snap.h"
+#include <math.h>
 
 static lv_obj_t *tv;
 static lv_obj_t *tiles[5];
@@ -16,11 +18,15 @@ static uint32_t coverT[5];
 static bool sliding = false;
 
 static void cover_take(int i) {
-  lv_obj_update_layout(content[i]);
-  lv_img_dsc_t *snap = lv_snapshot_take(content[i], LV_IMG_CF_TRUE_COLOR);
+  if (coverSnap[i] && snap_retake(content[i], LV_IMG_CF_TRUE_COLOR, coverSnap[i])) {
+    lv_obj_invalidate(cover[i]);
+    coverT[i] = millis();
+    return;
+  }
+  lv_img_dsc_t *snap = snap_take(content[i], LV_IMG_CF_TRUE_COLOR);  // allocated once per tile, then reused
   if (!snap) return;
   lv_img_set_src(cover[i], snap);
-  if (coverSnap[i]) lv_snapshot_free(coverSnap[i]);
+  if (coverSnap[i]) snap_free(coverSnap[i]);
   coverSnap[i] = snap;
   coverT[i] = millis();
 }
@@ -32,6 +38,7 @@ static void tv_scroll(lv_event_t *e) {
     for (int i = 0; i < 5; i++) {
       if (abs(i - cur) > 1) continue;
       if (i == cur || !coverSnap[i]) cover_take(i);
+      if (!coverSnap[i]) continue;  // no memory for a cover: slide the live page instead
       lv_obj_clear_flag(cover[i], LV_OBJ_FLAG_HIDDEN);
       lv_obj_add_flag(content[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -178,7 +185,18 @@ void ui_tick() {
   static uint32_t lastPet = 0, lastSave = 0;
   study_tick();
   if (ms - lastPet >= 1000) { lastPet = ms; pet_tick(); }
-  if (ms - lastSave >= 60000) { lastSave = ms; store_save(); }
+  // persist: debounced after any stat change (2 s) and at least every 30 s, so a reboot loses only seconds
+  static float lastSum = -1;
+  static uint32_t dirtyAt = 0;
+  float sum = P.hunger + P.happy + P.energy + P.hygiene + P.coins + P.xp + P.mess + P.sick + P.lightsOff;
+  if (lastSum >= 0 && fabsf(sum - lastSum) >= 0.5f && !dirtyAt) dirtyAt = ms;
+  if ((dirtyAt && ms - dirtyAt >= 2000) || ms - lastSave >= 30000) {
+    lastSave = ms;
+    dirtyAt = 0;
+    lastSum = sum;
+    store_save();
+  }
+  if (lastSum < 0) lastSum = sum;
 
   uint32_t te = study_take_events();
   uint32_t pe = pet_take_events();

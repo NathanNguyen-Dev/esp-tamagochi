@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "devhook.h"
+#include "snap.h"
 
 static devhook_app_handler_t appHandler = nullptr;
 static String line;
@@ -36,12 +37,12 @@ bool devhook_touch_override(lv_indev_data_t *data) {
 static void sendShot() {
   lv_obj_t *scr = lv_scr_act();
   lv_refr_now(NULL);
-  lv_img_dsc_t *snap = lv_snapshot_take(scr, LV_IMG_CF_TRUE_COLOR);
-  if (!snap) { Serial.println("ERR snapshot"); return; }
+  lv_img_dsc_t *snap = snap_take(scr, LV_IMG_CF_TRUE_COLOR);
+  if (!snap) { Serial.println("ERR snapshot (no memory)"); return; }
   // Overlays live on lv_layer_top(): snapshot it with alpha and blend it over the screen.
   lv_obj_t *top = lv_layer_top();
   if (top && lv_obj_get_child_cnt(top) > 0) {
-    lv_img_dsc_t *ts = lv_snapshot_take(top, LV_IMG_CF_TRUE_COLOR_ALPHA);
+    lv_img_dsc_t *ts = snap_take(top, LV_IMG_CF_TRUE_COLOR_ALPHA);
     if (ts && ts->header.w == snap->header.w && ts->header.h == snap->header.h) {
       lv_color_t *dst = (lv_color_t *)snap->data;
       const uint8_t *src = ts->data;
@@ -54,7 +55,7 @@ static void sendShot() {
         dst[i] = a == 255 ? c : lv_color_mix(c, dst[i], a);
       }
     }
-    if (ts) lv_snapshot_free(ts);
+    if (ts) snap_free(ts);
   }
   uint32_t n = snap->data_size;
   Serial.printf("SHOT %u %u %u\n", (unsigned)snap->header.w, (unsigned)snap->header.h, (unsigned)n);
@@ -65,7 +66,7 @@ static void sendShot() {
   }
   Serial.print("\nEND\n");
   Serial.flush();
-  lv_snapshot_free(snap);
+  snap_free(snap);
 }
 
 static void handle(const String &cmd) {

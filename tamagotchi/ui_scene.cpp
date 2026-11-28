@@ -3,6 +3,7 @@
 #include "ui.h"
 #include "pet.h"
 #include "hw.h"
+#include "snap.h"
 
 static lv_img_dsc_t *cache[SC_N];
 static uint8_t refs[SC_N];
@@ -138,7 +139,7 @@ static lv_img_dsc_t *build(SceneKind k) {
   lv_obj_set_style_border_color(fr, COL(C_PAPER), 0);
   lv_obj_set_style_border_opa(fr, LV_OPA_COVER, 0);
   lv_obj_update_layout(root);
-  lv_img_dsc_t *snap = lv_snapshot_take(root, LV_IMG_CF_TRUE_COLOR);
+  lv_img_dsc_t *snap = snap_take(root, LV_IMG_CF_TRUE_COLOR);
   lv_obj_del(root);
   (void)t0;
   return snap;
@@ -153,7 +154,7 @@ static void img_deleted(lv_event_t *e) {
   int k = (int)(intptr_t)lv_event_get_user_data(e);
   if (refs[k]) refs[k]--;
   if (!refs[k] && !persistent((SceneKind)k) && cache[k]) {
-    lv_snapshot_free(cache[k]);
+    snap_free(cache[k]);
     cache[k] = nullptr;
   }
 }
@@ -179,7 +180,7 @@ void scene_swap(lv_obj_t *img, SceneKind from, SceneKind to) {
   lv_img_set_src(img, scene_get(to));
   refs[to]++;
   if (refs[from]) refs[from]--;
-  if (!refs[from] && cache[from]) { lv_snapshot_free(cache[from]); cache[from] = nullptr; }
+  if (!refs[from] && cache[from]) { snap_free(cache[from]); cache[from] = nullptr; }
   lv_obj_remove_event_cb(img, img_deleted);
   lv_obj_add_event_cb(img, img_deleted, LV_EVENT_DELETE, (void *)(intptr_t)to);
 }

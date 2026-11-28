@@ -1,5 +1,6 @@
 // Dev / QA serial commands (DESIGN.md section 8, v2). Registered with devhook_set_app_handler().
 #include "devcmd.h"
+#include "diag.h"
 #include <Preferences.h>
 #include "ui.h"
 #include "pet.h"
@@ -68,11 +69,13 @@ static void dump_state() {
       "\"timer\":\"%s\",\"remain\":%lu,\"session\":%d,\"done_in_set\":%d,\"preset\":%d,\"today_min\":%u,\"sessions\":%lu,"
       "\"today_sessions\":%u,\"streak\":%u,\"best_streak\":%u,\"harvested\":%lu,\"dishes\":%lu,\"times_sick\":%u,"
       "\"fast\":%lu,\"clock\":\"%02d:%02d\",\"sky\":%d,\"bright\":%d,\"sound\":%d,\"sound_hw\":%d,\"screen\":\"%s\","
-      "\"tile\":%d}\n",
+      "\"tile\":%d,\"last_reset\":\"%s\",\"crashes\":%lu,\"heap\":%u,\"psram\":%u,\"uptime_s\":%lu}\n",
       timer_key(T.state), (unsigned long)study_remain_s(), T.done + 1, T.done, S.preset, P.todayMin,
       (unsigned long)P.sessions, P.todaySessions, P.streak, P.bestStreak, (unsigned long)P.harvested,
       (unsigned long)P.dishesCooked, P.timesSick, (unsigned long)hw_fast(), hw_hour(now_s()), hw_minute(now_s()),
-      sky_now(), S.bright, S.sound, sound_ok(), ui_screen_name(), ui_tile());
+      sky_now(), S.bright, S.sound, sound_ok(), ui_screen_name(), ui_tile(), diag_reset_reason(),
+      (unsigned long)diag_crashes(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+      (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned long)(millis() / 1000));
 }
 
 static void go_home() {
@@ -576,6 +579,17 @@ bool devcmd_handle(const String &raw) {
       return true;
     }
     ok("mode=%s", hw_flush_is_dma() ? "dma" : "gfx");
+    return true;
+  }
+  if (cmd == "HANG") {  // watchdog test: busy-loop the app task; the task WDT must reboot the board
+    ok("hanging...");
+    Serial.flush();
+    for (;;) {}
+  }
+  if (cmd == "DIAG") {
+    ok("reset=%s crashes=%lu last_assert=%s heap=%u min_heap=%u psram=%u", diag_reset_reason(), (unsigned long)diag_crashes(),
+       diag_last_assert(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+       (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     return true;
   }
   if (cmd == "BENCH") {  // full-screen redraw time per tile: total / flush

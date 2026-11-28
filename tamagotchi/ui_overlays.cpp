@@ -189,7 +189,8 @@ static void feed_slot_cb(lv_event_t *e) {
   if (P.pantry[feedItems[i]] == 0) {
     shake_obj(lv_event_get_current_target(e));
     set_text(feedName, "None left");
-    set_text(feedEff, ITEMS[feedItems[i]].dish ? "cook it in the kitchen" : "grow it in the garden");
+    Item it = feedItems[i];
+    set_text(feedEff, ITEMS[it].dish ? "cook it in the kitchen" : it == IT_APPLE ? "play Shake in Games" : "grow it in the garden");
     feedSel = -1;
     for (int k = 0; k < 6; k++) { g_border_col(feedSlots[k], C_INK); g_border_w(feedSlots[k], 3); }  // ring leaves too
     feed_eat_enable(false);
