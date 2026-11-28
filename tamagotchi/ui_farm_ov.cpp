@@ -45,6 +45,9 @@ static void seed_update() {
   set_text(seedName, b);
   snprintf(b, sizeof(b), "ready in %s", c.timeTxt);
   set_text(seedTime, b);
+  bool can = farm_can_plant(SEED_ORDER[seedSel]);
+  g_bg_col(seedPlant, can ? C_GREEN : C_PAPER3);
+  g_text_col(lv_obj_get_child(seedPlant, 0), can ? C_INK : C_DIM);
 }
 static void seed_cb(lv_event_t *e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -52,8 +55,8 @@ static void seed_cb(lv_event_t *e) {
     shake_obj(lv_event_get_current_target(e));
     char b[24];
     snprintf(b, sizeof(b), "Need %d coins", CROPS[SEED_ORDER[i]].seedCost);
-    set_text(seedReason, b);
-    show(seedReason, true);
+    set_text(seedTime, b);
+    g_text_col(seedTime, C_RED);
     seedReasonUntil = millis() + 1500;
     return;
   }
@@ -98,8 +101,7 @@ void ov_open_plant(int plot) {
     }
     bool can = farm_can_plant(SEED_ORDER[i]);
     if (!can) {
-      lv_obj_set_style_bg_opa(b, 110, 0);
-      lv_obj_set_style_border_opa(b, 110, 0);
+      style_disabled(b, true);
     } else if (seedSel < 0) {
       seedSel = i;
     }
@@ -124,6 +126,7 @@ void ov_open_plant(int plot) {
 
 // ================================================================== MARKET
 static bool mBuy = false;
+static lv_obj_t *mBalLbl = nullptr;
 static lv_obj_t *mGrid, *mFooter, *mFooterLbl, *mTabs[2];
 static void market_build_grid();
 static void market_rebuild_later() {
@@ -183,9 +186,11 @@ static void market_build_grid() {
       lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 50);
     }
     int v = farm_sell_value_all();
-    snprintf(b, sizeof(b), "Sell all  +%d", v);
+    snprintf(b, sizeof(b), "Sell all +%d", v);
     set_text(mFooterLbl, b);
     lv_obj_set_style_bg_color(mFooter, COL(v ? C_GREEN : C_PAPER3), 0);
+    snprintf(b, sizeof(b), "%u", P.coins);
+    set_text(mBalLbl, b);
   } else {
     for (int cr = 0; cr < CR_N; cr++) {
       lv_obj_t *c = card(n++);
@@ -208,7 +213,7 @@ static void market_build_grid() {
       lv_obj_t *c = card(n++);
       lv_obj_add_event_cb(c, buy_cb, LV_EVENT_CLICKED, (void *)(intptr_t)(100 + d));
       lv_obj_t *im = lv_img_create(c);
-      lv_img_set_src(im, DECORS[d].spr);
+      lv_img_set_src(im, sx(DECORS[d].spr, 1));
       lv_obj_align(im, LV_ALIGN_LEFT_MID, 30 - 16 - 2, 0);
       bool own = P.decorOwned & (1 << d);
       bool locked = pet_level() < DECORS[d].level;
@@ -217,7 +222,7 @@ static void market_build_grid() {
         lv_obj_align(l, LV_ALIGN_LEFT_MID, 58, 0);
       } else if (locked) {
         lv_obj_t *li = lv_img_create(c);
-        lv_img_set_src(li, &spr_ic_lock);
+        lv_img_set_src(li, sx(&spr_ic_lock, 1));
         lv_obj_align(li, LV_ALIGN_LEFT_MID, 74, -8);
         snprintf(b, sizeof(b), "Lv %d", DECORS[d].level);
         lv_obj_t *l = row_lbl(c, F_M12, C_DIM, b);
@@ -242,13 +247,21 @@ static void tab_cb(lv_event_t *e) {
   int t = (int)(intptr_t)lv_event_get_user_data(e);
   if ((t == 1) != mBuy) { sound_play(SND_TAP); ov_open_market(t == 1); }
 }
+static uint32_t sellArmedUntil = 0;
 static void sell_all_cb(lv_event_t *e) {
-  if (!mBuy) {
-    int v = farm_sell_all();
-    if (!v) { shake_obj(lv_event_get_current_target(e)); return; }
-    sound_play(SND_COIN);
-    market_build_grid();
+  if (mBuy) return;
+  if (!farm_sell_value_all()) { shake_obj(lv_event_get_current_target(e)); return; }
+  if ((int32_t)(sellArmedUntil - millis()) <= 0) {  // first tap arms, second tap confirms (dishes sell too)
+    sellArmedUntil = millis() + 3000;
+    set_text(mFooterLbl, "Confirm?");
+    lv_obj_set_style_bg_color(mFooter, COL(C_YELLOW), 0);
+    sound_play(SND_TAP);
+    return;
   }
+  sellArmedUntil = 0;
+  farm_sell_all();
+  sound_play(SND_COIN);
+  market_rebuild_later();
 }
 
 void ov_open_market(bool buy) {
@@ -266,11 +279,17 @@ void ov_open_market(bool buy) {
   mGrid = mk_box(r);
   lv_obj_set_pos(mGrid, 107, 180);
   lv_obj_set_size(mGrid, 252, 192);
-  lv_obj_add_flag(mGrid, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(mGrid, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_scroll_dir(mGrid, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(mGrid, LV_SCROLLBAR_MODE_OFF);
+  sellArmedUntil = 0;
   if (!buy) {
-    mFooter = mk_pill_btn(r, 233, 396, 150, 40, C_GREEN, "Sell all", C_INK, sell_all_cb, nullptr, F_M16);
+    lv_obj_t *bal = mk_rect(r, 172 - 46, 396 - 15, 92, 30, 15, C_PAPER, 2);
+    lv_obj_t *brow = mk_row(bal, 4);
+    lv_obj_center(brow);
+    row_img(brow, &spr_ic_coin);
+    mBalLbl = row_lbl(brow, F_M16, C_INK, "");
+    mFooter = mk_pill_btn(r, 284, 396, 124, 40, C_GREEN, "Sell all", C_INK, sell_all_cb, nullptr, F_M16);
     mFooterLbl = lv_obj_get_child(mFooter, 0);
   } else {
     mFooter = mk_rect(r, 233 - 56, 380, 112, 30, 15, C_PAPER, 2);
@@ -284,8 +303,19 @@ void ov_open_market(bool buy) {
 
 // ================================================================== KITCHEN
 static const int REC_ANG[4] = {-135, -45, 45, 135};  // soup salad pie jam
-static lv_obj_t *recB[4], *kPot, *kWisp[3], *kCook;
+static lv_obj_t *recB[4], *kPot, *kWisp[3], *kCook, *kTitle, *kNeedChip, *kNeedIcon, *kNeedLbl;
 static int recSel = 0;
+static const char *kNeed() {  // "Need 1 more turnip"
+  static char b[32];
+  const Recipe &R = RECIPES[recSel];
+  for (int k = 0; k < 2; k++)
+    if (R.ing[k] != IT_N && P.pantry[R.ing[k]] < R.n[k]) {
+      int miss = R.n[k] - P.pantry[R.ing[k]];
+      snprintf(b, sizeof(b), "Need %d %s%s", miss, ITEMS[R.ing[k]].key, miss > 1 ? "s" : "");
+      return b;
+    }
+  return "Kitchen";
+}
 static uint32_t steamT0 = 0;
 
 static void recipe_update() {
@@ -293,7 +323,11 @@ static void recipe_update() {
     g_border_col(recB[i], i == recSel ? C_RED : C_INK);
     g_border_w(recB[i], i == recSel ? 4 : 3);
   }
-  g_opa(kCook, farm_can_cook(recSel) ? LV_OPA_COVER : 120);
+  bool can = farm_can_cook(recSel);
+  g_bg_col(kCook, can ? C_RED : C_PAPER3);
+  g_text_col(lv_obj_get_child(kCook, 0), can ? C_PAPER : C_DIM);
+  show(kNeedChip, !can);
+  if (!can) chip_set(kNeedChip, kNeedIcon, kNeedLbl, nullptr, C_RED, kNeed());
 }
 static void recipe_cb(lv_event_t *e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -306,7 +340,6 @@ static void cook_cb(lv_event_t *e) {
   if (steamT0) return;
   if (!farm_can_cook(recSel)) { shake_obj(lv_event_get_current_target(e)); sound_play(SND_MISS); return; }
   steamT0 = millis();
-  for (auto w : kWisp) show(w, true);
   sound_play(SND_TAP);
 }
 
@@ -323,31 +356,36 @@ void ov_open_kitchen() {
     lv_obj_t *b = mk_circle(r, 96, C_PAPER, x, y, 3);
     make_pressable(b, C_PAPER2);
     lv_obj_add_event_cb(b, recipe_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    lv_obj_t *di = child_img(b, ITEMS[R.dish].spr, 2, 0, -14);
-    if (!ok) lv_obj_set_style_img_opa(di, 110, 0);
+    child_img(b, ITEMS[R.dish].spr, 2, 0, -14);
     lv_obj_t *row = mk_row(b, 2);
     lv_obj_align(row, LV_ALIGN_CENTER, 0, 24);
     for (int k = 0; k < 2; k++) {
       if (R.ing[k] == IT_N) continue;
-      lv_obj_t *ii = row_img(row, ITEMS[R.ing[k]].spr);
-      if (!ok) lv_obj_set_style_img_opa(ii, 110, 0);
+      row_img(row, ITEMS[R.ing[k]].spr);
       char t[6];
       snprintf(t, sizeof(t), "%d", R.n[k]);
       lv_obj_t *l = row_lbl(row, F_M12, P.pantry[R.ing[k]] >= R.n[k] ? C_INK : C_RED, t);
       lv_obj_set_style_pad_right(l, 4, 0);
+    }
+    if (!ok) {
+      lv_obj_set_style_bg_color(b, COL(C_PAPER3), 0);
+      lv_obj_set_style_img_recolor(lv_obj_get_child(b, 0), COL(C_PAPER3), 0);
+      lv_obj_set_style_img_recolor_opa(lv_obj_get_child(b, 0), 110, 0);
     }
     recB[i] = b;
     if (recSel < 0 && ok) recSel = i;
     anim_pop(b, 30 * i);
   }
   if (recSel < 0) recSel = 0;
-  mk_label(r, F_M20, C_INK, "Kitchen", 233, 146);
+  kTitle = mk_label(r, F_M20, C_INK, "Kitchen", 233, 146);
   kPot = mk_img(r, &spr_gm_pot_big, 3, 233, 222);
   for (int i = 0; i < 3; i++) {
     kWisp[i] = mk_circle(r, 12, 0xFFFFFF, 213 + i * 20, 172, 2, C_INK);
     show(kWisp[i], false);
   }
   kCook = mk_pill_btn(r, 233, 300, 110, 42, C_RED, "Cook", C_PAPER, cook_cb);
+  kNeedChip = mk_chip(r, 252, &kNeedIcon, &kNeedLbl);
+  show(kNeedChip, false);
   close_btn(r, 233, 82);
   recipe_update();
 }
@@ -376,7 +414,15 @@ void ov_open_cooking(int rec) {
 // ================================================================== tick
 void ov_farm_tick(uint32_t ms) {
   OvKind k = ov_kind();
-  if (k == OV_PLANT && seedReasonUntil && (int32_t)(ms - seedReasonUntil) > 0) { seedReasonUntil = 0; show(seedReason, false); }
+  if (k == OV_MARKET && !mBuy && sellArmedUntil && (int32_t)(ms - sellArmedUntil) > 0) {
+    sellArmedUntil = 0;
+    market_build_grid();
+  }
+  if (k == OV_PLANT && seedReasonUntil && (int32_t)(ms - seedReasonUntil) > 0) {
+    seedReasonUntil = 0;
+    g_text_col(seedTime, C_DIM);
+    seed_update();
+  }
   if (k == OV_KITCHEN && steamT0) {
     uint32_t e = ms - steamT0;
     for (int i = 0; i < 3; i++) g_translate_y(kWisp[i], -(int)((e / 8 + i * 12) % 36));

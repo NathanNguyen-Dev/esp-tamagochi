@@ -80,7 +80,6 @@ void ui_init() {
   dots_create(scr);
   ui_goto(TILE_HOME, false);
   if (T.state == T_DONE) pendDone = true;
-  if (!P.welcomed) ov_open_welcome();
   lv_timer_create(timer_cb, 50, NULL);
 }
 
@@ -148,12 +147,26 @@ void ui_tick() {
       int a = pendAlert;
       pendAlert = -1;
       ov_open_alert((AlertKind)a);
+    } else if (k == OV_NONE && !P.welcomed) {
+      ui_goto(TILE_HOME, false);
+      ov_open_welcome();
     } else if (k == OV_NONE && cur == TILE_HOME && !home_busy() && !pet_asleep() && !P.sick && !study_focus_running() &&
                pet_grow_ready()) {
       ov_open_growup(true);
     }
   }
   if (pendAlert == AL_NEGLECT && P.neglectH < 12) pendAlert = -1;
+
+  static int lastLevel = 0;
+  int lv = pet_level();
+  if (lastLevel && lv > lastLevel) {
+    char b[32];
+    snprintf(b, sizeof(b), "Level up! Now Lv %d", lv);
+    home_feedback(b, &spr_ic_star, C_GREEN, 3500);
+    sound_play(SND_GROW);
+    pet_log("Reached Lv %d", lv);
+  }
+  lastLevel = lv;
 
   if (hw_shake_event()) {
     hw_wake();

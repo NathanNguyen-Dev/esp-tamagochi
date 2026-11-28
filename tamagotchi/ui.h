@@ -31,7 +31,7 @@
 #define C_WATER 0x7CCBF2
 #define C_TRACK 0x3A302B
 #define C_DOT_OFF 0x5A4E48
-#define C_COIN_TXT 0xC9961A
+#define C_COIN_TXT 0x9A6A08   // darker than spec C9961A for contrast on cream (QA n3)
 #define C_TABLECLOTH 0xF4B9B2
 #define C_SLEEPTXT 0x5A5F86
 #define COL(h) lv_color_hex(h)
@@ -45,7 +45,8 @@
 
 // ---------------------------------------------------------------- helpers (ui_common.cpp)
 int art_scale(const lv_img_dsc_t *src, int nominal);           // central zoom policy (see ui_common.cpp)
-const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale);   // cached nearest-neighbour upscale (PSRAM)
+const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale);   // spr_get(): native sprite or cached resample
+const lv_img_dsc_t *sz(const lv_img_dsc_t *src, int w, int h); // cached resample to an exact size
 lv_obj_t *mk_box(lv_obj_t *parent);                              // unstyled, non-clickable obj
 lv_obj_t *mk_img(lv_obj_t *parent, const lv_img_dsc_t *src, int scale, int cx, int cy);
 void set_img(lv_obj_t *img, const lv_img_dsc_t *src, int scale);
@@ -65,6 +66,7 @@ lv_obj_t *row_img(lv_obj_t *row, const lv_img_dsc_t *src, int scale = 1);
 lv_obj_t *row_lbl(lv_obj_t *row, const lv_font_t *f, uint32_t col, const char *txt);
 const char *nick();                        // nickname in Title case for copy
 void place(lv_obj_t *o, int cx, int cy);   // centre at screen coords (full-screen parent)
+void style_disabled(lv_obj_t *b, bool lockBadge);  // opaque muted look + lock badge
 void make_pressable(lv_obj_t *o, uint32_t pressedFill);  // PAPER2 + scale 0.94 on press
 void shake_obj(lv_obj_t *o, int amp = 6);
 void anim_float_fade(lv_obj_t *o, int y0, int dy, uint32_t ms, uint32_t delay, bool del);
@@ -186,7 +188,7 @@ enum OvKind {
   OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_PLANT, OV_MARKET, OV_KITCHEN, OV_COOKING, OV_CATCH, OV_PULL, OV_SHAKE, OV_RESULT,
   OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME
 };
-enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP };
+enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP, AL_STOP };
 OvKind ov_kind();
 const char *ov_name();
 void ov_close();

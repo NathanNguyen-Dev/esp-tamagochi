@@ -36,6 +36,7 @@ lv_obj_t *ov_begin(OvKind k, lv_opa_t backdrop, bool swipeClose) {
   kind = k;
   ovT0 = millis();
   ui_lock_scroll(true);
+  hw_block_input((k == OV_CARE || k == OV_GAMES || k == OV_PLANT) ? 450 : 250);
   return root;
 }
 
@@ -92,22 +93,14 @@ static lv_obj_t *yellow_hub(lv_obj_t *r, const char *title) {
   hubTitle = child_lbl(hub, F_M20, C_INK, title, 0, -14);
   hubClose = child_img(hub, &spr_g_close, 2, 0, 18);
   tint(hubClose, C_INK);
-  hubReason = child_lbl(hub, F_M14, C_RED, "", 0, 0);
-  lv_obj_set_width(hubReason, 90);
+  hubReason = child_lbl(hub, F_M16, C_INK, "", 0, 0);
+  lv_obj_set_width(hubReason, 92);
   lv_label_set_long_mode(hubReason, LV_LABEL_LONG_WRAP);
   show(hubReason, false);
   reasonUntil = 0;
   return hub;
 }
-static void disable_btn(lv_obj_t *b) {
-  lv_obj_set_style_bg_opa(b, 110, 0);
-  lv_obj_set_style_border_opa(b, 110, 0);
-  for (uint32_t i = 0; i < lv_obj_get_child_cnt(b); i++) {
-    lv_obj_t *c = lv_obj_get_child(b, i);
-    if (lv_obj_check_type(c, &lv_img_class)) lv_obj_set_style_img_opa(c, 110, 0);
-    else lv_obj_set_style_text_color(c, COL(C_MUTE), 0);
-  }
-}
+static void disable_btn(lv_obj_t *b) { style_disabled(b, true); }
 
 // ================================================================== CARE
 struct CareItem { int cx, cy; const lv_img_dsc_t *icon; const char *label; };
@@ -287,10 +280,7 @@ void ov_open_games() {
     lv_obj_add_event_cb(b, game_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     child_img(b, ICO[i], SC[i], 0, -10);
     child_lbl(b, F_M12, C_INK, LBL[i], 0, 28);
-    if (gameWhy) {
-      disable_btn(b);
-      child_img(b, &spr_ic_lock, 1, 28, -28);
-    }
+    if (gameWhy) disable_btn(b);
     anim_pop(b, 40 * i);
   }
   yellow_hub(r, "Games");
@@ -306,6 +296,7 @@ static void alert_primary(lv_event_t *) {
     case AL_LEAVES: pet_new_kit(1); ov_close(); ui_goto(TILE_HOME, false); ui_refresh(); break;
     case AL_RESET: pet_reset_all(); ov_close(); ui_goto(TILE_HOME, false); ui_refresh(); break;
     case AL_SKIP: study_skip_confirmed(); ov_close(); study_ui_refresh(); break;
+    case AL_STOP: study_reset(); ov_close(); study_ui_refresh(); break;
   }
 }
 static void alert_secondary(lv_event_t *) { sound_play(SND_TAP); ov_close(); }
@@ -338,14 +329,21 @@ void ov_open_alert(AlertKind k) {
       snprintf(body, sizeof(body), "Begin again with a new kit and a fresh garden? %s moves to Past bunnies.", n);
       ps = pet_sprite(P.form, POSE_SAD);
       break;
+    case AL_STOP:
+      snprintf(title, sizeof(title), "Stop this session?");
+      snprintf(body, sizeof(body), "The timer resets and this session won't count. %s will be a little sad.", n);
+      ps = pet_sprite(P.form, POSE_STUDY_0);
+      break;
     case AL_SKIP:
       snprintf(title, sizeof(title), "Skip this session?");
       snprintf(body, sizeof(body), "Skipped focus gives no rewards and no study rain for the garden.");
       ps = pet_sprite(P.form, POSE_STUDY_0);
       break;
   }
-  mk_img(r, ps, 2, 233, 116);
-  mk_label(r, F_M20, k == AL_LEAVES ? C_INK : C_RED, title, 233, 190);
+  lv_obj_t *pi = lv_img_create(r);
+  lv_img_set_src(pi, sz(ps, 90, 96));
+  place(pi, 233, 124);
+  mk_label(r, F_M20, k == AL_LEAVES ? C_INK : C_RED, title, 233, 192);
   lv_obj_t *bl = lv_label_create(r);
   lv_obj_set_width(bl, 286);
   lv_label_set_long_mode(bl, LV_LABEL_LONG_WRAP);
@@ -354,7 +352,7 @@ void ov_open_alert(AlertKind k) {
   lv_obj_set_style_text_align(bl, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_line_space(bl, 20 - lv_font_get_line_height(F_M14), 0);
   lv_label_set_text(bl, body);
-  lv_obj_align(bl, LV_ALIGN_TOP_MID, 0, 220 - 9);
+  lv_obj_align(bl, LV_ALIGN_TOP_MID, 0, 214);
   if (k == AL_NEGLECT) mk_pill_btn(r, 233, 322, 180, 52, C_RED, "Care now", C_PAPER, alert_primary);
   else if (k == AL_LEAVES) mk_pill_btn(r, 233, 322, 180, 52, C_GREEN, "Meet the kit", C_INK, alert_primary);
   else if (k == AL_RESET) {
@@ -362,7 +360,7 @@ void ov_open_alert(AlertKind k) {
     mk_pill_btn(r, 295, 322, 120, 52, C_RED, "Reset", C_PAPER, alert_primary);
   } else {
     mk_pill_btn(r, 171, 322, 120, 52, C_PAPER, "Keep", C_INK, alert_secondary);
-    mk_pill_btn(r, 295, 322, 120, 52, C_RED, "Skip", C_PAPER, alert_primary);
+    mk_pill_btn(r, 295, 322, 120, 52, C_RED, k == AL_STOP ? "Stop" : "Skip", C_PAPER, alert_primary);
   }
   if (cap[0]) mk_label(r, F_M12, C_DIM, cap, 233, 370);
 }
@@ -408,9 +406,9 @@ void ov_open_done(bool demo) {
   lv_obj_set_style_arc_color(ring, COL(C_RED), LV_PART_MAIN);
   lv_obj_set_style_arc_opa(ring, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
-  mk_img(r, &spr_gm_sun_big, 2, 330, 116);
-  mk_img(r, &spr_gm_cloud_big, 2, 140, 110);
-  static const int DR[4][2] = {{110, 150}, {140, 176}, {170, 150}, {125, 200}};
+  mk_img(r, &spr_gm_sun_big, 2, 356, 132);
+  mk_img(r, &spr_gm_cloud_big, 2, 106, 128);
+  static const int DR[4][2] = {{84, 160}, {106, 184}, {128, 160}, {96, 206}};
   for (int i = 0; i < 4; i++) dDrops[i] = mk_img(r, &spr_gm_raindrop, 2, DR[i][0], DR[i][1]);
   mk_label(r, F_M24, C_INK, dSet ? "Set complete!" : "Session done!", 233, 64);
   lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HARVEST), 3, 233, 198);
@@ -525,14 +523,14 @@ void ov_open_welcome() {
   scene_img(r, (SceneKind)(SC_MEADOW_DAY + sky));
   if (sky == 0) mk_img(r, &spr_gm_sun_big, 2, 352, 150);
   mk_img(r, &spr_dc_gnome_pot, 2, 100, 262);
-  mk_rect(r, 233 - 60, 314 - 8, 120, 16, 8, C_HILL_SHADOW);
-  lv_obj_t *pe = mk_img(r, pet_sprite(F_KIT, POSE_HAPPY), 3, 233, 222);
+  mk_rect(r, 233 - 60, 314 - 8, 120, 16, 8, sky == 2 ? 0x33572F : C_HILL_SHADOW);
+  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HAPPY), 3, 233, 222);
   anim_hop(pe, 10, 260, LV_ANIM_REPEAT_INFINITE);
   lv_obj_t *card = mk_rect(r, 233 - 150, 328, 300, 84, 24, C_PAPER, 3);
   char b[32];
   snprintf(b, sizeof(b), "Meet %s!", nick());
   child_lbl(card, F_M20, C_INK, b, 0, -20);
-  child_lbl(card, F_M14, C_DIM, "A little garden bunny kit.", 0, 4);
+  child_lbl(card, F_M14, C_DIM, P.form == F_KIT ? "A little garden bunny kit." : "Your garden bunny is home.", 0, 4);
   child_lbl(card, F_M14, C_RED, "Tap to say hi", 0, 24);
   lv_obj_add_event_cb(r, [](lv_event_t *) {
     if (millis() - ovT0 < 500) return;
@@ -550,7 +548,7 @@ void ov_tick(uint32_t) {
   uint32_t ms = millis();  // overlays may have been opened after the caller sampled millis()
   switch (kind) {
     case OV_CARE: case OV_GAMES: hub_reason_tick(ms); break;
-    case OV_CATCH: case OV_PULL: case OV_SHAKE: case OV_RESULT: ov_games_tick(ms); break;
+    case OV_RESULT: break;  // games run on their own 20 ms timer (ui_games.cpp)
     case OV_PLANT: case OV_MARKET: case OV_KITCHEN: case OV_COOKING: ov_farm_tick(ms); break;
     case OV_DONE: done_tick(ms); break;
     case OV_GROWUP: growup_tick(ms); break;

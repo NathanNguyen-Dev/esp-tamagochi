@@ -125,8 +125,22 @@ static void flush_cb(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *px) {
   lv_disp_flush_ready(d);
 }
 
+// input guard: presses that START inside the window (e.g. right after an overlay opens) are ignored until lifted
+static uint32_t blockUntil = 0;
+static bool injSwallow = false, injWasPressed = false;
+void hw_block_input(uint32_t ms) { blockUntil = millis() + ms; }
+static bool blocked() { return (int32_t)(blockUntil - millis()) > 0; }
+
 static void touch_read_cb(lv_indev_drv_t *, lv_indev_data_t *data) {
-  if (devhook_touch_override(data)) { hw_wake(); return; }
+  if (devhook_touch_override(data)) {
+    hw_wake();
+    bool pr = data->state == LV_INDEV_STATE_PR;
+    if (pr && !injWasPressed && blocked()) injSwallow = true;
+    if (!pr) injSwallow = false;
+    injWasPressed = pr;
+    if (injSwallow) data->state = LV_INDEV_STATE_REL;
+    return;
+  }
   static lv_point_t last = {0, 0};
   static uint32_t lastPoll = 0;
   static bool lastPressed = false;
@@ -144,6 +158,9 @@ static void touch_read_cb(lv_indev_drv_t *, lv_indev_data_t *data) {
     if (raw) { last.x = tx[0]; last.y = ty[0]; }
     lastPressed = pressed;
   }
+  static bool wasPressed = false;
+  if (pressed && !wasPressed && blocked()) swallowTouch = true;
+  wasPressed = pressed;
   if (pressed) {
     if (dispAsleep || dispDim) swallowTouch = true;  // first touch only wakes the screen
     hw_wake();

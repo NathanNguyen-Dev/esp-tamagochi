@@ -2,16 +2,11 @@
 #include "pet.h"
 #include "study.h"
 
-// ------------------------------------------------------------------ scaled sprite cache (PSRAM)
-struct ScaledEntry { const lv_img_dsc_t *src; uint8_t scale; lv_img_dsc_t *dsc; };
-static ScaledEntry cacheTab[500];
-static int cacheN = 0;
-
-// Single place that maps a design's nominal pixel-art scale to the zoom actually used. Today every sprite is
-// low-res pixel art drawn at integer scale. When native-resolution art lands (same names, bigger sizes), adjust
-// only this function / table: layouts read sprite sizes from lv_img_dsc_t, never hard-coded pixels.
+// ------------------------------------------------------------------ sprites (v3 native-res art, DESIGN.md 2.5)
+// Layout code passes the old nominal integer scales; spr_get() returns the native sprite (zoom 1) when the
+// scale matches its `ns`, otherwise a cached area-averaged copy. Never zoom/rotate INDEXED sprites in LVGL.
 int art_scale(const lv_img_dsc_t *src, int nominal) {
-  if (!src) return 1;
+  (void)src;
 #ifdef SPRITES_NATIVE_RES
   (void)nominal;
   return 1;
@@ -20,33 +15,20 @@ int art_scale(const lv_img_dsc_t *src, int nominal) {
 #endif
 }
 
-const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) {
-  scale = art_scale(src, scale);
-  if (!src || scale <= 1) return src;
-  for (int i = 0; i < cacheN; i++)
-    if (cacheTab[i].src == src && cacheTab[i].scale == scale) return cacheTab[i].dsc;
-  int w = src->header.w, h = src->header.h, W = w * scale, H = h * scale;
-  const int bpp = LV_IMG_PX_SIZE_ALPHA_BYTE;
-  uint8_t *d = (uint8_t *)heap_caps_malloc(W * H * bpp, MALLOC_CAP_SPIRAM);
-  lv_img_dsc_t *dsc = (lv_img_dsc_t *)heap_caps_malloc(sizeof(lv_img_dsc_t), MALLOC_CAP_SPIRAM);
-  if (!d || !dsc) return src;
-  const uint8_t *s = src->data;
-  for (int y = 0; y < H; y++) {
-    uint8_t *o = d + y * W * bpp;
-    if (y % scale) { memcpy(o, o - W * bpp, W * bpp); continue; }
-    const uint8_t *row = s + (y / scale) * w * bpp;
-    for (int x = 0; x < w; x++) {
-      for (int k = 0; k < scale; k++) { o[0] = row[0]; o[1] = row[1]; o[2] = row[2]; o += bpp; }
-      row += bpp;
-    }
-  }
-  *dsc = *src;
-  dsc->header.w = W;
-  dsc->header.h = H;
-  dsc->data_size = W * H * bpp;
-  dsc->data = d;
-  if (cacheN < (int)(sizeof(cacheTab) / sizeof(cacheTab[0]))) cacheTab[cacheN++] = {src, (uint8_t)scale, dsc};
-  return dsc;
+const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) { return spr_get(src, scale); }
+
+// arbitrary-size copy (cached), for the few places that need an in-between size
+struct SizedEntry { const lv_img_dsc_t *src; int16_t w, h; const lv_img_dsc_t *dsc; };
+static SizedEntry sizedTab[48];
+static int sizedN = 0;
+const lv_img_dsc_t *sz(const lv_img_dsc_t *src, int w, int h) {
+  if (!src) return src;
+  if (src->header.w == w && src->header.h == h) return src;
+  for (int i = 0; i < sizedN; i++)
+    if (sizedTab[i].src == src && sizedTab[i].w == w && sizedTab[i].h == h) return sizedTab[i].dsc;
+  const lv_img_dsc_t *d = spr_resample(src, w, h);
+  if (sizedN < 48 && d != src) sizedTab[sizedN++] = {src, (int16_t)w, (int16_t)h, d};
+  return d;
 }
 
 // ------------------------------------------------------------------ object helpers
@@ -128,6 +110,7 @@ lv_obj_t *mk_rect(lv_obj_t *parent, int x, int y, int w, int h, int r, uint32_t 
 
 void make_pressable(lv_obj_t *o, uint32_t pressedFill) {
   lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(o, LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_SCROLL_ON_FOCUS);
   lv_obj_set_style_transform_pivot_x(o, lv_pct(50), 0);
   lv_obj_set_style_transform_pivot_y(o, lv_pct(50), 0);
   lv_obj_set_style_transform_zoom(o, 240, LV_STATE_PRESSED);
@@ -207,6 +190,8 @@ lv_obj_t *mk_chip(lv_obj_t *parent, int cy, lv_obj_t **icon, lv_obj_t **label) {
   lv_obj_t *i = lv_img_create(c);
   lv_obj_t *l = lv_label_create(c);
   lv_obj_set_style_text_font(l, F_M16, 0);
+  lv_obj_set_style_max_width(l, 186, 0);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
   lv_label_set_text(l, "");
   if (icon) *icon = i;
   if (label) *label = l;
@@ -218,11 +203,15 @@ void chip_set(lv_obj_t *chip, lv_obj_t *icon, lv_obj_t *label, const lv_img_dsc_
   show(chip, true);
   if (ic) {
     show(icon, true);
-    if (lv_img_get_src(icon) != ic) lv_img_set_src(icon, ic);
+    if (lv_img_get_src(icon) != sx(ic, 1)) lv_img_set_src(icon, sx(ic, 1));
   } else {
     show(icon, false);
   }
   g_text_col(label, col);
+  lv_point_t sz16;
+  lv_txt_get_size(&sz16, txt, F_M16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  const lv_font_t *f = sz16.x > 158 ? F_M14 : F_M16;
+  if (lv_obj_get_style_text_font(label, 0) != f) lv_obj_set_style_text_font(label, f, 0);
   set_text(label, txt);
 }
 
@@ -464,4 +453,29 @@ void dots_set(int active, int y, bool onPaper) {
     x += a ? 28 : 14;
   }
   place(dotsCont, 233, y);
+}
+
+// Disabled look: opaque muted fill (scene never shows through), muted icon + label, small lock badge.
+void style_disabled(lv_obj_t *b, bool lockBadge) {
+  lv_obj_set_style_bg_color(b, COL(C_PAPER3), 0);
+  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_color(b, COL(C_MUTE), 0);
+  uint32_t n = lv_obj_get_child_cnt(b);
+  for (uint32_t i = 0; i < n; i++) {
+    lv_obj_t *c = lv_obj_get_child(b, i);
+    if (lv_obj_check_type(c, &lv_img_class)) {
+      lv_obj_set_style_img_recolor(c, COL(C_PAPER3), 0);
+      lv_obj_set_style_img_recolor_opa(c, 130, 0);
+    } else if (lv_obj_check_type(c, &lv_label_class)) {
+      lv_obj_set_style_text_color(c, COL(C_DIM), 0);
+    }
+  }
+  if (lockBadge) {
+    lv_coord_t w = lv_obj_get_style_width(b, 0);
+    lv_obj_t *lb = mk_circle(b, 26, C_PAPER, 0, 0, 2, C_MUTE);
+    lv_obj_align(lb, LV_ALIGN_CENTER, w * 30 / 100, -w * 30 / 100);
+    lv_obj_t *li = lv_img_create(lb);
+    lv_img_set_src(li, sx(&spr_ic_lock, 1));
+    lv_obj_center(li);
+  }
 }

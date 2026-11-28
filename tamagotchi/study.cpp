@@ -56,6 +56,7 @@ void study_start_focus() { start_phase(T_FOCUS, study_focus_min() * 60); }
 void study_start_break(bool lng) { start_phase(lng ? T_LONG : T_BREAK, (lng ? study_long_min() : study_break_min()) * 60); }
 
 void study_go_idle() {
+  if (T.state == T_LONG || (T.state == T_PAUSED && T.pausedFrom == T_LONG) || T.done >= study_long_every()) T.done = 0;
   T.state = T_IDLE;
   T.pending = 0;
   changed();

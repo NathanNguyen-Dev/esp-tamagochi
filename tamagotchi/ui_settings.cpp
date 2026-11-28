@@ -17,7 +17,7 @@ static lv_obj_t *mk_srow(const lv_img_dsc_t *icon, const char *label, bool label
   lv_obj_t *r = mk_rect(list, 0, 0, 300, 58, 16, C_PAPER2, 2);
   lv_obj_add_flag(r, LV_OBJ_FLAG_SNAPPABLE);
   lv_obj_t *i = lv_img_create(r);
-  lv_img_set_src(i, icon);
+  lv_img_set_src(i, sx(icon, 1));
   lv_obj_align(i, LV_ALIGN_LEFT_MID, 26 - 10 - 2, 0);
   if (label) {
     lv_obj_t *l = lv_label_create(r);
@@ -52,6 +52,7 @@ static void style_switch(lv_obj_t *s) {
   lv_obj_set_style_pad_all(s, 0, LV_PART_KNOB);
   lv_obj_set_style_anim_time(s, 150, 0);
   lv_obj_set_ext_click_area(s, 12);
+  lv_obj_clear_flag(s, LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_SCROLL_ON_FOCUS);
 }
 
 static void step_cb(lv_event_t *e) {
@@ -61,6 +62,7 @@ static void step_cb(lv_event_t *e) {
   int v = *d.val + dir * d.step;
   if (v < d.lo || v > d.hi) { shake_obj(lv_event_get_target(e)); return; }
   *d.val = v;
+  S.preset = 3;  // editing timer lengths selects the Custom preset
   sound_play(SND_TAP);
   store_save_settings();
   settings_refresh();
@@ -74,7 +76,7 @@ static void mk_step_btn(lv_obj_t *row, int cx, const lv_img_dsc_t *g, int idx) {
   lv_obj_set_ext_click_area(b, 10);
   lv_obj_add_event_cb(b, step_cb, LV_EVENT_CLICKED, (void *)(intptr_t)idx);
   lv_obj_t *i = lv_img_create(b);
-  lv_img_set_src(i, g);
+  lv_img_set_src(i, sx(g, 1));
   tint(i, C_INK);
   lv_obj_center(i);
 }
@@ -105,12 +107,12 @@ void settings_build(lv_obj_t *t) {
   scene_img(t, SC_PAPER);
   mk_label(t, F_M20, C_INK, "Settings", 233, 64);
   list = mk_box(t);
-  lv_obj_set_pos(list, 83, 90);
-  lv_obj_set_size(list, 300, 332);
-  lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_pos(list, 83, 88);
+  lv_obj_set_size(list, 300, 292);
+  lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM);
+  lv_obj_set_style_pad_top(list, 3, 0);
   lv_obj_set_scroll_dir(list, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-  lv_obj_set_scroll_snap_y(list, LV_SCROLL_SNAP_START);
   lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLL_ELASTIC);
   lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_style_pad_row(list, 8, 0);
@@ -142,6 +144,7 @@ void settings_build(lv_obj_t *t) {
   lv_obj_set_style_border_opa(slider, LV_OPA_COVER, LV_PART_KNOB);
   lv_obj_set_style_pad_all(slider, 6, LV_PART_KNOB);
   lv_obj_set_ext_click_area(slider, 16);
+  lv_obj_clear_flag(slider, LV_OBJ_FLAG_SCROLL_CHAIN | LV_OBJ_FLAG_SCROLL_ON_FOCUS);  // drags on the slider stay on it
   lv_obj_add_event_cb(slider, [](lv_event_t *) {
     S.bright = lv_slider_get_value(slider);
     hw_set_bright_level(S.bright);
@@ -208,7 +211,7 @@ void settings_build(lv_obj_t *t) {
   lv_obj_set_style_pad_all(resetRow, 0, 0);
   resetBar = mk_rect(resetRow, 0, 0, 0, 52, 13, 0xF6A79E);
   lv_obj_t *wi = lv_img_create(resetRow);
-  lv_img_set_src(wi, &spr_ic_warn);
+  lv_img_set_src(wi, sx(&spr_ic_warn, 1));
   lv_obj_align(wi, LV_ALIGN_LEFT_MID, 26 - 10 - 3, 0);
   lv_obj_t *wl = lv_label_create(resetRow);
   lv_obj_set_style_text_font(wl, F_M16, 0);
@@ -226,11 +229,18 @@ void settings_build(lv_obj_t *t) {
   lv_label_set_text(foot, "Tuffet's Garden v2.0  " BULLET "  ESP32-S3");
 
   // bottom fade (paper) + masks that keep the list inside the picture
-  for (int i = 0; i < 7; i++) {
-    lv_obj_t *band = mk_rect(t, 70, 388 + i * 5, 326, 5, 0, C_PAPER);
-    lv_obj_set_style_bg_opa(band, (lv_opa_t)(36 * (i + 1)), 0);
+  for (int i = 0; i < 4; i++) {  // soft top edge under the title
+    lv_obj_t *band = mk_rect(t, 70, 88 + i * 3, 326, 3, 0, C_PAPER);
+    lv_obj_set_style_bg_opa(band, (lv_opa_t)(230 - i * 60), 0);
   }
-  mk_rect(t, 70, 422, 326, 24, 0, C_PAPER);
+  for (int i = 0; i < 6; i++) {
+    lv_obj_t *band = mk_rect(t, 70, 352 + i * 5, 326, 5, 0, C_PAPER);
+    lv_obj_set_style_bg_opa(band, (lv_opa_t)(40 * (i + 1)), 0);
+  }
+  mk_rect(t, 70, 382, 326, 60, 0, C_PAPER);
+  static lv_obj_t *hint;
+  hint = mk_label(t, F_M12, C_DIM, "swipe up for more", 233, 398);
+  lv_obj_add_event_cb(list, [](lv_event_t *) { show(hint, lv_obj_get_scroll_bottom(list) > 12); }, LV_EVENT_SCROLL, NULL);
   lv_obj_t *rim = mk_box(t);
   lv_obj_set_size(rim, 520, 520);
   place(rim, 233, 233);
@@ -245,6 +255,12 @@ void settings_build(lv_obj_t *t) {
   lv_obj_set_style_border_width(fr, 6, 0);
   lv_obj_set_style_border_color(fr, COL(C_PAPER), 0);
   lv_obj_set_style_border_opa(fr, LV_OPA_COVER, 0);
+  // nothing in the list may scroll itself into view on focus (taps would land on the wrong row)
+  struct W { static void clear(lv_obj_t *o) {
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    for (uint32_t i = 0; i < lv_obj_get_child_cnt(o); i++) clear(lv_obj_get_child(o, i));
+  } };
+  W::clear(list);
   settings_refresh();
 }
 
@@ -269,5 +285,4 @@ void settings_refresh() {
 void settings_scroll(int dy) {
   if (dy == 0) lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
   else lv_obj_scroll_by_bounded(list, 0, -dy, LV_ANIM_OFF);
-  lv_obj_update_snap(list, LV_ANIM_OFF);
 }

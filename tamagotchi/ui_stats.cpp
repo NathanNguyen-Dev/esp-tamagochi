@@ -12,7 +12,7 @@ static lv_obj_t *tileVal[6];
 static lv_obj_t *logTime[8], *logTxt[8], *logEmpty;
 static lv_obj_t *pantryCnt[IT_N];
 static lv_obj_t *decorRow[DC_N], *decorBtn[DC_N][2], *decorEmpty;
-static lv_obj_t *pastName[5], *pastInfo[5], *pastEmpty;
+static lv_obj_t *pastName[5], *pastInfo[5], *pastEmpty, *pastHdr;
 
 static const int LOG_Y = 470, PANTRY_Y = 720, DECOR_Y = 860, PAST_Y = 1140;
 
@@ -46,7 +46,7 @@ void stats_build(lv_obj_t *t) {
   scene_img(t, SC_PAPER);
   scroll = mk_box(t);
   lv_obj_set_size(scroll, 466, 466);
-  lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);  // clickable: must hit-test to scroll
   lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_OFF);
   lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLL_MOMENTUM);
@@ -65,7 +65,7 @@ void stats_build(lv_obj_t *t) {
     int x = 111 + (i % 2) * 124, y = 252 + (i / 2) * 46;
     lv_obj_t *r = mk_rect(scroll, x, y, 120, 42, 14, C_PAPER2, 2);
     lv_obj_t *ic = lv_img_create(r);
-    lv_img_set_src(ic, icons[i]);
+    lv_img_set_src(ic, sx(icons[i], 1));
     lv_obj_align(ic, LV_ALIGN_LEFT_MID, 20 - 10 - 2, 0);
     tileVal[i] = lbl_left(r, F_M16, C_INK, 34, 14 - 2);
     lbl_left(r, F_M12, C_DIM, 34, 30 - 2, labels[i]);
@@ -85,7 +85,7 @@ void stats_build(lv_obj_t *t) {
     int c = i % 4, r = i / 4;
     int x = 113 + c * 66, y = PANTRY_Y + r * 34;
     lv_obj_t *ic = lv_img_create(scroll);
-    lv_img_set_src(ic, ITEMS[i].spr);
+    lv_img_set_src(ic, sx(ITEMS[i].spr, 1));
     lv_obj_set_pos(ic, x, y - 10);
     pantryCnt[i] = lbl_left(scroll, F_M14, C_INK, x + 24, y, "0");
   }
@@ -94,15 +94,15 @@ void stats_build(lv_obj_t *t) {
   for (int d = 0; d < DC_N; d++) {
     int y = DECOR_Y + d * 42;
     decorRow[d] = mk_box(scroll);
-    lv_obj_set_size(decorRow[d], 260, 38);
-    lv_obj_set_pos(decorRow[d], 103, y - 19);
+    lv_obj_set_size(decorRow[d], 280, 44);
+    lv_obj_set_pos(decorRow[d], 93, y - 22);
     lv_obj_t *ic = lv_img_create(decorRow[d]);
-    lv_img_set_src(ic, DECORS[d].spr);
+    lv_img_set_src(ic, sx(DECORS[d].spr, 1));
     lv_obj_align(ic, LV_ALIGN_LEFT_MID, 0, 0);
-    lbl_left(decorRow[d], F_M14, C_INK, 42, 19, DECORS[d].name);
+    lbl_left(decorRow[d], F_M14, C_INK, 42, 22, DECORS[d].name);
     for (int s = 0; s < 2; s++) {
-      lv_obj_t *b = mk_rect(decorRow[d], 0, 0, 52, 30, 15, C_PAPER, 2);
-      lv_obj_align(b, LV_ALIGN_RIGHT_MID, s == 0 ? -58 : 0, 0);
+      lv_obj_t *b = mk_rect(decorRow[d], 0, 0, 62, 40, 20, C_PAPER, 2);
+      lv_obj_align(b, LV_ALIGN_RIGHT_MID, s == 0 ? -68 : 0, 0);
       make_pressable(b, C_PAPER2);
       lv_obj_set_ext_click_area(b, 6);
       lv_obj_add_event_cb(b, decor_cb, LV_EVENT_CLICKED, (void *)(intptr_t)(d * 2 + s));
@@ -116,16 +116,12 @@ void stats_build(lv_obj_t *t) {
   }
   decorEmpty = lbl_center(scroll, F_M14, C_MUTE, DECOR_Y, "Buy decor at the Market");
 
-  lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past bunnies");
+  pastHdr = lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past bunnies");
   for (int i = 0; i < 5; i++) {
-    int y = PAST_Y + i * 40;
-    pastName[i] = lbl_left(scroll, F_M14, C_INK, 120, y - 8);
-    pastInfo[i] = lbl_left(scroll, F_M12, C_DIM, 120, y + 9);
+    pastName[i] = lbl_center(scroll, F_M14, C_INK, PAST_Y + i * 42 - 8, "");
+    pastInfo[i] = lbl_center(scroll, F_M12, C_DIM, PAST_Y + i * 42 + 9, "");
   }
   pastEmpty = lbl_center(scroll, F_M14, C_MUTE, PAST_Y, "None yet");
-  lv_obj_t *pad = mk_box(scroll);
-  lv_obj_set_size(pad, 10, 10);
-  lv_obj_set_pos(pad, 228, PAST_Y + 5 * 40 + 70);
 
   // keep scrolled content inside the picture: cream frame + black rim masks, fixed above the scroller
   lv_obj_t *rim = mk_box(t);
@@ -153,6 +149,7 @@ void stats_refresh() {
   int need;
   int in = pet_level_xp(&need);
   g_width(xpFill, max(8, 236 * in / need));
+  show(xpFill, in > 0);
   snprintf(b, sizeof(b), "%d / %d XP to Lv %d", in, need, pet_level() + 1);
   set_text(xpCap, b);
 
@@ -191,7 +188,7 @@ void stats_refresh() {
     bool own = P.decorOwned & (1 << d);
     show(decorRow[d], own);
     if (!own) continue;
-    lv_obj_set_pos(decorRow[d], 103, DECOR_Y + row * 42 - 19);
+    lv_obj_set_pos(decorRow[d], 93, DECOR_Y + row * 48 - 22);
     row++;
     for (int s = 0; s < 2; s++) {
       bool on = (s == 0 ? P.slotL : P.slotR) == d;
@@ -199,6 +196,16 @@ void stats_refresh() {
     }
   }
   show(decorEmpty, row == 0);
+  int pastY = DECOR_Y + max(1, row) * 48 + 46;
+  lv_obj_align(pastHdr, LV_ALIGN_TOP_MID, 0, pastY - 30 - lv_font_get_line_height(F_M20) / 2);
+  for (int i = 0; i < 5; i++) {
+    lv_obj_align(pastName[i], LV_ALIGN_TOP_MID, 0, pastY + i * 42 - 8 - lv_font_get_line_height(F_M14) / 2);
+    lv_obj_align(pastInfo[i], LV_ALIGN_TOP_MID, 0, pastY + i * 42 + 9 - lv_font_get_line_height(F_M12) / 2);
+  }
+  lv_obj_align(pastEmpty, LV_ALIGN_TOP_MID, 0, pastY - lv_font_get_line_height(F_M14) / 2);
+  static lv_obj_t *pad = nullptr;
+  if (!pad) { pad = mk_box(scroll); lv_obj_set_size(pad, 10, 10); }
+  lv_obj_set_pos(pad, 228, pastY + max(1, (int)pastCount) * 42 + 60);
   static const char *how[3] = {"", "at Grandma's farm", "reset"};
   for (int i = 0; i < 5; i++) {
     if (i >= pastCount) { set_text(pastName[i], ""); set_text(pastInfo[i], ""); continue; }

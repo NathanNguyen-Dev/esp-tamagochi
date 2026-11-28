@@ -21,7 +21,12 @@ static const char *TIPS[] = {"Stretch & sip water", "Look far away for 20 s", "R
 void study_show_next_time() { nextTimeUntil = millis() + 3000; }
 
 static void on_primary(lv_event_t *) { sound_play(SND_TAP); study_primary(); study_ui_refresh(); }
-static void on_reset(lv_event_t *) { sound_play(SND_TAP); study_reset(); study_ui_refresh(); }
+static void on_reset(lv_event_t *) {
+  sound_play(SND_TAP);
+  if (T.state == T_FOCUS || (T.state == T_PAUSED && T.pausedFrom == T_FOCUS)) { ov_open_alert(AL_STOP); return; }
+  study_reset();
+  study_ui_refresh();
+}
 static void on_skip(lv_event_t *) {
   sound_play(SND_TAP);
   if (T.state == T_FOCUS || (T.state == T_PAUSED && T.pausedFrom == T_FOCUS)) ov_open_alert(AL_SKIP);
@@ -136,6 +141,7 @@ void study_ui_refresh() {
     bool done = i < T.done || m == T_LONG;
     bool cur = focusing && i == T.done;
     g_bg_col(pips[i], done ? C_RED : cur ? 0xF7B3AD : C_PAPER3);
+    g_border_col(pips[i], cur ? C_RED : C_INK);
   }
 
   char b[48];
@@ -180,7 +186,8 @@ void study_ui_tick(uint32_t ms) {
   float f = study_frac();
   int v = (int)(f * 1000);
   if (lv_arc_get_value(ring) != v) lv_arc_set_value(ring, v);
-  if (f <= 0.001f) {
+  bool runningPhase = m == T_FOCUS || m == T_BREAK || m == T_LONG || m == T_PAUSED;
+  if (f <= 0.001f && !runningPhase) {
     show(knob, false);
     g_arc_opa(ring, LV_OPA_TRANSP, LV_PART_INDICATOR);
   } else {

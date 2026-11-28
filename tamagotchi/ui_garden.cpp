@@ -5,7 +5,14 @@
 #include "sound.h"
 #include <math.h>
 
-static lv_obj_t *tile, *weather, *coinLbl, *toolbar[3], *rainChip, *rainCloud[2];
+static lv_obj_t *tile, *weather, *coinLbl, *toolbar[3], *toolLbl[3], *rainChip, *rainCloud[2], *title;
+static uint32_t msgUntil = 0;
+static void garden_msg(const char *t) {
+  lv_obj_set_style_text_font(title, F_M16, 0);
+  set_text(title, t);
+  g_text_col(title, C_RED);
+  msgUntil = millis() + 1600;
+}
 static const int PLOT_XY[6][2] = {{130, 204}, {233, 204}, {336, 204}, {130, 296}, {233, 296}, {336, 296}};
 struct PlotUI { lv_obj_t *soil, *crop, *plus, *badge, *badgeIcon, *lock, *lockLbl, *hit; };
 static PlotUI pu[6];
@@ -40,7 +47,7 @@ static void plot_cb(lv_event_t *e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
   int px = PLOT_XY[i][0], py = PLOT_XY[i][1];
   switch (farm_state(i)) {
-    case PL_LOCKED: shake_obj(pu[i].soil, 4); break;
+    case PL_LOCKED: shake_obj(pu[i].soil, 4); garden_msg(i == 4 ? "Unlocks at Lv 3" : "Unlocks at Lv 6"); sound_play(SND_MISS); break;
     case PL_EMPTY: sound_play(SND_TAP); ov_open_plant(i); break;
     case PL_GROWING:
     case PL_THIRSTY:
@@ -80,7 +87,7 @@ static void water_all(lv_event_t *) {
 }
 static void harvest_all(lv_event_t *e) {
   int n = farm_harvest_all();
-  if (!n) { shake_obj(lv_event_get_current_target(e)); return; }
+  if (!n) { shake_obj(lv_event_get_current_target(e)); garden_msg("Nothing is ripe yet"); return; }
   for (int i = 0; i < 2; i++) fly_to_coins(&spr_it_carrot, 200 + i * 60, 260);
   garden_refresh();
 }
@@ -89,11 +96,11 @@ static void market_cb(lv_event_t *) { sound_play(SND_TAP); ov_open_market(false)
 void garden_build(lv_obj_t *t) {
   tile = t;
   scene_img(tile, SC_FIELD);
-  mk_label(tile, F_M20, C_INK, "Garden", 233, 62);
+  title = mk_label(tile, F_M20, C_INK, "Garden", 233, 62);
   weather = mk_img(tile, &spr_ic_sun, 2, 151, 64);
   lv_obj_t *cp = mk_rect(tile, 233 - 50, 95 - 13, 100, 26, 13, C_PAPER, 2);
   lv_obj_t *ci = lv_img_create(cp);
-  lv_img_set_src(ci, &spr_ic_coin);
+  lv_img_set_src(ci, sx(&spr_ic_coin, 1));
   lv_obj_align(ci, LV_ALIGN_LEFT_MID, 8, 0);
   coinLbl = lv_label_create(cp);
   lv_obj_set_style_text_font(coinLbl, F_M16, 0);
@@ -111,14 +118,14 @@ void garden_build(lv_obj_t *t) {
     u.crop = mk_img(tile, &spr_crop_seeded, 3, px, py - 24);
     u.plus = mk_circle(tile, 36, C_PAPER, px, py - 26, 2);
     lv_obj_t *pl = lv_img_create(u.plus);
-    lv_img_set_src(pl, &spr_g_plus);
+    lv_img_set_src(pl, sx(&spr_g_plus, 1));
     tint(pl, C_INK);
     lv_obj_center(pl);
     u.lock = mk_img(tile, &spr_ic_lock, 1, px, py - 30);
     u.lockLbl = mk_label(tile, F_M12, C_INK, i == 4 ? "Lv 3" : "Lv 6", px, py - 12);
     u.badge = mk_circle(tile, 30, C_PAPER, px + 38, py - 50, 2);
     u.badgeIcon = lv_img_create(u.badge);
-    lv_img_set_src(u.badgeIcon, &spr_ic_drop);
+    lv_img_set_src(u.badgeIcon, sx(&spr_ic_drop, 1));
     lv_obj_center(u.badgeIcon);
     u.hit = mk_box(tile);
     lv_obj_set_size(u.hit, 100, 96);
@@ -129,6 +136,9 @@ void garden_build(lv_obj_t *t) {
   toolbar[0] = mk_round_btn(tile, 60, 165, 364, &spr_ic_water, 2, water_all);
   toolbar[1] = mk_round_btn(tile, 60, 233, 370, &spr_ic_play, 2, harvest_all);
   toolbar[2] = mk_round_btn(tile, 60, 301, 364, &spr_ic_market, 2, market_cb);
+  static const char *TL[3] = {"Water", "Harvest", "Market"};
+  static const int TX[3] = {165, 233, 301}, TY[3] = {404, 410, 404};
+  for (int i = 0; i < 3; i++) toolLbl[i] = mk_label(tile, F_M12, C_INK, TL[i], TX[i], TY[i]);
 
   rainCloud[0] = mk_img(tile, &spr_gm_cloud_big, 2, 150, 140);
   rainCloud[1] = mk_img(tile, &spr_gm_cloud_big, 2, 316, 128);
@@ -152,7 +162,7 @@ void garden_rain() {
   for (int i = 0; i < 2; i++) show(rainCloud[i], true);
   for (int i = 0; i < 20; i++) show(drops[i], true);
   show(rainChip, true);
-  for (int i = 0; i < 3; i++) show(toolbar[i], false);
+  for (int i = 0; i < 3; i++) { show(toolbar[i], false); show(toolLbl[i], false); }
   sound_play(SND_RAIN);
 }
 
@@ -180,7 +190,7 @@ void garden_refresh() {
     else if (s == PL_WILTED) { bi = &spr_ic_warn; bc = C_RED; }
     show(u.badge, bi != nullptr);
     if (bi) {
-      if (lv_img_get_src(u.badgeIcon) != bi) lv_img_set_src(u.badgeIcon, bi);
+      set_img(u.badgeIcon, bi, 1);
       g_border_col(u.badge, bc);
     }
   }
@@ -188,6 +198,12 @@ void garden_refresh() {
 
 void garden_tick(uint32_t ms) {
   static uint32_t last = 0;
+  if (msgUntil && (int32_t)(ms - msgUntil) > 0) {
+    msgUntil = 0;
+    lv_obj_set_style_text_font(title, F_M20, 0);
+    set_text(title, "Garden");
+    g_text_col(title, C_INK);
+  }
   if (ms - last > 1000) { last = ms; garden_refresh(); }
   if (!raining) return;
   uint32_t e = ms - rainT0;
@@ -196,7 +212,7 @@ void garden_tick(uint32_t ms) {
     for (int i = 0; i < 2; i++) show(rainCloud[i], false);
     for (int i = 0; i < 20; i++) show(drops[i], false);
     show(rainChip, false);
-    for (int i = 0; i < 3; i++) show(toolbar[i], true);
+    for (int i = 0; i < 3; i++) { show(toolbar[i], true); show(toolLbl[i], true); }
     garden_refresh();
     return;
   }

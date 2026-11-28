@@ -62,12 +62,24 @@ static void wedges(lv_obj_t *disc, int n, float offset, float half, uint32_t col
 static void meadow(lv_obj_t *d, int sky) {
   bool night = sky == 2;
   if (night) {
-    static const int ST[6][2] = {{120, 120}, {170, 80}, {300, 90}, {380, 170}, {90, 200}, {250, 140}};
+    // stars + moon kept clear of the stat badges (101/365,123), clock, info pill and the pet
+    static const int ST[5][2] = {{146, 74}, {130, 168}, {82, 206}, {318, 72}, {402, 208}};
     for (auto &s : ST) sprite(d, &spr_ic_star, 1, s[0], s[1]);
-    sprite(d, &spr_ic_sleep, 3, 345, 128);  // crescent moon
+    sprite(d, &spr_ic_sleep, 2, 362, 182);  // crescent moon
   }
   circ(d, 110, 642, 360, night ? C_NHILL_BACK : C_HILL_BACK);
   circ(d, 330, 760, 470, night ? C_NHILL : C_HILL);
+  // tiny static meadow flowers (DESIGN.md 2.6, v3)
+  static const struct { int x, y; uint32_t c; } FL[7] = {{76, 330, C_PAPER}, {150, 352, C_PINK}, {300, 338, C_PAPER},
+      {352, 318, C_YELLOW}, {404, 352, C_PINK}, {118, 300, C_YELLOW}, {262, 378, C_PAPER}};
+  for (auto &f : FL) {
+    lv_obj_t *o = mk_box(d);
+    lv_obj_set_size(o, 7, 7);
+    lv_obj_set_pos(o, f.x - 3 - 35, f.y - 3 - 35);
+    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(o, COL(night ? 0xC9D9E8 : f.c), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+  }
 }
 
 static lv_img_dsc_t *build(SceneKind k) {

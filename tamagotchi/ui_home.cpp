@@ -59,7 +59,7 @@ static void pet_clicked(lv_event_t *) {
   if (actK != ACT_NONE && actK != ACT_PET) return;
   if (pet_asleep()) { ov_open_care(); return; }
   if (pet_tap()) home_action(ACT_PET);
-  else pet.hop(1);
+  else { pet.hop(1); home_feedback("Hehe, that tickles!", &spr_ic_heart, C_PINK, 1500); }
 }
 static void timer_clicked(lv_event_t *) { ui_goto(TILE_STUDY, true); }
 
@@ -89,8 +89,8 @@ void home_build(lv_obj_t *t) {
   lv_obj_add_event_cb(tile, [](lv_event_t *e) {
     if (lv_event_get_target(e) == tile && P.lightsOff) { sound_play(SND_TAP); ov_open_care(); }
   }, LV_EVENT_CLICKED, NULL);
-  lastSky = sky_now();
-  curScene = (SceneKind)(SC_MEADOW_DAY + lastSky);
+  curScene = (SceneKind)(SC_MEADOW_DAY + sky_now());
+  lastSky = -1;  // first home_tick applies the sky look (clock colour, clouds)
   sceneImg = scene_img(tile, curScene);
 
   clouds[0] = mk_img(tile, &spr_gm_cloud_big, 2, 116, 196);
@@ -109,15 +109,15 @@ void home_build(lv_obj_t *t) {
   medImg = mk_img(tile, &spr_ic_med, 2, 233, 400);
   show(itemImg, false);
   show(medImg, false);
-  zzz[0] = mk_img(tile, &spr_ic_zzz, 2, 316, 132);
-  zzz[1] = mk_img(tile, &spr_ic_zzz, 1, 346, 100);
+  zzz[0] = mk_img(tile, &spr_ic_zzz, 2, 300, 150);
+  zzz[1] = mk_img(tile, &spr_ic_zzz, 1, 326, 128);
   for (auto z : zzz) show(z, false);
 
   for (int i = 0; i < 4; i++) {
     arcs[i] = mk_stat_arc(tile, STATS[i]);
     badges[i] = mk_circle(tile, 40, C_PAPER, STATS[i].ix, STATS[i].iy, 3, C_INK);
     lv_obj_t *ic = lv_img_create(badges[i]);
-    lv_img_set_src(ic, STATS[i].icon);
+    lv_img_set_src(ic, sx(STATS[i].icon, 1));
     lv_obj_center(ic);
   }
 
@@ -126,7 +126,7 @@ void home_build(lv_obj_t *t) {
 
   infoPill = mk_rect(tile, 233 - 82, 101 - 14, 164, 28, 14, C_PAPER, 2);
   lv_obj_t *ci = lv_img_create(infoPill);
-  lv_img_set_src(ci, &spr_ic_coin);
+  lv_img_set_src(ci, sx(&spr_ic_coin, 1));
   lv_obj_align(ci, LV_ALIGN_LEFT_MID, 20 - 10 - 2, 0);
   coinLbl = lv_label_create(infoPill);
   lv_obj_set_style_text_font(coinLbl, F_M16, 0);
@@ -153,7 +153,7 @@ void home_build(lv_obj_t *t) {
   lv_obj_set_ext_click_area(timerPill, 12);
   lv_obj_add_event_cb(timerPill, timer_clicked, LV_EVENT_CLICKED, NULL);
   lv_obj_t *ti = lv_img_create(timerPill);
-  lv_img_set_src(ti, &spr_ic_study);
+  lv_img_set_src(ti, sx(&spr_ic_study, 1));
   lv_obj_align(ti, LV_ALIGN_CENTER, -40, 0);
   timerLbl = lv_label_create(timerPill);
   lv_obj_set_style_text_font(timerLbl, F_M16, 0);
@@ -177,20 +177,19 @@ void home_action(uint8_t act, int arg) {
   actStep = 0;
   show(itemImg, false);
   show(medImg, false);
-  lv_obj_set_style_transform_zoom(itemImg, 256, 0);
   char b[40];
   switch (act) {
     case ACT_EAT: {
       const ItemInfo &f = ITEMS[arg & 0xFF];
       set_img(itemImg, f.spr, 2);
-      lv_obj_set_style_transform_pivot_x(itemImg, lv_pct(50), 0);
-      lv_obj_set_style_transform_pivot_y(itemImg, lv_pct(50), 0);
       show(itemImg, true);
       pet.set_pose(PS_EAT);
       sound_play(SND_EAT);
-      if (arg & 0x100) home_feedback("Again? Cook me something!", &spr_ic_kitchen, C_DIM, 3000);
+      if (arg & 0x100) home_feedback("Again? Cook for me!", &spr_ic_kitchen, C_DIM, 3000);
       else {
         snprintf(b, sizeof(b), "Yum! %s", f.effect);
+        char *dbl = strstr(b, "  ");
+        if (dbl) *dbl = 0;  // first effect only: keeps the chip clear of the badges
         home_feedback(b, f.spr, C_ORANGE, 2600);
       }
       break;
@@ -211,7 +210,7 @@ void home_action(uint8_t act, int arg) {
     case ACT_PET:
       pet.set_pose(PS_HAPPY);
       pet.hop(1);
-      heart_pop(150, 150);
+      heart_pop(146, 186);
       sound_play(SND_HAPPY);
       break;
     case ACT_REFUSE:
@@ -222,8 +221,8 @@ void home_action(uint8_t act, int arg) {
     case ACT_LIGHTS_ON: home_feedback("Good morning!", &spr_ic_sun, C_ORANGE); break;
     case ACT_HAPPY: pet.set_pose(PS_HAPPY); pet.hop(2); sound_play(SND_HAPPY); break;
     case ACT_SAD: pet.set_pose(PS_SAD); break;
-    case ACT_WATER: home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
-    case ACT_HARVEST: pet.hop(2); home_feedback("What a harvest!", &spr_ic_sparkle, C_GREEN); break;
+    case ACT_WATER: if (arg) home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
+    case ACT_HARVEST: pet.hop(2); if (arg) home_feedback("Fresh from the garden!", &spr_ic_sparkle, C_GREEN); break;
     case ACT_COOK: break;
   }
 }
@@ -241,15 +240,16 @@ static uint8_t run_action(uint32_t ms) {
     case ACT_EAT: {
       if (e < 1500) {
         int c = e / 250;
-        lv_coord_t z = c < 2 ? 256 : c < 4 ? 192 : 128;
-        if (lv_obj_get_style_transform_zoom(itemImg, 0) != z) lv_obj_set_style_transform_zoom(itemImg, z, 0);
+        int px = c < 2 ? 40 : c < 4 ? 30 : 20;  // shrink in steps via resampled copies (no layer zoom)
+        const lv_img_dsc_t *d = sz(ITEMS[actArg & 0xFF].spr, px, px);
+        if (lv_img_get_src(itemImg) != d) lv_img_set_src(itemImg, d);
         if (c >= 5 && (e % 250) > 125) show(itemImg, false);
         return PS_EAT;
       }
       if (actStep == 0) {
         actStep = 1;
         show(itemImg, false);
-        heart_pop(150, 150);
+        heart_pop(146, 186);
         pet.hop(1);
         sound_play(SND_HAPPY);
       }
@@ -332,10 +332,6 @@ static void apply_sky(int sky) {
   for (auto c : clouds) show(c, !night);
   clockD.color(night ? C_PAPER : C_INK);
   lv_obj_set_style_bg_color(shadow, COL(night ? 0x33572F : C_HILL_SHADOW), 0);
-  for (int i = 0; i < 4; i++) {
-    lv_obj_set_style_opa(arcs[i], night ? 90 : LV_OPA_COVER, 0);
-    lv_obj_set_style_opa(badges[i], night ? 90 : LV_OPA_COVER, 0);
-  }
 }
 
 void home_refresh() {
@@ -437,7 +433,7 @@ void home_tick(uint32_t ms) {
   // pending farm pose (watered/harvested elsewhere) and idle variety
   if (ui_tile() == TILE_HOME && ov_kind() == OV_NONE && actK == ACT_NONE && !asleep && !P.sick) {
     if (P.pendingPose == POSE_WATER || P.pendingPose == POSE_HARVEST) {
-      home_action(P.pendingPose == POSE_WATER ? ACT_WATER : ACT_HARVEST);
+      home_action(P.pendingPose == POSE_WATER ? ACT_WATER : ACT_HARVEST, 1);
       P.pendingPose = 255;
     } else if ((int32_t)(ms - nextVariety) > 0) {
       nextVariety = ms + 20000 + esp_random() % 20000;

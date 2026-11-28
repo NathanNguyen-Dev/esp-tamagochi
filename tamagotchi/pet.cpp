@@ -486,9 +486,8 @@ bool pet_tap() {
 void pet_set_lights(bool off) {
   if (off == (bool)P.lightsOff) return;
   P.lightsOff = off;
-  if (off) { P.dozing = 0; pet_log("Lights off"); }
+  if (off) P.dozing = 0;
   else if (P.energy < 50) { P.happy = clamp100(P.happy - 5); pet_log("Woken early (grumpy)"); }
-  else pet_log("Good morning");
   pet_add_xp(1);
   store_save();
 }

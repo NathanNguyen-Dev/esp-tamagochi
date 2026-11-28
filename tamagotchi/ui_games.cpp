@@ -258,7 +258,7 @@ static void open_shake(lv_obj_t *r) {
     apples[i].st = 0;
   }
   mk_img(r, &spr_gm_basket, 2, 233, 356);
-  lv_obj_t *ban = mk_rect(r, 233 - 108, 57 - 17, 216, 34, 17, C_YELLOW, 3);
+  lv_obj_t *ban = mk_rect(r, 233 - 108, 66 - 17, 216, 34, 17, C_YELLOW, 3);
   lv_obj_t *bl = lv_label_create(ban);
   lv_obj_set_style_text_font(bl, F_M16, 0);
   lv_obj_set_style_text_color(bl, COL(C_INK), 0);
@@ -296,13 +296,19 @@ static void shake_tick(uint32_t ms) {
         apples[i].st = 0;
         place(apples[i].o, APPLE_XY[i][0], APPLE_XY[i][1]);
         show(apples[i].o, true);
-        anim_pop(apples[i].o, 0);
         break;
       }
   }
 }
 
 // ================================================================== common
+static lv_timer_t *fastT = nullptr;
+static void fast_cb(lv_timer_t *) {
+  OvKind k = ov_kind();
+  if (k != OV_CATCH && k != OV_PULL && k != OV_SHAKE) { lv_timer_del(fastT); fastT = nullptr; return; }
+  ov_games_tick(millis());
+}
+
 void ov_open_game(int which) {
   game = constrain(which, 0, 2);
   OvKind k = game == 0 ? OV_CATCH : game == 1 ? OV_PULL : OV_SHAKE;
@@ -316,6 +322,7 @@ void ov_open_game(int which) {
   else open_shake(r);
   running = true;
   gT0 = lastTickMs = millis();
+  if (!fastT) fastT = lv_timer_create(fast_cb, 20, NULL);
 }
 
 void ov_game_end_now(int s) {
@@ -349,7 +356,8 @@ void ov_open_result(int g, int n, bool apply) {
   mk_circle(r, 340, C_PAPER, 233, 233, 3);
   lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HARVEST), 2, 233, 140);
   anim_hop(pe, 10, 180, 2);
-  mk_label(r, F_M24, C_INK, n >= 10 ? "Great haul!" : n >= 5 ? "Nice picking!" : "Good try!", 233, 222);
+  int great = game == 1 ? 4 : 10, nice = game == 1 ? 2 : 5;  // Pull has only 5 rounds
+  mk_label(r, F_M24, C_INK, n >= great ? "Great haul!" : n >= nice ? "Nice picking!" : "Good try!", 233, 222);
   char b[40];
   const char *nm = ITEMS[crop].key;
   snprintf(b, sizeof(b), "%d %s%s %s", n, nm, n == 1 ? "" : "s", VERB[game]);
