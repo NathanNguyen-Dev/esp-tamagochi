@@ -6,11 +6,21 @@ static String line;
 static int16_t injX = 0, injY = 0;
 static uint32_t injUntil = 0;
 static bool injActive = false;
+// DRAG: point moves linearly from (x0,y0) to (x1,y1) over the press
+static int16_t dragX0, dragY0, dragX1, dragY1;
+static uint32_t dragT0 = 0, dragMs = 0;
+static bool dragging = false;
 
 void devhook_set_app_handler(devhook_app_handler_t h) { appHandler = h; }
 
 bool devhook_touch_override(lv_indev_data_t *data) {
   if (!injActive) return false;
+  if (dragging) {
+    uint32_t e = millis() - dragT0;
+    if (e > dragMs) e = dragMs;
+    injX = dragX0 + (int32_t)(dragX1 - dragX0) * (int32_t)e / (int32_t)(dragMs ? dragMs : 1);
+    injY = dragY0 + (int32_t)(dragY1 - dragY0) * (int32_t)e / (int32_t)(dragMs ? dragMs : 1);
+  }
   data->point.x = injX;
   data->point.y = injY;
   if ((int32_t)(millis() - injUntil) < 0) {
@@ -18,6 +28,7 @@ bool devhook_touch_override(lv_indev_data_t *data) {
   } else {
     data->state = LV_INDEV_STATE_REL;  // one release report, then hand back to real touch
     injActive = false;
+    dragging = false;
   }
   return true;
 }
@@ -60,13 +71,24 @@ static void sendShot() {
 static void handle(const String &cmd) {
   if (cmd == "PING") { Serial.println("PONG"); return; }
   if (cmd == "SHOT") { sendShot(); return; }
-  int x, y, ms;
+  int x, y, ms, x2, y2;
+  if (sscanf(cmd.c_str(), "DRAG %d %d %d %d %d", &x, &y, &x2, &y2, &ms) == 5) {
+    dragX0 = injX = x; dragY0 = injY = y; dragX1 = x2; dragY1 = y2;
+    dragMs = ms < 1 ? 1 : ms;
+    dragT0 = millis();
+    injUntil = dragT0 + dragMs + 60;  // hold briefly at the end point, then release
+    dragging = true; injActive = true;
+    Serial.println("OK");
+    return;
+  }
   if (sscanf(cmd.c_str(), "TAP %d %d", &x, &y) == 2) {
+    dragging = false;
     injX = x; injY = y; injUntil = millis() + 120; injActive = true;
     Serial.println("OK");
     return;
   }
   if (sscanf(cmd.c_str(), "HOLD %d %d %d", &x, &y, &ms) == 3) {
+    dragging = false;
     injX = x; injY = y; injUntil = millis() + ms; injActive = true;
     Serial.println("OK");
     return;

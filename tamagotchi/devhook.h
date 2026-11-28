@@ -3,6 +3,7 @@
 //   SHOT            -> "SHOT <w> <h> <nbytes>\n" + raw RGB565 little-endian + "\nEND\n"
 //   TAP <x> <y>     -> simulated press for ~120 ms at (x,y), replies "OK"
 //   HOLD <x> <y> <ms>
+//   DRAG <x1> <y1> <x2> <y2> <ms>  -> press moving linearly from (x1,y1) to (x2,y2), then release
 //   PING            -> "PONG"
 //   anything else   -> passed to the app's handler (devhook_set_app_handler); it replies itself
 #pragma once

@@ -7,6 +7,7 @@ Usage (run with ~/.venvs/esp/bin/python):
   devctl.py shot out.png          on-device screenshot (rendered with a round mask like the real panel)
   devctl.py tap X Y               simulated tap (screen coords 0..465)
   devctl.py hold X Y MS           simulated long press
+  devctl.py drag X1 Y1 X2 Y2 MS   simulated drag (press moving from X1,Y1 to X2,Y2)
   devctl.py cmd "TEXT"            send an app command, print reply lines for ~1.5 s
   devctl.py log [SECONDS]         print serial output
 
@@ -142,6 +143,8 @@ def main(argv):
             shot(s, st[1])
         elif op == "tap":
             send(s, f"TAP {st[1]} {st[2]}"); print(read_reply(s, 0.4).strip())
+        elif op == "drag":
+            send(s, f"DRAG {st[1]} {st[2]} {st[3]} {st[4]} {st[5]}"); print(read_reply(s, 0.4).strip())
         elif op == "hold":
             send(s, f"HOLD {st[1]} {st[2]} {st[3]}"); print(read_reply(s, 0.4).strip())
         elif op == "cmd":
