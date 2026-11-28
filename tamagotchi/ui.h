@@ -141,6 +141,8 @@ void stats_tick(uint32_t ms);
 
 void settings_build(lv_obj_t *tile);
 void settings_refresh();
+void stats_scroll(int dy);
+void settings_scroll(int dy);
 
 // overlays (lv_layer_top)
 enum OvKind { OV_NONE, OV_CARE, OV_FEED, OV_PLAY, OV_RESULT, OV_HATCH, OV_EVOLVE, OV_ALERT, OV_DONE };

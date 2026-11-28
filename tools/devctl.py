@@ -53,8 +53,8 @@ def open_port():
             s.port = PORT
             s.baudrate = 115200
             s.timeout = 2
-            s.dtr = False
-            s.rts = False
+            # NB: leave DTR/RTS at their defaults -- dropping both on open resets the ESP32-S3
+            # (USB-Serial/JTAG) on macOS, which would reboot the app on every devctl call.
             s.open()
             s.reset_input_buffer()
             return s
@@ -72,7 +72,11 @@ def read_reply(s, secs=1.5):
     end = time.time() + secs
     buf = b""
     while time.time() < end:
-        buf += s.read(s.in_waiting or 1)
+        n = s.in_waiting
+        if n:
+            buf += s.read(n)
+        else:
+            time.sleep(0.01)
     return buf.decode(errors="replace")
 
 

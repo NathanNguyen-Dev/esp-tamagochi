@@ -280,3 +280,9 @@ void settings_refresh() {
   snprintf(b, sizeof(b), "Name: %s", nm);
   if (strcmp(lv_label_get_text(nameLbl), b)) lv_label_set_text(nameLbl, b);
 }
+
+void settings_scroll(int dy) {
+  if (dy == 0) lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
+  else lv_obj_scroll_by_bounded(list, 0, -dy, LV_ANIM_OFF);
+  lv_obj_update_snap(list, LV_ANIM_OFF);
+}

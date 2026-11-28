@@ -335,6 +335,14 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
 
+  if (cmd == "SCROLL") {  // SCROLL <dy px> | SCROLL TOP : scroll the Stats / Settings list
+    int dy = (a1 == "top") ? 0 : a1.toInt();
+    if (ui_tile() == TILE_STATS) stats_scroll(dy);
+    else if (ui_tile() == TILE_SETTINGS) settings_scroll(dy);
+    else return err("only on stats/settings");
+    ok("scrolled %d", dy);
+    return true;
+  }
   if (cmd == "PERF") { char b[200]; hw_perf(b, sizeof(b)); ok("%s", b); return true; }
   if (cmd == "SAVE") { store_save(); store_save_settings(); ok("saved"); return true; }
   if (cmd == "LOAD") { store_init(); hw_set_bright_level(S.bright); sound_enable(S.sound); ui_refresh(); ok("loaded"); return true; }
@@ -356,7 +364,7 @@ bool devcmd_handle(const String &raw) {
   }
   if (cmd == "HELP") {
     ok("STATE SCREEN SWIPE SET STAGE EVOLVE HATCH POSE ANIM POOP CLEAN SICK SLEEP FEED FAST TIMER PRESET TIME ALERT GAME NAME "
-       "BRIGHT SOUND BEEP SAVE LOAD RESET WIPE");
+       "SCROLL PERF BRIGHT SOUND BEEP SAVE LOAD RESET WIPE");
     return true;
   }
   return false;

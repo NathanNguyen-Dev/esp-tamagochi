@@ -132,8 +132,11 @@ static void touch_read_cb(lv_indev_drv_t *, lv_indev_data_t *data) {
   bool pressed = lastPressed;
   if (touchOk && millis() - lastPoll >= 10) {
     lastPoll = millis();
-    pressed = touch.getPoint(tx, ty, 1) > 0;
-    if (pressed) { last.x = tx[0]; last.y = ty[0]; }
+    static uint8_t streak = 0;
+    bool raw = touch.getPoint(tx, ty, 1) > 0;
+    streak = raw ? (streak < 255 ? streak + 1 : 255) : 0;
+    pressed = streak >= 2;  // debounce: ignore single-sample glitches
+    if (raw) { last.x = tx[0]; last.y = ty[0]; }
     lastPressed = pressed;
   }
   if (pressed) {

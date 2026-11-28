@@ -575,7 +575,7 @@ void ov_open_alert(AlertKind k) {
     case AL_NEGLECT:
       snprintf(title, sizeof(title), "%s NEEDS YOU", P.name);
       snprintf(body, sizeof(body), "%s has been hungry and lonely for a long time. Care for it soon or it may wander off to find a cozier home.", n);
-      snprintf(cap, sizeof(cap), "Runs away in %d h", max(1, (int)ceilf(48 - P.neglectH)));
+      snprintf(cap, sizeof(cap), "Runs away in %d h", max(1, (int)ceilf(48 - max(12.0f, P.neglectH))));
       pet_mark_warned(P.neglectH >= 36 ? 2 : 1);
       sound_play(SND_WARN);
       break;
@@ -724,7 +724,8 @@ static void done_tick(uint32_t ms) {
 }
 
 // ================================================================== dispatcher
-void ov_tick(uint32_t ms) {
+void ov_tick(uint32_t) {
+  uint32_t ms = millis();  // overlays may have been opened after the caller sampled millis()
   switch (kind) {
     case OV_CARE: hub_reason_tick(ms); break;
     case OV_FEED: feed_tick(ms); break;

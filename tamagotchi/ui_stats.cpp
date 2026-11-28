@@ -108,6 +108,15 @@ void stats_build(lv_obj_t *t) {
   lv_obj_t *pad = mk_box(scroll);
   lv_obj_set_size(pad, 10, 10);
   lv_obj_set_pos(pad, 228, PAST_Y + 5 * 40 + 60);
+  // bottom fade + band behind the page dots (dots stay fixed, content scrolls under)
+  for (int i = 0; i < 6; i++) {
+    lv_obj_t *band = mk_box(t);
+    lv_obj_set_size(band, 466, 5);
+    lv_obj_set_pos(band, 0, 396 + i * 5);
+    lv_obj_set_style_bg_color(band, COL(0), 0);
+    lv_obj_set_style_bg_opa(band, (lv_opa_t)(40 + i * 43), 0);
+  }
+  mk_rect(t, 0, 426, 466, 40, 0, 0);
   stats_refresh();
 }
 
@@ -196,4 +205,10 @@ void stats_tick(uint32_t ms) {
   if (ms - last > 1000) { last = ms; stats_refresh(); }
   pet.set_pose(ui_pose_set());
   pet.update(ms);
+}
+
+void stats_scroll(int dy) {
+  if (dy == 0) lv_obj_scroll_to_y(scroll, 0, LV_ANIM_OFF);
+  else lv_obj_scroll_by_bounded(scroll, 0, -dy, LV_ANIM_OFF);
+  stats_refresh();
 }
