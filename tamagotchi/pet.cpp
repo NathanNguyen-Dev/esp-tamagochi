@@ -225,6 +225,7 @@ void pet_reset_all() {
   uint32_t tf = P.totalFocusMin, ss = P.sessions;
   uint16_t st = P.streak, bs = P.bestStreak, tm = P.todayMin, ts = P.todaySessions;
   fresh_all();
+  study_defaults();  // a reset also clears the study set progress
   P.totalFocusMin = tf; P.sessions = ss; P.streak = st; P.bestStreak = bs; P.todayMin = tm; P.todaySessions = ts;
   logCount = logHead = 0;
   pet_log("A new kit arrived");

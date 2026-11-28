@@ -52,6 +52,7 @@ static void set_score(int s) {
 static const uint32_t CATCH_MS = 30000;
 struct Faller { lv_obj_t *o; bool alive, bug; int x; float y, v; };
 static Faller fall[3];
+static const int SPAWN_Y = 106;  // below the score pill (y 46..78)
 static lv_obj_t *basket;
 static int basketX = 233;
 static uint32_t lastSpawn = 0, lastTickMs = 0;
@@ -74,7 +75,7 @@ static void open_catch(lv_obj_t *r) {
   basketX = 233;
   basket = mk_img(r, &spr_gm_basket, 3, basketX, 356);
   for (auto &f : fall) {
-    f.o = mk_img(r, &spr_it_carrot, 2, 233, 70);
+    f.o = mk_img(r, &spr_it_carrot, 2, 233, SPAWN_Y);
     f.alive = false;
     show(f.o, false);
   }
@@ -94,10 +95,10 @@ static void catch_tick(uint32_t ms, uint32_t e) {
       f.alive = true;
       f.bug = (esp_random() % 5) == 0;
       f.x = 166 + esp_random() % 135;
-      f.y = 70;
+      f.y = SPAWN_Y;
       f.v = 120 + 100 * prog + (esp_random() % 30);
       set_img(f.o, f.bug ? &spr_gm_bug : &spr_it_carrot, 2);
-      place(f.o, f.x, 70);
+      place(f.o, f.x, SPAWN_Y);
       g_translate_y(f.o, 0);
       show(f.o, true);
       break;
@@ -106,7 +107,7 @@ static void catch_tick(uint32_t ms, uint32_t e) {
   for (auto &f : fall) {
     if (!f.alive) continue;
     f.y += f.v * dt;
-    g_translate_y(f.o, (int)(f.y - 70));
+    g_translate_y(f.o, (int)(f.y - SPAWN_Y));
     if (f.y >= 322 && f.y <= 350 && abs(f.x - basketX) < 60) {
       f.alive = false;
       show(f.o, false);

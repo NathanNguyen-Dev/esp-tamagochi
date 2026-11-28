@@ -254,7 +254,7 @@ void home_action(uint8_t act, int arg) {
     case ACT_HAPPY: pet.set_pose(PS_HAPPY); pet.hop(2); sound_play(SND_HAPPY); break;
     case ACT_SAD: pet.set_pose(PS_SAD); break;
     case ACT_WATER: if (arg) home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
-    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Fresh veggies!", &spr_ic_sparkle, C_GREEN); break;
+    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Harvested!", &spr_ic_sparkle, C_GREEN); break;
     case ACT_COOK: break;
   }
 }

@@ -161,6 +161,11 @@ static Item feedItems[6];
 static lv_obj_t *feedSlots[6], *feedName, *feedEff, *feedEat;
 static int feedSel = -1;
 
+static void feed_eat_enable(bool on) {  // disabled = opaque PAPER3 + dim text (same as other disabled pills)
+  g_bg_col(feedEat, on ? C_RED : C_PAPER3);
+  g_text_col(lv_obj_get_child(feedEat, 0), on ? C_PAPER : C_DIM);
+}
+
 static void feed_update() {
   for (int i = 0; i < 6; i++) {
     bool sel = i == feedSel;
@@ -170,12 +175,12 @@ static void feed_update() {
   if (feedSel < 0) {
     set_text(feedName, "Pantry");
     set_text(feedEff, "grow or cook food");
-    g_opa(feedEat, 110);
+    feed_eat_enable(false);
   } else {
     const ItemInfo &f = ITEMS[feedItems[feedSel]];
     set_text(feedName, f.name);
     set_text(feedEff, f.effect);
-    g_opa(feedEat, LV_OPA_COVER);
+    feed_eat_enable(true);
   }
 }
 
@@ -186,7 +191,9 @@ static void feed_slot_cb(lv_event_t *e) {
     set_text(feedName, "None left");
     set_text(feedEff, ITEMS[feedItems[i]].dish ? "cook it in the kitchen" : "grow it in the garden");
     feedSel = -1;
-    g_opa(feedEat, 110);
+    for (int k = 0; k < 6; k++) { g_border_col(feedSlots[k], C_INK); g_border_w(feedSlots[k], 3); }  // ring leaves too
+    feed_eat_enable(false);
+    sound_play(SND_MISS);
     return;
   }
   sound_play(SND_TAP);

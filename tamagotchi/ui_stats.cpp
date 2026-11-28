@@ -14,7 +14,7 @@ static lv_obj_t *pantryCnt[IT_N];
 static lv_obj_t *decorRow[DC_N], *decorBtn[DC_N][2], *decorEmpty;
 static lv_obj_t *pastName[5], *pastInfo[5], *pastEmpty, *pastHdr;
 
-static const int LOG_Y = 470, PANTRY_Y = 720, DECOR_Y = 860, PAST_Y = 1140;
+static const int LOG_Y = 500, PANTRY_Y = 750, DECOR_Y = 890, PAST_Y = 1170;
 
 static lv_obj_t *lbl_left(lv_obj_t *p, const lv_font_t *f, uint32_t col, int x, int cy, const char *t = "") {
   lv_obj_t *l = lv_label_create(p);
@@ -45,7 +45,7 @@ static void decor_cb(lv_event_t *e) {
 void stats_build(lv_obj_t *t) {
   scene_img(t, SC_PAPER);
   scroll = mk_box(t);
-  lv_obj_set_size(scroll, 466, 466);
+  lv_obj_set_size(scroll, 466, 424);  // viewport ends above the page dots: nothing leaks into the rim at rest
   lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);  // clickable: must hit-test to scroll
   lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_OFF);

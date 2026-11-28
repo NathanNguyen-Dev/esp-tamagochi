@@ -159,6 +159,7 @@ static void buy_cb(lv_event_t *e) {
 }
 
 static void market_build_grid() {
+  lv_coord_t keepY = lv_obj_get_scroll_y(mGrid);  // purchases keep the list where it was
   lv_obj_clean(mGrid);
   char b[24];
   int n = 0;
@@ -239,8 +240,10 @@ static void market_build_grid() {
     set_text(mFooterLbl, b);
   }
   lv_obj_t *pad = mk_box(mGrid);
-  lv_obj_set_size(pad, 10, 20);
+  lv_obj_set_size(pad, 10, 12);
   lv_obj_set_pos(pad, 0, ((n + 1) / 2) * 66);
+  lv_obj_update_layout(mGrid);
+  if (keepY > 0) lv_obj_scroll_to_y(mGrid, keepY, LV_ANIM_OFF);
 }
 
 static void tab_cb(lv_event_t *e) {
@@ -278,7 +281,7 @@ void ov_open_market(bool buy) {
   }
   mGrid = mk_box(r);
   lv_obj_set_pos(mGrid, 107, 180);
-  lv_obj_set_size(mGrid, 252, 184);
+  lv_obj_set_size(mGrid, 252, 180);  // ends at y 360, above the footer pills
   lv_obj_add_flag(mGrid, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_scroll_dir(mGrid, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(mGrid, LV_SCROLLBAR_MODE_OFF);
@@ -380,12 +383,12 @@ void ov_open_kitchen() {
   }
   if (recSel < 0) recSel = 0;
   kTitle = mk_label(r, F_M20, C_INK, "Kitchen", 233, 146);
-  kPot = mk_img(r, &spr_gm_pot_big, 3, 233, 222);
+  kPot = mk_img(r, &spr_gm_pot_big, 3, 233, 210);
   for (int i = 0; i < 3; i++) {
     kWisp[i] = mk_circle(r, 12, 0xFFFFFF, 213 + i * 20, 172, 2, C_INK);
     show(kWisp[i], false);
   }
-  kCook = mk_pill_btn(r, 233, 300, 110, 42, C_RED, "Cook", C_PAPER, cook_cb);
+  kCook = mk_pill_btn(r, 233, 280, 110, 42, C_RED, "Cook", C_PAPER, cook_cb);  // clear of the jam/pie bubbles
 
   close_btn(r, 233, 82);
   recipe_update();
