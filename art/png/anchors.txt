@@ -1,3 +1,5 @@
-# form hold_x hold_y  (harvest overlay item centre, native px from sprite top-left)
-kit 90 155
-bun 90 145
+# kind form x y  (overlay item centre, native px from the pet sprite's top-left)
+hold kit 90 150
+eat kit 90 142
+hold bun 90 140
+eat bun 90 130

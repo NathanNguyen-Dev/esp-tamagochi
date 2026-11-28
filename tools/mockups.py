@@ -165,18 +165,26 @@ class Screen:
 
 
 # ------------------------------------------------------------------ building blocks
-def harvest(sc, form, cx, cy, scale, item):
-    """POSE_HARVEST + crop overlay at spr_pet_hold (v4)."""
-    sc.spr(f"{form}_harvest", cx, cy, scale)
+def _anchors():
     anc = {}
     for line in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "art", "png",
                                   "anchors.txt")):
         if line.strip() and not line.startswith("#"):
-            f, x, y = line.split()
-            anc[f] = (int(x), int(y))
-    ax, ay = anc[form]
+            kind, f, x, y = line.split()
+            anc[(kind, f)] = (int(x), int(y))
+    return anc
+
+
+def harvest(sc, form, cx, cy, scale, item, pose="harvest", kind="hold"):
+    """Empty-paw pose + it_* overlay at spr_pet_hold / spr_pet_eat_hold (v4)."""
+    sc.spr(f"{form}_{pose}", cx, cy, scale)
+    ax, ay = _anchors()[(kind, form)]
     k = scale / 3
-    sc.spr(item, cx + (ax - 90) * k, cy + (ay - 96) * k, scale)
+    sc.spr(item, cx + (ax - 90) * k, cy + (ay - 96) * k, scale if kind == "hold" else scale - 1)
+
+
+def eating(sc, form, cx, cy, scale, item, pose="eat_1"):
+    harvest(sc, form, cx, cy, scale, item, pose, "eat")
 
 
 def disc(sc, fill):
@@ -682,7 +690,10 @@ def study_base(sc, mode, frac, digits, pose, label, pips, primary="pause", sub=N
         st = pips[i]
         sc.circle(x, 52, 12, fill=RED if st == 2 else (hx("F7B3AD") if st == 1 else PAPER3), stroke=INK, sw=2)
     sc.text(20, C, 80, label, col if mode != "idle" else TXT_DIM)
-    sc.spr(pose, C, 160, 2)
+    if pose.endswith(("eat_0", "eat_1")):
+        eating(sc, pose[:3], C, 160, 2, "it_strawberry", pose[4:])
+    else:
+        sc.spr(pose, C, 160, 2)
     sc.digits(digits, C, 252, 3, MUTE if paused else INK)
     if sub:
         sub(sc)

@@ -26,8 +26,8 @@ PET_W, PET_H = 180, 192   # canvas (both forms) -> zoom 1 on Home; nominal x2 sc
 PET = PET_W
 GROUND = 184       # feet baseline inside the canvas
 LW = 5.0           # ink line at PET size (before the 0.88 body scale)
-BODY_K = 0.88      # bun scale inside the canvas (headroom for jumps + giant props)
-KIT_K = 0.86       # kit relative to bun
+BODY_K = 0.96      # bun scale inside the canvas (fills it like the v2 pixel art did; big poses auto-fit)
+KIT_K = 0.90       # kit relative to bun
 
 # arms: (x, y, rot, front)   x,y = paw centre in body space (y up < 0), rot = oval tilt
 ARMS_REST = [(-29, -30, 24, True), (29, -30, -24, True)]
@@ -35,7 +35,7 @@ ARMS_REST = [(-29, -30, 24, True), (29, -30, -24, True)]
 BASE = dict(sx=1.0, sy=1.0, lift=0, rot=0, piv=(0, 0), dx=0,
             tilt=0, head_dy=0, head_dx=0,
             ear_up=0, ear_lop=0, eyes="dot", mouth="flat", cheeks=False, brows=None,
-            feet="stand", arms=ARMS_REST, prop=None, sick=False, hat="on", sweat=False, ear_front=False, boing=False)
+            feet="stand", arms=ARMS_REST, prop=None, sick=False, hat="on", sweat=False, ear_front=False, boing=False, icepack=False)
 
 POSES = {
     # deadpan default: tiny wide dot eyes, tiny flat mouth, feet a bit apart
@@ -54,15 +54,18 @@ POSES = {
     "sleep_1": dict(sy=0.88, sx=1.03, head_dy=10, tilt=16, ear_up=-144, ear_front=True, ear_lop=14, eyes="shut",
                     mouth="o", hat="ground", feet="splay", arms=[(-31, -20, 50, True), (31, -20, -50, True)]),
     # huge carrot, chomp then cheeks stuffed
-    "eat_0": dict(eyes="dot", mouth="chomp", prop="carrot_big", arms=[], ear_lop=-4, feet="apart"),
-    "eat_1": dict(eyes="dot", mouth="chew", cheeks=True, prop="carrot_bit", arms=[], ear_lop=4, ear_up=4,
+    # empty paws at the chin: the code draws the real food (it_*) between them at spr_pet_eat_hold
+    "eat_0": dict(eyes="dot", mouth="chomp", arms=[(-15, -52, 40, True), (15, -52, -40, True)], ear_lop=-4,
+                  feet="apart"),
+    "eat_1": dict(eyes="dot", mouth="chew", cheeks=True, arms=[(-15, -50, 40, True), (15, -50, -40, True)],
+                  ear_lop=4, ear_up=4,
                   sx=1.03, sy=0.97, feet="apart"),
     # squinting into a giant book held far too close
     "study_0": dict(eyes="squint", mouth="none", prop="book_big", arms=[], tilt=-3, brows="squint"),
     "study_1": dict(eyes="squint", mouth="none", prop="book_big2", arms=[], tilt=5, head_dx=3, ear_up=14,
                     ear_lop=-10, brows="squint"),
-    # woozy: mismatched eyes, ridiculous thermometer, leaning
-    "sick": dict(sick=True, eyes="woozy", mouth="thermo", rot=5, ear_up=70, ear_lop=20, sweat=True, sy=0.96,
+    # woozy: mismatched eyes (spiral + low dot), lumpy ice pack flopped on her head, sweat drop, leaning
+    "sick": dict(sick=True, eyes="woozy", mouth="wobble", icepack=True, hat="off", rot=5, ear_up=70, ear_lop=20, sweat=True, sy=0.96,
                  tilt=-8, arms=[(-27, -26, 14, True), (28, -28, -24, True)]),
     # giant watering can she can barely hold, leaning back, tongue out
     "water": dict(rot=-7, piv=(0, 0), dx=-5, prop="can_big", arms=[], eyes="dot", mouth="tongue", tilt=-6, ear_lop=-14,
@@ -83,24 +86,57 @@ class Tuffet:
     def scale(self):
         return BODY_K * (KIT_K if self.kit else 1.0)
 
+    _FIT = {}
+
+    def fit(self, pose_name):
+        """Largest factor <= 1 that keeps the pose inside the canvas (1 px margin)."""
+        key = (self.form, pose_name)
+        if key in Tuffet._FIT:
+            return Tuffet._FIT[key]
+        Tuffet._FIT[key] = self._fit(pose_name)
+        return Tuffet._FIT[key]
+
+    def _fit(self, pose_name):
+        f = 1.0
+        for _ in range(12):
+            b = self._render(pose_name, PET, 1.0, f).getchannel("A").getbbox()
+            if b[0] >= 1 and b[1] >= 1 and b[2] <= PET_W - 1 and b[3] <= PET_H - 1:
+                return f
+            f *= 0.975
+        return f
+
     def draw(self, pose_name, size=PET, wobble=1.0):
+        return self._render(pose_name, size, wobble, self.fit(pose_name))
+
+    def _render(self, pose_name, size, wobble, fit):
+        import zlib
         P = dict(BASE)
         P.update(POSES[pose_name])
         k = size / PET
-        pen = Pen(size, round(PET_H * k), LW * k, wobble, seed=hash((self.form, pose_name)) & 0xFFFF)
+        pen = Pen(size, round(PET_H * k), LW * k, wobble, seed=zlib.crc32(f"{self.form}/{pose_name}".encode()))
         pen.save()
         pen.tr(size / 2, GROUND * k)
-        pen.c.scale(k * self.scale(), k * self.scale())
+        pen.c.scale(k * self.scale() * fit, k * self.scale() * fit)
         self.P = P
         self._char(pen, P)
         pen.restore()
         return pen.image()
 
-    def hold_anchor(self):
-        """Canvas px (zoom 1) where the harvest overlay item centre goes."""
-        s = self.scale()
+    def anchor(self, pose_name, x, y):
+        """Body-space point (paw gap) -> canvas px at zoom 1."""
+        P = dict(BASE)
+        P.update(POSES[pose_name])
+        s = self.scale() * self.fit(pose_name)
         bw = 0.86 if self.kit else 1.0
-        return PET / 2, GROUND + (-40 * bw - 4) * s
+        return PET / 2 + (P["dx"] + x * P["sx"]) * s, GROUND + (y * bw * P["sy"] - P["lift"]) * s
+
+    def hold_anchor(self):
+        """Harvest overlay item centre (canvas px, zoom 1)."""
+        return self.anchor("harvest", 0, -44)
+
+    def eat_anchor(self):
+        """Eat overlay item centre (canvas px, zoom 1): between the paws, under the mouth."""
+        return self.anchor("eat_0", 0, -56)
 
     # ---------------------------------------------------------------- body (origin = feet centre, y up < 0)
     def _char(self, pen, P):
@@ -229,12 +265,12 @@ class Tuffet:
         self._lop(pen, P)
         if P["ear_front"]:
             self._ear_up(pen, P, False)
-        if P["mouth"] == "thermo":
-            self._thermo(pen)
         if hat:
             self._hat(pen, P)
-        elif kit:
+        elif kit and not P["icepack"]:
             self._sprout(pen, P)
+        if P["icepack"]:
+            self._icepack(pen)
         pen.restore()
         if P["hat"] == "fly" and not kit:
             pen.save()
@@ -301,12 +337,18 @@ class Tuffet:
         pen.shape(xform(lf, 3, -144, 208, 1, -1), "leaf", pen.lw * 0.8)
         pen.restore()
 
-    def _thermo(self, pen):
+    def _icepack(self, pen):
+        """Lumpy blue ice bag flopped on her head, knotted cap, frosty ticks."""
         pen.save()
-        pen.rot(-24, 4, -62)
-        pen.shape(rrect_c(30, -62, 60, 8, 4), "white", pen.lw * 0.75)
-        pen.fill(rrect_c(36, -62, 40, 3, 1.5), "red")
-        pen.shape(circle(60, -62, 6.5), "red", pen.lw * 0.75)
+        pen.rot(-14, 0, -128)
+        bag = blob([(-36, -128), (-28, -142), (-6, -148), (18, -146), (34, -136), (36, -124), (18, -119),
+                    (-10, -119), (-30, -121)], 0.9)
+        pen.shape(bag, "water")
+        pen.fill(oval(-12, -138, 18, 6), "white")
+        pen.shape(rrect_c(44, -132, 12, 14, 4), "water_tone", pen.lw * 0.8)
+        pen.shape(blob([(48, -132), (60, -142), (62, -124)], 0.5), "water_tone", pen.lw * 0.8)
+        for x, y, a in ((-46, -150, -30), (-20, -160, 0), (8, -160, 15)):
+            pen.stroke(xform(curve([(0, 0), (0, -7)]), x, y, a), pen.lw * 0.55)
         pen.restore()
 
     # ---------------------------------------------------------------- face (deadpan)
@@ -357,7 +399,7 @@ class Tuffet:
         elif m == "chew":
             pen.stroke(curve([(-3, my + 1), (-1, my), (1, my + 1.5), (3, my + 0.5)]), lw2)
             for x, y in ((-16, -50), (14, -48), (20, -44)):
-                pen.fill(circle(x, y, 1.6), "carrot")
+                pen.fill(circle(x, y, 1.6), "fur_tone")
         if P["sweat"]:
             pen.shape(teardrop(48, -106, 9, 13, 12), "water", lw2)
 
@@ -512,10 +554,10 @@ def write_all():
         draw_assets.render(entry).save(os.path.join(PNG, group, name + ".png"))
         man.append((name, group, ns))
     with open(os.path.join(PNG, "anchors.txt"), "w") as f:
-        f.write("# form hold_x hold_y  (harvest overlay item centre, native px from sprite top-left)\n")
+        f.write("# kind form x y  (overlay item centre, native px from the pet sprite's top-left)\n")
         for form in ("kit", "bun"):
-            x, y = Tuffet(form).hold_anchor()
-            f.write(f"{form} {round(x)} {round(y)}\n")
+            for kind, (x, y) in (("hold", Tuffet(form).hold_anchor()), ("eat", Tuffet(form).eat_anchor())):
+                f.write(f"{kind} {form} {round(x)} {round(y)}\n")
     with open(os.path.join(PNG, "manifest.txt"), "w") as f:
         f.write("# name group native_scale  (generated by tools/draw_tuffet.py)\n")
         for n, g, ns in man:

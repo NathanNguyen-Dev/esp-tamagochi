@@ -11,9 +11,24 @@ from tufflib import (C, Pen, arc, blob, circle, curve, diff, heart, inter, oval,
 REG = []
 
 
+CROP_PX = 84   # native crop canvas (drawn in 72-unit space, scaled 1.25 about the soil, see _crop_wrap)
+
+
+def _crop_wrap(fn):
+    def g(p, w, h):
+        p.c.translate(42, 82)
+        p.c.scale(1.25, 1.25)
+        p.c.translate(-36, -67)
+        fn(p, 72, 72)
+    return g
+
+
 def asset(group, name, w, h, ns, lw):
     def deco(fn):
-        REG.append((group, name, w, h, ns, lw, fn))
+        if group == "crop":
+            REG.append((group, name, CROP_PX, CROP_PX, ns, lw, _crop_wrap(fn)))
+        else:
+            REG.append((group, name, w, h, ns, lw, fn))
         return fn
     return deco
 
@@ -942,13 +957,13 @@ def turnip_big(p, cx, cy, s, eyes, mouth):
 
 @asset("game", "gm_turnip_pull_0", 128, 128, 4, 4.6)
 def _(p, w, h):
-    turnip_big(p, 64, 82, 1.0, "shut", "strain")
-    soil(p, w, 106, 116, 34)
+    turnip_big(p, 64, 84, 1.3, "shut", "strain")
+    soil(p, w, 110, 122, 36)
 
 
 @asset("game", "gm_turnip_pull_1", 128, 128, 4, 4.6)
 def _(p, w, h):
-    turnip_big(p, 64, 62, 1.0, "happy", "o")
+    turnip_big(p, 64, 72, 1.25, "happy", "o")
     for x, y, r in ((24, 108, 5), (100, 104, 4), (38, 118, 3), (90, 118, 4)):
         p.shape(circle(x, y, r), "soil", p.lw * 0.7)
 

@@ -11,14 +11,15 @@ When this doc and a mockup disagree, **this doc wins**. v1 (Lumbit) assets are g
 
 Her look is ORIGINAL, and differs deliberately from Miffy, Peter Rabbit, Molang and Cinnamoroll:
 - **Fur:** warm biscuit colour (not white).
-- **Ears:** one upright ear with a pink inner, and **one lop ear** folded down over the right side.
+- **Ears (exactly two, different):** ONE long upright ear on her left (viewer's left) with a pink inner, and ONE **lop ear** that flops over the crown and hangs down past her right cheek (pink inner stripe). Never two upright ears.
+- **Proportions:** chibi. The wide mochi head is about 60 % of her height (excluding the ear), on a small pear body that is mostly the overalls, with stubby oval arms and feet.
 - **Face (v4 deadpan):** two tiny solid ink dot eyes set very wide apart (no catch-lights, no blush), a tiny pink nose and a tiny mouth: a short flat line by default, or a little "o", a wobble or a tongue-out (**never an X mouth, never an "ω" mouth**), low on a wide "mochi" head. The comedy is earnest seriousness about trivial tasks.
-- **Clothes:** **tomato-red gardener overalls** (shorts with a bib and a leg notch: never a dress). No buttons, pocket or patches (v3 simplification).
-- **Hat:** a small **straw hat** with a green band, tilted toward the lop ear; the upright ear pokes through a slit in the brim. Grown form only, taken off to sleep.
+- **Clothes:** small **tomato-red (`E8574A`) gardener overalls**: shorts with a bib and a leg notch, never a dress. There are no buttons, pocket, leaf patch or flower.
+- **Hat:** a small **straw hat (`F7D47C`) with a GREEN band (`7CC461`)**. It has no blue band and no red flower, and is tilted toward the lop ear; the upright ear pokes through a slit in the brim. Grown form only. Gags take it off: it flies off in happy, slips in sad, lies on the ground while she sleeps, and is replaced by an ice pack when sick.
 
 | Form | Name | Look | Sprite prefix |
 |---|---|---|---|
-| 0 | **Kit** | 86 % size, even bigger head, a two-leaf green sprout instead of the hat | `kit_` |
+| 0 | **Kit** | 90 % of the grown size, slightly bigger head, a two-leaf green sprout instead of the hat | `kit_` |
 | 1 | **Tuffet** (grown) | full size with the straw hat | `bun_` |
 
 Growing up (kit → grown) is the only evolution, so the asset count stays sane. The nickname defaults to "Tuffet" and can be renamed in Settings (`TUFFET, CLOVER, BISCUIT, PEBBLE, MAPLE, JUNIPER, SORREL, BRAMBLE`). Pronoun in copy: "she".
@@ -99,8 +100,8 @@ Remove `lv_img_set_antialias(false)` (harmless either way). `art_scale()` must s
 
 | Group | Native px (zoom 1) | ns | Other uses via `spr_get` |
 |---|---|---|---|
-| Bunny `kit_*` / `bun_*` (one shared 180×192 canvas, feet baseline y 184) | 180×192 | 3 | ×2 → 120×128 (Study, Stats, games, dialogs) |
-| Crops | 72×72 | 3 | – |
+| Bunny `kit_*` / `bun_*` (one shared 180×192 canvas, feet baseline y 184; the bun fills ≈ 180 px of height, the kit ≈ 165) | 180×192 | 3 | ×2 → 120×128 (Study, Stats, games, dialogs). **Home must use nominal 3 (zoom 1); Pull/Shake/Catch may use 3 too, since the scenes have room** |
+| Crops (plant ≈ 55–65 px; soil mound 72 px wide fits the 92 px plots) | 84×84 | 3 | – |
 | Items (produce, dishes, seed packets) | 60×60 | 3 | ×2 → 40, ×1 → 20 |
 | Icons `ic_*` | 40×40 | 2 | ×1 → 20 (chips/rows) |
 | `ic_sleep`, `ic_mud` | 60×60 | 3 | ×2 → 40, ×1 → 20 |
@@ -123,7 +124,7 @@ Remove `lv_img_set_antialias(false)` (harmless either way). `art_scale()` must s
   `spr_get` copy, or obj-level `style_transform_zoom`, which renders through a layer and is fine, e.g. `anim_pop`).
 - `img_recolor` works on both formats: white `g_*`/`dg_*` are tinted (usually INK); sleep dim = recolor `1A2350` opa 110.
 - Positions in this doc are element **centres**, so they still hold; sizes come from `lv_img_dsc_t`, never hard-coded.
-- **Memory:** flash 1.50 MB of const pixel data (was 0.53 MB). PSRAM: only the `spr_get` copies (a full ×2 pose set
+- **Memory:** flash 1.53 MB of const pixel data (was 0.53 MB in v2). PSRAM: only the `spr_get` copies (a full ×2 pose set
   for one form ≈ 15 × 46 KB = 0.7 MB; build lazily as poses are shown).
 - **Sick** frames are already tinted (pale sage fur).
 
@@ -145,16 +146,16 @@ The scene disc is `lv_obj` 396×396 at (35,35), `radius LV_RADIUS_CIRCLE`, `clip
 Keep it static: animated things are small sprites only (pet, crops, clouds drift ±20 px every 10 s, raindrops). Never animate the hills or the disc.
 
 ### 2.7 Art direction v4: deadpan picture-book silliness (supersedes v3 polish)
-Study sheet: `art/preview/tuffet_study_v4.png` (v3 kept as `tuffet_study.png` for history). Original character, no
+Study sheet: `art/preview/tuffet_study_v4.png` (`tuffet_study.png` is the stale v3 study, kept for history only). Original character, no
 copying: no X/ω mouth, not white, no plain twin ears or solid dress; only the genre principles of bold, naive picture books.
 
 1. **Deadpan.** Eyes are tiny solid dots (6×7 px on the Home bunny) 56 px apart, with no catch-lights and no blush. The
    mouth is tiny. The default face is a flat line, i.e. serious concentration. Feelings come from body, ears and props.
 2. **Hand-inked line.** Every stroke is a brush of round dabs (`tufflib.brush_path`). Its centre wanders by ±13 % of the
    width and its width breathes ±16 %, with low-frequency noise and slightly heavier ends. Base ink is 5.0 px at the
-   180 canvas (×0.88 body scale, so ≈ 4.4 px). Crops, items, icons, glyphs, digits and game art all use the same brush.
-3. **Oversized props, awkward bodies.** The bun is drawn at 0.88 of the canvas and the kit at 0.86 of that, which leaves
-   room for jumps and giant props. Arms are stubby ovals and feet are planted apart.
+   180 canvas (×0.96 body scale, so ≈ 4.8 px). Crops, items, icons, glyphs, digits and game art all use the same brush.
+3. **Oversized props, awkward bodies.** The bun is drawn at 0.96 of the canvas and the kit at 0.90 of that. Poses
+   that would clip (happy jump, sleep sprawl, water) are auto-shrunk to fit (factor 0.90–0.93). Arms are stubby ovals and feet are planted apart.
 4. **Physical comedy per pose:**
 
 | Pose | Gag |
@@ -164,9 +165,9 @@ copying: no X/ω mouth, not white, no plain twin ears or solid dress; only the g
 | happy | stiff little jump (16 px): rigid body, feet dangling, arms straight out, lop ear flying, hat popped off above her head, "boing" ticks; ∩ eyes + "o" |
 | sad | full-body droop: squashed 12 %, head sunk + tilted, upright ear fallen flat sideways, hat slipping, wobbly mouth |
 | sleep_0 / sleep_1 | slumped "loaf" sprawl, feet splayed, head lolled, the upright ear flopped right across her face, hat on the ground; frame 1 breathes |
-| eat_0 / eat_1 | a torso-sized carrot held upside-down, eaten from the tip; frame 1 = cheeks stuffed huge, crumbs |
+| eat_0 / eat_1 | **empty paws** at the chin, mouth open; frame 1 = cheeks stuffed huge, crumbs, chewing. **The real food is a separate overlay** (§9 `spr_pet_eat_hold`) |
 | study_0 / study_1 | squinting with furrowed brows into a giant book held far too close (there is an upside-down carrot on its back cover); frame 1 tilts the book and head |
-| sick | sage fur, woozy eyes (one spiral, one low dot), a ridiculous thermometer, ear flat, leaning |
+| sick | sage fur, woozy eyes (one spiral, one low dot), a lumpy blue **ice pack** flopped on her head with frosty ticks, sweat drop, wobbly mouth, ear flat, leaning. Nothing at the mouth |
 | water | a watering can bigger than her torso, leaning back to hold it, tongue out |
 | harvest | proud deadpan presentation with paws held out front. **The crop is a separate overlay** (see §9 `spr_pet_hold`) |
 | cook | stirring a huge pot with a spoon taller than she is, tongue out |
@@ -542,22 +543,28 @@ New farm commands:
 | `STATE` | JSON also includes `"form":"kit/bun","level":..,"plots":[{"c":"carrot","s":2,"w":1,"p":0.42},...],"pantry":{..},"coins":..` |
 
 ---------------------------------------------------------------------------------------------------
-## 9. Assets (`tamagotchi/sprites.h`, generated: 128 sprites, ≈ 1.50 MB const flash)
+## 9. Assets (`tamagotchi/sprites.h`, generated: 128 sprites, ≈ 1.53 MB const flash)
 Every sprite is a `const lv_img_dsc_t spr_<name>` (**names unchanged since v2**). Helpers: `spr_pet[PET_FORM_KIT|PET_FORM_BUN][POSE_*]`,
 `spr_digits[10]`, `spr_all[]`/`spr_ns[]`, `spr_native_scale()`, `spr_get(src, nominal)`, `spr_resample(src, w, h)`.
 Sizes below are native (zoom 1); see §2.5 for `ns` and the derived sizes.
 
-**Harvest overlay (v4, new symbol, no new sprites):** `POSE_HARVEST` holds empty paws out front. Draw the harvested
-crop's `it_*` sprite as a separate `lv_img` on top of the pet, centred at
-`spr_pet_hold[form]` = native px from the pet sprite's top-left (bun `{90,145}`, kit `{90,155}`), with the **same
-nominal scale as the pet**. At ×2, multiply the offset by 2/3, i.e.
-`cx = pet_x - 60 + hold[0]*2/3`, `cy = pet_y - 64 + hold[1]*2/3`, `spr_get(it, 2)`. Without an overlay the pose still reads as a proud "ta-da".
+**Item overlays (v4, symbols, no new sprites).** `POSE_HARVEST`, `POSE_EAT_0` and `POSE_EAT_1` show **empty paws** in
+both forms. Draw the real `it_*` sprite (the harvested crop, or the food being eaten) as a separate `lv_img` on top of
+the pet, centred at the anchor. Anchors are native px from the pet sprite's top-left:
+
+| Symbol | kit | bun | Item scale |
+|---|---|---|---|
+| `spr_pet_hold[form][2]` (harvest) | `{90,150}` | `{90,140}` | same nominal as the pet (pet ×3 → item ×3 = 60 px) |
+| `spr_pet_eat_hold[form][2]` (eat_0/1) | `{90,142}` | `{90,130}` | pet nominal − 1 (pet ×3 → item ×2 = 40 px; pet ×2 → item ×1 = 20 px) |
+
+At another pet nominal `s`, scale the offset by `s/3`: `cx = pet_cx + (ax − 90)·s/3`, `cy = pet_cy + (ay − 96)·s/3`.
+Without an overlay, harvest still reads as a proud "ta-da" and eat as an eager nibble.
 
 **Bunny (180×192, ns 3):** `kit_*` and `bun_*`, each with the 15 poses
 `idle_0 idle_1 blink happy sad sleep_0 sleep_1 eat_0 eat_1 study_0 study_1 sick water harvest cook` (`POSE_IDLE_0 … POSE_COOK`).
 All poses share the canvas and feet baseline, so frames swap without re-positioning.
 
-**Crops (72×72, ns 3):** `crop_{carrot,turnip,strawberry,pumpkin}_{1,2,3}`, `crop_seeded`, `crop_wilt`.
+**Crops (84×84, ns 3):** `crop_{carrot,turnip,strawberry,pumpkin}_{1,2,3}`, `crop_seeded`, `crop_wilt`.
 
 **Items (60×60, ns 3):** `it_carrot it_turnip it_strawberry it_pumpkin it_apple it_soup it_salad it_pie it_jam it_seed_carrot it_seed_turnip it_seed_strawberry it_seed_pumpkin`.
 
@@ -584,7 +591,7 @@ All poses share the canvas and feet baseline, so frames swap without re-position
 - **Source of truth (v3):** `tools/draw_tuffet.py` (character + study sheet) and `tools/draw_assets.py` (everything
   else), both on `tools/tufflib.py` (skia-python vector kit: fill + uniform round ink stroke; `pip install skia-python numpy`
   into `~/.venvs/esp`). `~/.venvs/esp/bin/python tools/draw_tuffet.py all` writes `art/png/<group>/<name>.png` +
-  `art/png/manifest.txt` (name, group, ns) and `art/preview/tuffet_study.png`.
+  `art/png/manifest.txt` (name, group, ns), `art/png/anchors.txt` (overlay anchors) and `art/preview/tuffet_study_v4.png`.
 - `tools/gen_sprites.py` → `tamagotchi/sprites.{h,c}` (indexed-8 / true-colour-alpha, `spr_get` runtime).
 - `tools/preview_sprites.py [sheet|screens|all]` → `art/preview/` (uses `artlib.py`, whose `sprite(name, scale)`
   reproduces `spr_get` exactly, and `mockups.py`).

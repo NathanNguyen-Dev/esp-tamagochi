@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 
-// 128 sprites, 1535912 bytes const flash. v3 storybook art drawn at final resolution.
+// 128 sprites, 1562120 bytes const flash. v3 storybook art drawn at final resolution.
 // Formats: LV_IMG_CF_INDEXED_8BIT (palette w/ alpha) or LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 //
 // SIZE CONTRACT (DESIGN.md 2.5 / 9): sprites are drawn at ZOOM 1. Each sprite already includes its
@@ -52,20 +52,20 @@ extern const lv_img_dsc_t spr_bun_harvest;  // 180x192 ns=3
 extern const lv_img_dsc_t spr_bun_cook;  // 180x192 ns=3
 
 // ---- crop
-extern const lv_img_dsc_t spr_crop_seeded;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_carrot_1;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_turnip_1;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_strawberry_1;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_pumpkin_1;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_carrot_2;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_carrot_3;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_turnip_2;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_turnip_3;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_strawberry_2;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_strawberry_3;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_pumpkin_2;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_pumpkin_3;  // 72x72 ns=3
-extern const lv_img_dsc_t spr_crop_wilt;  // 72x72 ns=3
+extern const lv_img_dsc_t spr_crop_seeded;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_carrot_1;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_turnip_1;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_strawberry_1;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_pumpkin_1;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_carrot_2;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_carrot_3;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_turnip_2;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_turnip_3;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_strawberry_2;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_strawberry_3;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_pumpkin_2;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_pumpkin_3;  // 84x84 ns=3
+extern const lv_img_dsc_t spr_crop_wilt;  // 84x84 ns=3
 
 // ---- item
 extern const lv_img_dsc_t spr_it_carrot;  // 60x60 ns=3
@@ -186,10 +186,11 @@ typedef enum {
   POSE_COUNT
 } pet_pose_t;
 
-// Harvest overlay (v4): POSE_HARVEST shows empty paws held out front. Draw the harvested crop's it_* sprite
-// on top, centred at spr_pet_hold[form] (native px from the pet sprite's top-left; scale by nominal/3,
-// e.g. pet at x2 -> multiply by 2/3), using the same nominal scale as the pet.
-extern const int16_t spr_pet_hold[PET_FORM_COUNT][2];
+// Item overlays (v4): POSE_HARVEST and POSE_EAT_0/1 show EMPTY paws. Draw the real it_* sprite on top,
+// centred at the anchor (native px from the pet sprite's top-left; multiply by nominal/3, e.g. pet at x2 ->
+// x 2/3).  harvest: item at the pet's nominal scale.  eat: item at (pet nominal - 1), it sits under the mouth.
+extern const int16_t spr_pet_hold[PET_FORM_COUNT][2];      // harvest
+extern const int16_t spr_pet_eat_hold[PET_FORM_COUNT][2];  // eat_0 / eat_1
 
 // spr_pet[form][pose]  (all 180x192, ns=3: zoom 1 on Home, spr_get(.., 2) -> 120x128 elsewhere)
 extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];
