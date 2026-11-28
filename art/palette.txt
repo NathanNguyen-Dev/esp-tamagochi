@@ -1,0 +1,41 @@
+# char hex name   ('.' = transparent). Shared by every file under art/.
+K #24121F outline / ink (dark plum)
+W #FFFFFF white / eye shine
+w #DCDDEE paper shade / light grey
+g #9294B0 mid grey
+G #55566E dark grey
+1 #FFE4C8 coral body highlight
+2 #FFB48C coral body base
+3 #F2845E coral body shade
+4 #C4544A coral body deep
+c #FFF6E2 cream highlight (belly, shell)
+C #F2D0A4 cream shade
+y #FFFBCF glow core
+Y #FFE15C glow yellow
+O #F5A524 glow orange / gold
+o #B86A12 gold deep
+p #FF8FB0 blush pink
+P #FF4D6D heart red-pink
+R #B3264A deep red
+5 #F3E6FF lavender highlight
+6 #CDADF7 lavender base
+7 #9D7AE0 lavender shade
+8 #6649A8 lavender deep
+s #EAF7CF sick highlight
+t #C4E3A0 sick base
+u #93C27C sick shade
+v #5E8F5E sick deep
+n #1F2E6B navy deep
+N #3654AD navy
+b #6F9BFF sky blue
+B #C2E6FF ice / lens / water light
+l #BDF27E leaf light
+L #5EC24B leaf
+m #2F7D3B leaf deep
+e #E8AE70 brown light (cookie, bun crust)
+E #AD6C3B brown
+d #6B3F24 brown deep
+r #FF6B5E red-orange
+q #D63A45 red deep
+a #5EF0D0 teal (UI break accent)
+A #1FA394 teal deep
