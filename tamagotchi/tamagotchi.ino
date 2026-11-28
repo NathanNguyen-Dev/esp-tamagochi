@@ -10,6 +10,7 @@
 //        devcmd.*    QA serial commands (DESIGN.md section 8), devhook.* screenshots/taps
 
 #include <lvgl.h>
+#include <Preferences.h>
 #include "hw.h"
 #include "sound.h"
 #include "pet.h"
@@ -27,6 +28,13 @@ void setup() {
   sound_enable(S.sound);
   pet_tick();  // offline catch-up (capped at 8 h)
   study_tick();
+  {
+    Preferences pr;
+    pr.begin("tuffet", true);
+    bool dma = pr.getUChar("flushdma", 1);  // esp_lcd DMA flush by default (FLUSH default gfx to revert)
+    pr.end();
+    if (dma) hw_flush_dma();
+  }
   ui_init();
   devhook_set_app_handler(devcmd_handle);
   Serial.println("Lumbit ready");

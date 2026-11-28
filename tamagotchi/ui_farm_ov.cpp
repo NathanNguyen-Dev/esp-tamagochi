@@ -278,18 +278,18 @@ void ov_open_market(bool buy) {
   }
   mGrid = mk_box(r);
   lv_obj_set_pos(mGrid, 107, 180);
-  lv_obj_set_size(mGrid, 252, 192);
+  lv_obj_set_size(mGrid, 252, 184);
   lv_obj_add_flag(mGrid, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_scroll_dir(mGrid, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(mGrid, LV_SCROLLBAR_MODE_OFF);
   sellArmedUntil = 0;
   if (!buy) {
-    lv_obj_t *bal = mk_rect(r, 172 - 46, 396 - 15, 92, 30, 15, C_PAPER, 2);
+    lv_obj_t *bal = mk_rect(r, 178 - 42, 384 - 15, 84, 30, 15, C_PAPER, 2);
     lv_obj_t *brow = mk_row(bal, 4);
     lv_obj_center(brow);
     row_img(brow, &spr_ic_coin);
     mBalLbl = row_lbl(brow, F_M16, C_INK, "");
-    mFooter = mk_pill_btn(r, 284, 396, 124, 40, C_GREEN, "Sell all", C_INK, sell_all_cb, nullptr, F_M16);
+    mFooter = mk_pill_btn(r, 276, 384, 112, 36, C_GREEN, "Sell all", C_INK, sell_all_cb, nullptr, F_M14);
     mFooterLbl = lv_obj_get_child(mFooter, 0);
   } else {
     mFooter = mk_rect(r, 233 - 56, 380, 112, 30, 15, C_PAPER, 2);
@@ -326,8 +326,10 @@ static void recipe_update() {
   bool can = farm_can_cook(recSel);
   g_bg_col(kCook, can ? C_RED : C_PAPER3);
   g_text_col(lv_obj_get_child(kCook, 0), can ? C_PAPER : C_DIM);
-  show(kNeedChip, !can);
-  if (!can) chip_set(kNeedChip, kNeedIcon, kNeedLbl, nullptr, C_RED, kNeed());
+  // the reason lives inside the disabled Cook pill (no chip over the pot)
+  set_text(lv_obj_get_child(kCook, 0), can ? "Cook" : kNeed());
+  lv_obj_set_width(kCook, can ? 110 : 136);
+  lv_obj_set_style_text_font(lv_obj_get_child(kCook, 0), can ? F_M20 : F_M14, 0);
 }
 static void recipe_cb(lv_event_t *e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -384,8 +386,7 @@ void ov_open_kitchen() {
     show(kWisp[i], false);
   }
   kCook = mk_pill_btn(r, 233, 300, 110, 42, C_RED, "Cook", C_PAPER, cook_cb);
-  kNeedChip = mk_chip(r, 252, &kNeedIcon, &kNeedLbl);
-  show(kNeedChip, false);
+
   close_btn(r, 233, 82);
   recipe_update();
 }

@@ -7,8 +7,10 @@
 #include "SensorPCF85063.hpp"
 #include "XPowersLib.h"
 #include "devhook.h"
+#include "esp_lcd_panel_io.h"
+#include "esp_lcd_io_spi.h"
 
-static Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
+static Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3, true /* shared: lets esp_lcd DMA io use the bus */);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, LCD_RESET, 0, LCD_WIDTH, LCD_HEIGHT, 6, 0, 0, 0);
 static TouchDrvCST92xx touch;
 static SensorQMI8658 imu;
@@ -73,6 +75,8 @@ int32_t hw_set_clock(int h, int m) {
 }
 
 // ------------------------------------------------------------------ display power
+static SemaphoreHandle_t gfxMutex = nullptr;
+static esp_lcd_panel_io_handle_t lcdIo;
 static uint8_t brightLevel = 3;
 static bool dispAsleep = false, dispDim = false;
 static uint32_t lastActivity = 0;
@@ -85,7 +89,10 @@ static uint8_t level_to_raw(uint8_t l) { return (uint8_t)(255 * (l * 20) / 100);
 static void apply_bright(uint8_t v) {
   if (v == curBright) return;
   curBright = v;
+  if (lcdIo) { esp_lcd_panel_io_tx_param(lcdIo, (0x02 << 24) | (0x51 << 8), &v, 1); return; }
+  if (gfxMutex) xSemaphoreTake(gfxMutex, portMAX_DELAY);
   gfx->setBrightness(v);
+  if (gfxMutex) xSemaphoreGive(gfxMutex);
 }
 void hw_set_bright_level(uint8_t lvl) {
   brightLevel = constrain(lvl, 1, 5);
@@ -120,9 +127,68 @@ static void rounder_cb(lv_disp_drv_t *, lv_area_t *a) {  // CO5300 wants even-al
   if (!(a->y2 & 1)) a->y2++;
 }
 
+// Async flush: LVGL renders into one buffer (core 1) while a task on core 0 pushes the other over QSPI.
+static volatile uint32_t flushUs = 0;
+struct FlushJob { int16_t x, y, w, h; uint16_t *px; lv_disp_drv_t *d; };
+static QueueHandle_t flushQ = nullptr;
+static void flush_task(void *) {
+  FlushJob j;
+  for (;;) {
+    if (xQueueReceive(flushQ, &j, portMAX_DELAY) != pdTRUE) continue;
+    uint32_t t0 = micros();
+    xSemaphoreTake(gfxMutex, portMAX_DELAY);
+    gfx->draw16bitRGBBitmap(j.x, j.y, j.px, j.w, j.h);
+    xSemaphoreGive(gfxMutex);
+    flushUs += micros() - t0;
+    lv_disp_flush_ready(j.d);
+  }
+}
+// ---- optional DMA flush via esp_lcd QSPI panel IO (async, no CPU byte-swap loop in the driver)
+static volatile uint32_t dmaT0 = 0;
+static bool IRAM_ATTR dma_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *ctx) {
+  flushUs += micros() - dmaT0;
+  lv_disp_flush_ready((lv_disp_drv_t *)ctx);
+  return false;
+}
+static void flush_dma(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *px) {
+  int x1 = a->x1 + 6, x2 = a->x2 + 6, y1 = a->y1, y2 = a->y2;  // CO5300 column offset 6 (Arduino_CO5300)
+  uint32_t n = (uint32_t)(a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+  uint32_t *w = (uint32_t *)px;  // panel wants big-endian RGB565
+  for (uint32_t i = 0; i < n / 2; i++) { uint32_t v = w[i]; w[i] = ((v & 0xFF00FF00u) >> 8) | ((v & 0x00FF00FFu) << 8); }
+  if (n & 1) { uint16_t *h = (uint16_t *)px; h[n - 1] = (h[n - 1] >> 8) | (h[n - 1] << 8); }
+  uint8_t ca[4] = {(uint8_t)(x1 >> 8), (uint8_t)x1, (uint8_t)(x2 >> 8), (uint8_t)x2};
+  uint8_t ra[4] = {(uint8_t)(y1 >> 8), (uint8_t)y1, (uint8_t)(y2 >> 8), (uint8_t)y2};
+  esp_lcd_panel_io_tx_param(lcdIo, (0x02 << 24) | (0x2A << 8), ca, 4);
+  esp_lcd_panel_io_tx_param(lcdIo, (0x02 << 24) | (0x2B << 8), ra, 4);
+  dmaT0 = micros();
+  esp_lcd_panel_io_tx_color(lcdIo, (0x32 << 24) | (0x2C << 8), px, n * 2);
+}
+static lv_disp_drv_t *dispDrv = nullptr;
+bool hw_flush_dma() {
+  if (lcdIo) return true;
+  esp_lcd_panel_io_spi_config_t cfg = {};
+  cfg.cs_gpio_num = LCD_CS;
+  cfg.dc_gpio_num = -1;
+  cfg.spi_mode = 0;
+  cfg.pclk_hz = 40 * 1000 * 1000;
+  cfg.trans_queue_depth = 4;
+  cfg.on_color_trans_done = dma_done;
+  cfg.user_ctx = dispDrv;
+  cfg.lcd_cmd_bits = 32;
+  cfg.lcd_param_bits = 8;
+  cfg.flags.quad_mode = 1;
+  xSemaphoreTake(gfxMutex, portMAX_DELAY);  // the old flush task must be idle
+  esp_err_t e = esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &cfg, &lcdIo);
+  if (e != ESP_OK) { lcdIo = nullptr; xSemaphoreGive(gfxMutex); return false; }
+  dispDrv->flush_cb = flush_dma;
+  xSemaphoreGive(gfxMutex);
+  return true;
+}
+bool hw_flush_is_dma() { return lcdIo != nullptr; }
+
 static void flush_cb(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *px) {
-  gfx->draw16bitRGBBitmap(a->x1, a->y1, (uint16_t *)&px->full, a->x2 - a->x1 + 1, a->y2 - a->y1 + 1);
-  lv_disp_flush_ready(d);
+  FlushJob j = {(int16_t)a->x1, (int16_t)a->y1, (int16_t)(a->x2 - a->x1 + 1), (int16_t)(a->y2 - a->y1 + 1), (uint16_t *)&px->full, d};
+  xQueueSend(flushQ, &j, portMAX_DELAY);
 }
 
 // input guard: presses that START inside the window (e.g. right after an overlay opens) are ignored until lifted
@@ -183,11 +249,12 @@ static void monitor_cb(lv_disp_drv_t *, uint32_t t, uint32_t px) {
 }
 void hw_perf(char *out, size_t n) {
   uint32_t el = millis() - perfT0;
-  snprintf(out, n, "frames=%lu in %lums (%.1f fps) avg=%.1fms max=%lums px/frame=%lu heap=%u psram=%u", (unsigned long)perfFrames,
+  snprintf(out, n, "frames=%lu in %lums (%.1f fps) avg=%.1fms max=%lums flush=%.1fms px/frame=%lu heap=%u psram=%u", (unsigned long)perfFrames,
            (unsigned long)el, perfFrames * 1000.0f / (el ? el : 1), perfFrames ? (float)perfSumMs / perfFrames : 0.f,
-           (unsigned long)perfMaxMs, (unsigned long)(perfFrames ? perfPx / perfFrames : 0),
+           (unsigned long)perfMaxMs, perfFrames ? flushUs / 1000.0f / perfFrames : 0.f, (unsigned long)(perfFrames ? perfPx / perfFrames : 0),
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
   perfFrames = perfSumMs = perfMaxMs = perfPx = 0;
+  flushUs = 0;
   perfT0 = millis();
 }
 
@@ -269,9 +336,13 @@ void hw_init() {
   apply_bright(level_to_raw(brightLevel));
 
   lv_init();
-  const uint32_t bufPx = LCD_WIDTH * 96;
+  gfxMutex = xSemaphoreCreateMutex();
+  flushQ = xQueueCreate(1, sizeof(FlushJob));
+  xTaskCreatePinnedToCore(flush_task, "flush", 4096, NULL, 5, NULL, 0);
+  const uint32_t bufPx = LCD_WIDTH * 48;  // two half-height buffers: render one while the other flushes
   lv_color_t *b1 = (lv_color_t *)heap_caps_malloc(bufPx * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-  lv_disp_draw_buf_init(&drawBuf, b1, NULL, bufPx);
+  lv_color_t *b2 = (lv_color_t *)heap_caps_malloc(bufPx * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  lv_disp_draw_buf_init(&drawBuf, b1, b2, bufPx);
 
   static lv_disp_drv_t dd;
   lv_disp_drv_init(&dd);
@@ -281,6 +352,7 @@ void hw_init() {
   dd.rounder_cb = rounder_cb;
   dd.draw_buf = &drawBuf;
   dd.monitor_cb = monitor_cb;
+  dispDrv = &dd;
   lv_disp_drv_register(&dd);
 
   static lv_indev_drv_t id;
@@ -329,3 +401,5 @@ void hw_loop() {
     poll_pmu();
   }
 }
+
+uint32_t hw_flush_us() { return flushUs; }

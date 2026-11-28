@@ -32,7 +32,9 @@ def arduino(upload):
             "--build-path", os.path.join(ROOT, "build"),
             # -O2: LVGL software rendering is ~2x faster than with the default -Os
             "--build-property", "compiler.optimization_flags=-O2",
-            "--build-property", "compiler.optimization_flags.release=-O2"]
+            "--build-property", "compiler.optimization_flags.release=-O2",
+            # bigger QSPI pixel batches = fewer polled transactions per flush (Arduino_GFX default 1024)
+            "--build-property", "compiler.cpp.extra_flags=-DESP32QSPI_MAX_PIXELS_AT_ONCE=4096"]
     if upload:
         args += ["--upload", "-p", PORT]
     args.append(os.path.join(ROOT, "tamagotchi"))

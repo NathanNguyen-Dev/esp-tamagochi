@@ -11,14 +11,25 @@ static SceneKind curScene = SC_MEADOW_DAY;
 static Digits clockD;
 static lv_obj_t *infoPill, *coinLbl, *battBox, *battNub, *battFill, *battLbl;
 static lv_obj_t *timerPill, *timerLbl;
-static lv_obj_t *arcs[4], *badges[4];
+static lv_obj_t *arcs[4], *badges[4], *statWrap[4], *statImg[4];
+static lv_img_dsc_t *statSnap[4];
+struct Box { int x, y, w, h; };
+static Box statBox[4];
+static void stat_bake(int i) {  // re-render one stat into its cached image
+  lv_obj_update_layout(statWrap[i]);
+  lv_img_dsc_t *snap = lv_snapshot_take(statWrap[i], LV_IMG_CF_TRUE_COLOR_ALPHA);
+  if (!snap) return;
+  lv_img_set_src(statImg[i], snap);
+  if (statSnap[i]) lv_snapshot_free(statSnap[i]);
+  statSnap[i] = snap;
+}
 static lv_obj_t *clouds[2], *decorImg[2], *shadow;
 static PetView pet;
 static lv_obj_t *mudImg[3];
 static lv_obj_t *chip, *chipIcon, *chipLbl;
 static lv_obj_t *careBtn, *careIcon;
 static lv_obj_t *zzz[2];
-static lv_obj_t *itemImg, *medImg;
+static lv_obj_t *itemImg, *medImg, *eatOv;
 
 struct StatDef { int a0, a1; uint32_t col; const lv_img_dsc_t *icon; int ix, iy; };
 static const StatDef STATS[4] = {
@@ -105,7 +116,10 @@ void home_build(lv_obj_t *t) {
   pet.create(tile, 3, 233, 222);
   lv_obj_add_flag(pet.img, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(pet.img, pet_clicked, LV_EVENT_CLICKED, NULL);
-  itemImg = mk_img(tile, &spr_it_carrot, 2, 300, 250);
+  itemImg = mk_img(tile, &spr_it_carrot, 2, 300, 250);  // legacy side item (unused while eat frames have paws)
+  eatOv = lv_img_create(pet.img);
+  lv_obj_clear_flag(eatOv, LV_OBJ_FLAG_CLICKABLE);
+  show(eatOv, false);
   medImg = mk_img(tile, &spr_ic_med, 2, 233, 400);
   show(itemImg, false);
   show(medImg, false);
@@ -114,11 +128,31 @@ void home_build(lv_obj_t *t) {
   for (auto z : zzz) show(z, false);
 
   for (int i = 0; i < 4; i++) {
-    arcs[i] = mk_stat_arc(tile, STATS[i]);
-    badges[i] = mk_circle(tile, 40, C_PAPER, STATS[i].ix, STATS[i].iy, 3, C_INK);
+    // Each stat (rim arc + badge) is drawn by LVGL into a hidden wrapper and cached as a small image:
+    // anti-aliased arcs are expensive to redraw on every frame of a page swipe.
+    const StatDef &d = STATS[i];
+    int x0 = 999, y0 = 999, x1 = -999, y1 = -999;
+    for (int a = d.a0; a <= d.a1; a += 2)
+      for (int r : {208, 225}) {
+        int px = 233 + (int)(r * cosf(a * 0.0174533f)), py = 233 + (int)(r * sinf(a * 0.0174533f));
+        x0 = min(x0, px); x1 = max(x1, px); y0 = min(y0, py); y1 = max(y1, py);
+      }
+    x0 = min(x0 - 6, d.ix - 22); y0 = min(y0 - 6, d.iy - 22); x1 = max(x1 + 6, d.ix + 22); y1 = max(y1 + 6, d.iy + 22);
+    statBox[i] = {x0, y0, x1 - x0, y1 - y0};
+    statWrap[i] = mk_box(tile);
+    lv_obj_set_size(statWrap[i], x1 - x0, y1 - y0);
+    lv_obj_set_pos(statWrap[i], x0, y0);
+    lv_obj_add_flag(statWrap[i], LV_OBJ_FLAG_HIDDEN);
+    arcs[i] = mk_stat_arc(statWrap[i], d);
+    lv_obj_align(arcs[i], LV_ALIGN_TOP_LEFT, 233 - 219 - x0, 233 - 219 - y0);
+    badges[i] = mk_circle(statWrap[i], 40, C_PAPER, 0, 0, 3, C_INK);
+    lv_obj_align(badges[i], LV_ALIGN_TOP_LEFT, d.ix - 20 - x0, d.iy - 20 - y0);
     lv_obj_t *ic = lv_img_create(badges[i]);
-    lv_img_set_src(ic, sx(STATS[i].icon, 1));
+    lv_img_set_src(ic, sx(d.icon, 1));
     lv_obj_center(ic);
+    statImg[i] = lv_img_create(tile);
+    lv_obj_clear_flag(statImg[i], LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(statImg[i], x0, y0);
   }
 
   clockD.create(tile, 2, 233, 62, C_INK, 5);
@@ -181,8 +215,6 @@ void home_action(uint8_t act, int arg) {
   switch (act) {
     case ACT_EAT: {
       const ItemInfo &f = ITEMS[arg & 0xFF];
-      set_img(itemImg, f.spr, 2);
-      show(itemImg, true);
       pet.set_pose(PS_EAT);
       sound_play(SND_EAT);
       if (arg & 0x100) home_feedback("Again? Cook for me!", &spr_ic_kitchen, C_DIM, 3000);
@@ -222,13 +254,14 @@ void home_action(uint8_t act, int arg) {
     case ACT_HAPPY: pet.set_pose(PS_HAPPY); pet.hop(2); sound_play(SND_HAPPY); break;
     case ACT_SAD: pet.set_pose(PS_SAD); break;
     case ACT_WATER: if (arg) home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
-    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Fresh from the garden!", &spr_ic_sparkle, C_GREEN); break;
+    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Fresh veggies!", &spr_ic_sparkle, C_GREEN); break;
     case ACT_COOK: break;
   }
 }
 
 static void end_action() {
   actK = ACT_NONE;
+  show(eatOv, false);
   show(itemImg, false);
   show(medImg, false);
   lv_obj_set_style_translate_x(pet.img, 0, 0);
@@ -240,15 +273,21 @@ static uint8_t run_action(uint32_t ms) {
     case ACT_EAT: {
       if (e < 1500) {
         int c = e / 250;
-        int px = c < 2 ? 40 : c < 4 ? 30 : 20;  // shrink in steps via resampled copies (no layer zoom)
-        const lv_img_dsc_t *d = sz(ITEMS[actArg & 0xFF].spr, px, px);
-        if (lv_img_get_src(itemImg) != d) lv_img_set_src(itemImg, d);
+        // food held in the paws (spr_pet_eat_hold, pet x3 -> item x2) and nibbled smaller every 2 chomps
+        int px = c < 2 ? 40 : c < 4 ? 30 : 20;
+        const lv_img_dsc_t *d = sz(sx(ITEMS[actArg & 0xFF].spr, 2), px, px);
+        if (lv_img_get_src(eatOv) != d) {
+          lv_img_set_src(eatOv, d);
+          uint8_t fm = P.form > 1 ? 1 : P.form;
+          lv_obj_set_pos(eatOv, spr_pet_eat_hold[fm][0] - px / 2, spr_pet_eat_hold[fm][1] - px / 2);
+        }
+        show(eatOv, !(c >= 5 && (e % 250) > 125));
         if (c >= 5 && (e % 250) > 125) show(itemImg, false);
         return PS_EAT;
       }
       if (actStep == 0) {
         actStep = 1;
-        show(itemImg, false);
+        show(eatOv, false);
         heart_pop(146, 186);
         pet.hop(1);
         sound_play(SND_HAPPY);
@@ -341,10 +380,11 @@ void home_refresh() {
     if (v != lastArcVal[i]) {
       lv_arc_set_value(arcs[i], v);
       g_arc_opa(arcs[i], v > 0 ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_INDICATOR);
+      g_arc_col(arcs[i], v < 25 ? C_RED : STATS[i].col, LV_PART_INDICATOR);
+      g_border_col(badges[i], v < 25 ? C_RED : C_INK);
       lastArcVal[i] = v;
+      stat_bake(i);
     }
-    g_arc_col(arcs[i], v < 25 ? C_RED : STATS[i].col, LV_PART_INDICATOR);
-    g_border_col(badges[i], v < 25 ? C_RED : C_INK);
   }
   char b[16];
   snprintf(b, sizeof(b), "%u", P.coins);
@@ -452,4 +492,17 @@ void home_tick(uint32_t ms) {
   pet.set_pose(ps);
   pet.update(ms);
   update_chip(ms);
+}
+
+void home_debug_hide(int m) {
+  for (int i = 0; i < 4; i++) show(statImg[i], !(m & 3));
+  show(pet.img, !(m & 4));
+  for (auto c : clouds) show(c, !(m & 8));
+  for (auto d : decorImg) show(d, !(m & 8));
+  show(clockD.cont, !(m & 16));
+  show(infoPill, !(m & 16));
+  show(careBtn, !(m & 32));
+  show(chip, !(m & 32));
+  show(sceneImg, !(m & 64));
+  show(shadow, !(m & 128));
 }

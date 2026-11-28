@@ -4,6 +4,7 @@
 #include "study.h"
 #include "hw.h"
 #include "sound.h"
+#include <math.h>
 
 static lv_obj_t *list, *slider, *swSound, *swAuto, *nameLbl, *resetBar, *resetRow;
 static lv_obj_t *stepVal[4];
@@ -229,32 +230,40 @@ void settings_build(lv_obj_t *t) {
   lv_label_set_text(foot, "Tuffet's Garden v2.0  " BULLET "  ESP32-S3");
 
   // bottom fade (paper) + masks that keep the list inside the picture
-  for (int i = 0; i < 4; i++) {  // soft top edge under the title
-    lv_obj_t *band = mk_rect(t, 70, 88 + i * 3, 326, 3, 0, C_PAPER);
-    lv_obj_set_style_bg_opa(band, (lv_opa_t)(230 - i * 60), 0);
-  }
-  for (int i = 0; i < 6; i++) {
-    lv_obj_t *band = mk_rect(t, 70, 352 + i * 5, 326, 5, 0, C_PAPER);
-    lv_obj_set_style_bg_opa(band, (lv_opa_t)(40 * (i + 1)), 0);
-  }
-  mk_rect(t, 70, 382, 326, 60, 0, C_PAPER);
+  auto band = [&](int y, int h, lv_opa_t opa) {  // paper band clipped to the disc chord (never paints the rim)
+    int dy = max(abs(y - 233), abs(y + h - 233));
+    int half = dy < 198 ? (int)sqrtf(198.0f * 198 - dy * dy) : 0;
+    lv_obj_t *b = mk_rect(t, 233 - half, y, 2 * half, h, 0, C_PAPER);
+    lv_obj_set_style_bg_opa(b, opa, 0);
+  };
+  for (int i = 0; i < 4; i++) band(88 + i * 3, 3, (lv_opa_t)(230 - i * 60));
+  for (int i = 0; i < 6; i++) band(352 + i * 5, 5, (lv_opa_t)(40 * (i + 1)));
+  for (int y = 382; y < 432; y += 10) band(y, 10, LV_OPA_COVER);
   static lv_obj_t *hint;
   hint = mk_label(t, F_M12, C_DIM, "swipe up for more", 233, 398);
   lv_obj_add_event_cb(list, [](lv_event_t *) { show(hint, lv_obj_get_scroll_bottom(list) > 12); }, LV_EVENT_SCROLL, NULL);
-  lv_obj_t *rim = mk_box(t);
+  static lv_obj_t *rim, *fr;
+  rim = mk_box(t);
   lv_obj_set_size(rim, 520, 520);
   place(rim, 233, 233);
   lv_obj_set_style_radius(rim, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_border_width(rim, 260 - 204, 0);
   lv_obj_set_style_border_color(rim, COL(0), 0);
   lv_obj_set_style_border_opa(rim, LV_OPA_COVER, 0);
-  lv_obj_t *fr = mk_box(t);
+  fr = mk_box(t);
   lv_obj_set_size(fr, 408, 408);
   place(fr, 233, 233);
   lv_obj_set_style_radius(fr, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_border_width(fr, 6, 0);
   lv_obj_set_style_border_color(fr, COL(C_PAPER), 0);
   lv_obj_set_style_border_opa(fr, LV_OPA_COVER, 0);
+  show(rim, false);
+  show(fr, false);
+  lv_obj_add_event_cb(list, [](lv_event_t *) {
+    bool need = lv_obj_get_scroll_y(list) > 4;
+    show(rim, need);
+    show(fr, need);
+  }, LV_EVENT_SCROLL, NULL);
   // nothing in the list may scroll itself into view on focus (taps would land on the wrong row)
   struct W { static void clear(lv_obj_t *o) {
     lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLL_ON_FOCUS);

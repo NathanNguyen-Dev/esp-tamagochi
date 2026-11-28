@@ -1,5 +1,6 @@
 // Dev / QA serial commands (DESIGN.md section 8, v2). Registered with devhook_set_app_handler().
 #include "devcmd.h"
+#include <Preferences.h>
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -553,6 +554,47 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
   if (cmd == "TOUCHLOG") { hw_touch_log(a1.toInt() != 0); ok("touchlog=%d", a1.toInt() != 0); return true; }
+  if (cmd == "HOMEHIDE") {  // HOMEHIDE <mask>: 1 arcs 2 badges 4 pet 8 clouds/decor 16 clock/pill 32 care/chip 64 scene 128 shadow
+    extern void home_debug_hide(int);
+    home_debug_hide(a1.toInt());
+    ui_goto(TILE_HOME, false);
+    uint32_t f0 = hw_flush_us(), t0 = micros();
+    lv_obj_invalidate(lv_scr_act());
+    lv_refr_now(NULL);
+    ok("home redraw %lums (flush %lums)", (unsigned long)((micros() - t0) / 1000), (unsigned long)((hw_flush_us() - f0) / 1000));
+    return true;
+  }
+  if (cmd == "HIDESCENE") { extern void scene_debug_hide(bool); scene_debug_hide(a1.toInt()); ok("hidescene"); return true; }
+  if (cmd == "FLUSH") {  // FLUSH dma | FLUSH default dma|gfx (boot default, NVS)
+    if (a1 == "dma") { bool okk = hw_flush_dma(); ok("dma=%d", okk); return true; }
+    if (a1 == "default") {
+      Preferences pr;
+      pr.begin("tuffet", false);
+      pr.putUChar("flushdma", a2 == "dma");
+      pr.end();
+      ok("default=%s", a2 == "dma" ? "dma" : "gfx");
+      return true;
+    }
+    ok("mode=%s", hw_flush_is_dma() ? "dma" : "gfx");
+    return true;
+  }
+  if (cmd == "BENCH") {  // full-screen redraw time per tile: total / flush
+    char out[200];
+    int len = 0;
+    int keep = ui_tile();
+    for (int t = 0; t < 5; t++) {
+      ui_goto(t, false);
+      lv_refr_now(NULL);
+      uint32_t f0 = hw_flush_us(), t0 = micros();
+      lv_obj_invalidate(lv_scr_act());
+      lv_refr_now(NULL);
+      uint32_t tot = micros() - t0, fl = hw_flush_us() - f0;
+      len += snprintf(out + len, sizeof(out) - len, "t%d=%lu/%lums ", t, (unsigned long)(tot / 1000), (unsigned long)(fl / 1000));
+    }
+    ui_goto(keep, false);
+    ok("%s", out);
+    return true;
+  }
   if (cmd == "PERF") { char b[200]; hw_perf(b, sizeof(b)); ok("%s", b); return true; }
   if (cmd == "SAVE") { store_save(); store_save_settings(); ok("saved"); return true; }
   if (cmd == "LOAD") { store_init(); hw_set_bright_level(S.bright); sound_enable(S.sound); ui_refresh(); ok("loaded"); return true; }

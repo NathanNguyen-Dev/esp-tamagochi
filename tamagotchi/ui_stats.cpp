@@ -124,20 +124,29 @@ void stats_build(lv_obj_t *t) {
   pastEmpty = lbl_center(scroll, F_M14, C_MUTE, PAST_Y, "None yet");
 
   // keep scrolled content inside the picture: cream frame + black rim masks, fixed above the scroller
-  lv_obj_t *rim = mk_box(t);
+  static lv_obj_t *rim, *fr;
+  rim = mk_box(t);
   lv_obj_set_size(rim, 520, 520);
   place(rim, 233, 233);
   lv_obj_set_style_radius(rim, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_border_width(rim, 260 - 204, 0);
   lv_obj_set_style_border_color(rim, COL(0), 0);
   lv_obj_set_style_border_opa(rim, LV_OPA_COVER, 0);
-  lv_obj_t *fr = mk_box(t);
+  fr = mk_box(t);
   lv_obj_set_size(fr, 408, 408);
   place(fr, 233, 233);
   lv_obj_set_style_radius(fr, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_border_width(fr, 6, 0);
   lv_obj_set_style_border_color(fr, COL(C_PAPER), 0);
   lv_obj_set_style_border_opa(fr, LV_OPA_COVER, 0);
+  // the masks are full-screen circle draws: only needed while content is scrolled off the top
+  show(rim, false);
+  show(fr, false);
+  lv_obj_add_event_cb(scroll, [](lv_event_t *) {
+    bool need = lv_obj_get_scroll_y(scroll) > 4;
+    show(rim, need);
+    show(fr, need);
+  }, LV_EVENT_SCROLL, NULL);
   stats_refresh();
 }
 

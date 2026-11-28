@@ -31,3 +31,6 @@ bool hw_shake_event();     // true once per detected shake
 void hw_perf(char *out, size_t n);   // render stats since last call
 void hw_touch_log(bool on);          // print raw touch transitions (TOUCHLOG dev command)
 void hw_block_input(uint32_t ms);    // ignore presses that start within the next ms (overlay open guard)
+uint32_t hw_flush_us();               // accumulated flush time (BENCH)
+bool hw_flush_dma();                  // switch to esp_lcd DMA flush (one-way until reboot)
+bool hw_flush_is_dma();

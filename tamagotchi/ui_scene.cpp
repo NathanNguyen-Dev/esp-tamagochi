@@ -158,8 +158,13 @@ static void img_deleted(lv_event_t *e) {
   }
 }
 
+static lv_obj_t *allScenes[16];
+static int nScenes = 0;
+void scene_debug_hide(bool h) { for (int i = 0; i < nScenes; i++) show(allScenes[i], !h); }
+
 lv_obj_t *scene_img(lv_obj_t *parent, SceneKind k) {
   lv_obj_t *i = lv_img_create(parent);
+  if (nScenes < 16 && persistent(k)) allScenes[nScenes++] = i;
   lv_img_set_src(i, scene_get(k));
   lv_obj_set_pos(i, 27, 27);
   lv_obj_clear_flag(i, LV_OBJ_FLAG_CLICKABLE);

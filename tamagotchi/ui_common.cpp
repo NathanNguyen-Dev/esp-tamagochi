@@ -15,7 +15,36 @@ int art_scale(const lv_img_dsc_t *src, int nominal) {
 #endif
 }
 
-const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) { return spr_get(src, scale); }
+// INDEXED_8BIT sprites are decoded line by line by LVGL (slow on big ones): keep a TRUE_COLOR_ALPHA copy in PSRAM.
+struct TcEntry { const lv_img_dsc_t *src, *dsc; };
+static TcEntry tcTab[300];
+static int tcN = 0;
+static const lv_img_dsc_t *tc(const lv_img_dsc_t *src) {
+  if (!src || src->header.cf != LV_IMG_CF_INDEXED_8BIT) return src;
+  for (int i = 0; i < tcN; i++) if (tcTab[i].src == src) return tcTab[i].dsc;
+  if (tcN >= 300) return src;
+  int n = src->header.w * src->header.h;
+  uint8_t *out = (uint8_t *)heap_caps_malloc(n * 3, MALLOC_CAP_SPIRAM);
+  lv_img_dsc_t *d = (lv_img_dsc_t *)heap_caps_malloc(sizeof(lv_img_dsc_t), MALLOC_CAP_SPIRAM);
+  if (!out || !d) return src;
+  const lv_color32_t *pal = (const lv_color32_t *)src->data;
+  const uint8_t *idx = src->data + 256 * 4;
+  for (int i = 0; i < n; i++) {
+    lv_color32_t c = pal[idx[i]];
+    uint16_t v = (uint16_t)(((c.ch.red & 0xF8) << 8) | ((c.ch.green & 0xFC) << 3) | (c.ch.blue >> 3));
+    out[3 * i] = v & 0xFF;
+    out[3 * i + 1] = v >> 8;
+    out[3 * i + 2] = c.ch.alpha;
+  }
+  *d = *src;
+  d->header.cf = LV_IMG_CF_TRUE_COLOR_ALPHA;
+  d->data_size = n * 3;
+  d->data = out;
+  tcTab[tcN++] = {src, d};
+  return d;
+}
+
+const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) { return tc(spr_get(src, scale)); }
 
 // arbitrary-size copy (cached), for the few places that need an in-between size
 struct SizedEntry { const lv_img_dsc_t *src; int16_t w, h; const lv_img_dsc_t *dsc; };
@@ -190,7 +219,7 @@ lv_obj_t *mk_chip(lv_obj_t *parent, int cy, lv_obj_t **icon, lv_obj_t **label) {
   lv_obj_t *i = lv_img_create(c);
   lv_obj_t *l = lv_label_create(c);
   lv_obj_set_style_text_font(l, F_M16, 0);
-  lv_obj_set_style_max_width(l, 186, 0);
+  lv_obj_set_style_max_width(l, 168, 0);
   lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
   lv_label_set_text(l, "");
   if (icon) *icon = i;

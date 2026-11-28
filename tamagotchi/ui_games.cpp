@@ -57,7 +57,7 @@ static int basketX = 233;
 static uint32_t lastSpawn = 0, lastTickMs = 0;
 
 void games_drag(int x) {
-  basketX = constrain(x, 140, 326);  // basket (120 px) stays inside the disc at y 356
+  basketX = constrain(x, 166, 300);  // basket corners (±56, y 388) stay inside the disc
   if (basket) place(basket, basketX, 356);
 }
 
@@ -93,7 +93,7 @@ static void catch_tick(uint32_t ms, uint32_t e) {
       if (f.alive) continue;
       f.alive = true;
       f.bug = (esp_random() % 5) == 0;
-      f.x = 140 + esp_random() % 187;
+      f.x = 166 + esp_random() % 135;
       f.y = 70;
       f.v = 120 + 100 * prog + (esp_random() % 30);
       set_img(f.o, f.bug ? &spr_gm_bug : &spr_it_carrot, 2);
@@ -146,7 +146,7 @@ static void pull_tap(lv_event_t *) {
     hits++;
     set_img(turnip, &spr_gm_turnip_pull_1, 4);
     anim_hop(turnip, 20, 200, 1);
-    set_img(pullPet, pet_sprite(P.form, POSE_HARVEST), 2);
+    set_img(pullPet, pet_sprite(P.form, POSE_HARVEST), 3);
     show(pullHold, true);
     sound_play(SND_HARVEST);
   } else {
@@ -191,9 +191,9 @@ static void open_pull(lv_obj_t *r) {
   lv_obj_set_style_arc_rounded(zone, true, LV_PART_INDICATOR);
   lv_obj_clear_flag(zone, LV_OBJ_FLAG_CLICKABLE);
   needle = mk_circle(r, 28, C_RED, 233, 66, 3);
-  turnip = mk_img(r, &spr_gm_turnip_pull_0, 4, 290, 310);
-  pullPet = mk_img(r, pet_sprite(P.form, POSE_HAPPY), 2, 150, 300);
-  pullHold = pet_hold_add(pullPet, P.form, 2, &spr_it_turnip);
+  turnip = mk_img(r, &spr_gm_turnip_pull_0, 4, 300, 300);
+  pullPet = mk_img(r, pet_sprite(P.form, POSE_HAPPY), 3, 162, 278);  // x3 fills the scene (QA R2-m3)
+  pullHold = pet_hold_add(pullPet, P.form, 3, &spr_it_turnip);
   show(pullHold, false);
   mk_label(r, F_M20, C_INK, "Pull!", 233, 120);
   for (int i = 0; i < PULL_ROUNDS; i++) pips[i] = mk_circle(r, 12, C_PAPER, 233 - 36 + 18 * i, 148, 2);
@@ -214,7 +214,7 @@ static void pull_tick(uint32_t ms) {
     pauseUntil = 0;
     if (round_ >= PULL_ROUNDS) { ov_open_result(1, hits, true); return; }
     set_img(turnip, &spr_gm_turnip_pull_0, 4);
-    set_img(pullPet, pet_sprite(P.form, POSE_HAPPY), 2);
+    set_img(pullPet, pet_sprite(P.form, POSE_HAPPY), 3);
     show(pullHold, false);
     new_zone();
   }

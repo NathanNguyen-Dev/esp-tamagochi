@@ -8,6 +8,56 @@
 static lv_obj_t *tv;
 static lv_obj_t *tiles[5];
 static int cur = TILE_HOME;
+// Swipe acceleration: each tile = live content box + a full-page snapshot "cover". While the tileview slides,
+// the live content is hidden and only the covers (plain RGB565 blits from PSRAM) are drawn.
+static lv_obj_t *content[5], *cover[5];
+static lv_img_dsc_t *coverSnap[5];
+static uint32_t coverT[5];
+static bool sliding = false;
+
+static void cover_take(int i) {
+  lv_obj_update_layout(content[i]);
+  lv_img_dsc_t *snap = lv_snapshot_take(content[i], LV_IMG_CF_TRUE_COLOR);
+  if (!snap) return;
+  lv_img_set_src(cover[i], snap);
+  if (coverSnap[i]) lv_snapshot_free(coverSnap[i]);
+  coverSnap[i] = snap;
+  coverT[i] = millis();
+}
+
+static void tv_scroll(lv_event_t *e) {
+  lv_event_code_t c = lv_event_get_code(e);
+  if (c == LV_EVENT_SCROLL_BEGIN && !sliding) {
+    sliding = true;
+    for (int i = 0; i < 5; i++) {
+      if (abs(i - cur) > 1) continue;
+      if (i == cur || !coverSnap[i]) cover_take(i);
+      lv_obj_clear_flag(cover[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(content[i], LV_OBJ_FLAG_HIDDEN);
+    }
+  } else if (c == LV_EVENT_SCROLL_END && sliding) {
+    sliding = false;
+    for (int i = 0; i < 5; i++) {
+      lv_obj_add_flag(cover[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(content[i], LV_OBJ_FLAG_HIDDEN);
+    }
+  }
+}
+
+// keep the neighbours' covers fresh while idle (one snapshot every ~2 s)
+static void covers_idle_refresh(uint32_t ms) {
+  static uint32_t last = 0;
+  if (sliding || ov_kind() != OV_NONE || ms - last < 2000) return;
+  last = ms;
+  int best = -1;
+  uint32_t oldest = 0xFFFFFFFF;
+  for (int i = cur - 1; i <= cur + 1; i += 2) {
+    if (i < 0 || i > 4) continue;
+    if (!coverSnap[i]) { best = i; break; }
+    if (coverT[i] < oldest) { oldest = coverT[i]; best = i; }
+  }
+  if (best >= 0) cover_take(best);
+}
 static bool pendDone = false;
 static int pendAlert = -1;
 static uint32_t shakeCool = 0;
@@ -29,6 +79,7 @@ void ui_lock_scroll(bool lock) {
 
 static void on_tile(int t) {
   cur = t;
+  if (sliding) { /* SCROLL_END restores the live content */ }
   dots_set(t, t == TILE_STUDY ? 422 : 446, t == TILE_STUDY);
   if (t == TILE_STATS) stats_refresh();
   if (t == TILE_SETTINGS) settings_refresh();
@@ -70,12 +121,21 @@ void ui_init() {
     lv_obj_set_style_bg_opa(tiles[i], LV_OPA_TRANSP, 0);
     lv_obj_set_scrollbar_mode(tiles[i], LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(tiles[i], LV_OBJ_FLAG_SCROLLABLE);
+    content[i] = mk_box(tiles[i]);
+    lv_obj_set_size(content[i], 466, 466);
+    lv_obj_add_flag(content[i], LV_OBJ_FLAG_CLICKABLE);  // taps on empty areas reach the page (Home lights-off)
+    cover[i] = lv_img_create(tiles[i]);
+    lv_obj_set_pos(cover[i], 0, 0);
+    lv_obj_clear_flag(cover[i], LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(cover[i], LV_OBJ_FLAG_HIDDEN);
   }
-  stats_build(tiles[TILE_STATS]);
-  home_build(tiles[TILE_HOME]);
-  garden_build(tiles[TILE_GARDEN]);
-  study_build(tiles[TILE_STUDY]);
-  settings_build(tiles[TILE_SETTINGS]);
+  stats_build(content[TILE_STATS]);
+  home_build(content[TILE_HOME]);
+  garden_build(content[TILE_GARDEN]);
+  study_build(content[TILE_STUDY]);
+  settings_build(content[TILE_SETTINGS]);
+  lv_obj_add_event_cb(tv, tv_scroll, LV_EVENT_SCROLL_BEGIN, NULL);
+  lv_obj_add_event_cb(tv, tv_scroll, LV_EVENT_SCROLL_END, NULL);
   lv_obj_add_event_cb(tv, tv_changed, LV_EVENT_VALUE_CHANGED, NULL);
   dots_create(scr);
   ui_goto(TILE_HOME, false);
@@ -179,4 +239,5 @@ void ui_tick() {
   if (cur == TILE_STUDY || cur == TILE_GARDEN || cur == TILE_SETTINGS) study_ui_tick(ms);
   if (cur == TILE_STATS) stats_tick(ms);
   ov_tick(ms);
+  covers_idle_refresh(ms);
 }
