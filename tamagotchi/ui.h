@@ -15,12 +15,12 @@
 #define C_SKY 0xA9DEF9
 #define C_SKY_DUSK 0xF9C59A
 #define C_SKY_NIGHT 0x26315F
-#define C_HILL 0x7CCB5A
-#define C_HILL_BACK 0x5DAF45
-#define C_HILL_SHADOW 0x4E9A3C
+#define C_HILL 0x62B544
+#define C_HILL_BACK 0x3F9440
+#define C_HILL_SHADOW 0x357F37
 #define C_NHILL 0x4F7F45
 #define C_NHILL_BACK 0x3F6B3A
-#define C_SOIL 0x9A6440
+#define C_SOIL 0xA86E47
 #define C_SOIL_DARK 0x6E4428
 #define C_RED 0xE8473E
 #define C_GREEN 0x6CC24A
@@ -117,6 +117,8 @@ struct PetView {
   uint8_t staticPose = 0;
   uint32_t t0 = 0, nextBlink = 0, blinkUntil = 0;
   int dx = 0;
+  int16_t holdItem = -1;          // it_* index drawn in the paws during POSE_HARVEST (-1 none)
+  lv_obj_t *hold = nullptr;
   const lv_img_dsc_t *cur = nullptr;
   void create(lv_obj_t *parent, int scale, int cx, int cy);
   void set_pose(uint8_t s);
@@ -124,6 +126,8 @@ struct PetView {
   void hop(int count = 2, int dy = 12);
 };
 const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose);
+// v4 harvest overlay: crop sprite held in the paws (child of the pet image so it follows hops)
+lv_obj_t *pet_hold_add(lv_obj_t *petImg, uint8_t form, int scale, const lv_img_dsc_t *item);
 uint8_t ui_pose_set();               // home-style pose set for the current pet state
 extern int8_t g_forcePose;           // POSE dev command (-1 = none)
 extern uint32_t g_forceUntil;

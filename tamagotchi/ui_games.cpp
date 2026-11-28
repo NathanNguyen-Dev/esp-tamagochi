@@ -57,7 +57,7 @@ static int basketX = 233;
 static uint32_t lastSpawn = 0, lastTickMs = 0;
 
 void games_drag(int x) {
-  basketX = constrain(x, 120, 346);
+  basketX = constrain(x, 140, 326);  // basket (120 px) stays inside the disc at y 356
   if (basket) place(basket, basketX, 356);
 }
 
@@ -93,7 +93,7 @@ static void catch_tick(uint32_t ms, uint32_t e) {
       if (f.alive) continue;
       f.alive = true;
       f.bug = (esp_random() % 5) == 0;
-      f.x = 120 + esp_random() % 227;
+      f.x = 140 + esp_random() % 187;
       f.y = 70;
       f.v = 120 + 100 * prog + (esp_random() % 30);
       set_img(f.o, f.bug ? &spr_gm_bug : &spr_it_carrot, 2);
@@ -126,7 +126,7 @@ static void catch_tick(uint32_t ms, uint32_t e) {
 
 // ================================================================== PULL
 static const int PULL_ROUNDS = 5;
-static lv_obj_t *needle, *zone, *turnip, *pullPet, *pips[PULL_ROUNDS];
+static lv_obj_t *needle, *zone, *turnip, *pullPet, *pullHold, *pips[PULL_ROUNDS];
 static int round_ = 0, hits = 0, zoneA = 270, zoneW = 20;
 static float needleA = 202, needleDir = 1, needleSpeed = 90;
 static uint32_t pauseUntil = 0;
@@ -147,6 +147,7 @@ static void pull_tap(lv_event_t *) {
     set_img(turnip, &spr_gm_turnip_pull_1, 4);
     anim_hop(turnip, 20, 200, 1);
     set_img(pullPet, pet_sprite(P.form, POSE_HARVEST), 2);
+    show(pullHold, true);
     sound_play(SND_HARVEST);
   } else {
     shake_obj(turnip);
@@ -192,6 +193,8 @@ static void open_pull(lv_obj_t *r) {
   needle = mk_circle(r, 28, C_RED, 233, 66, 3);
   turnip = mk_img(r, &spr_gm_turnip_pull_0, 4, 290, 310);
   pullPet = mk_img(r, pet_sprite(P.form, POSE_HAPPY), 2, 150, 300);
+  pullHold = pet_hold_add(pullPet, P.form, 2, &spr_it_turnip);
+  show(pullHold, false);
   mk_label(r, F_M20, C_INK, "Pull!", 233, 120);
   for (int i = 0; i < PULL_ROUNDS; i++) pips[i] = mk_circle(r, 12, C_PAPER, 233 - 36 + 18 * i, 148, 2);
   scoreLbl = nullptr;
@@ -212,6 +215,7 @@ static void pull_tick(uint32_t ms) {
     if (round_ >= PULL_ROUNDS) { ov_open_result(1, hits, true); return; }
     set_img(turnip, &spr_gm_turnip_pull_0, 4);
     set_img(pullPet, pet_sprite(P.form, POSE_HAPPY), 2);
+    show(pullHold, false);
     new_zone();
   }
   needleA += needleDir * needleSpeed * dt;
@@ -258,9 +262,9 @@ static void open_shake(lv_obj_t *r) {
     apples[i].st = 0;
   }
   mk_img(r, &spr_gm_basket, 2, 233, 356);
-  lv_obj_t *ban = mk_rect(r, 233 - 108, 66 - 17, 216, 34, 17, C_YELLOW, 3);
+  lv_obj_t *ban = mk_rect(r, 233 - 90, 76 - 16, 180, 32, 16, C_YELLOW, 3);  // fits inside the disc at this height
   lv_obj_t *bl = lv_label_create(ban);
-  lv_obj_set_style_text_font(bl, F_M16, 0);
+  lv_obj_set_style_text_font(bl, F_M14, 0);
   lv_obj_set_style_text_color(bl, COL(C_INK), 0);
   lv_label_set_text(bl, "Shake the board!");
   lv_obj_center(bl);
@@ -355,6 +359,7 @@ void ov_open_result(int g, int n, bool apply) {
   if (apply) pet_game_done(n, crop, &dh, &dc);
   mk_circle(r, 340, C_PAPER, 233, 233, 3);
   lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HARVEST), 2, 233, 140);
+  if (n > 0) pet_hold_add(pe, P.form, 2, ITEMS[crop].spr);
   anim_hop(pe, 10, 180, 2);
   int great = game == 1 ? 4 : 10, nice = game == 1 ? 2 : 5;  // Pull has only 5 rounds
   mk_label(r, F_M24, C_INK, n >= great ? "Great haul!" : n >= nice ? "Nice picking!" : "Good try!", 233, 222);

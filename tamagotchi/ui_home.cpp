@@ -222,7 +222,7 @@ void home_action(uint8_t act, int arg) {
     case ACT_HAPPY: pet.set_pose(PS_HAPPY); pet.hop(2); sound_play(SND_HAPPY); break;
     case ACT_SAD: pet.set_pose(PS_SAD); break;
     case ACT_WATER: if (arg) home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
-    case ACT_HARVEST: pet.hop(2); if (arg) home_feedback("Fresh from the garden!", &spr_ic_sparkle, C_GREEN); break;
+    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Fresh from the garden!", &spr_ic_sparkle, C_GREEN); break;
     case ACT_COOK: break;
   }
 }
@@ -437,7 +437,11 @@ void home_tick(uint32_t ms) {
       P.pendingPose = 255;
     } else if ((int32_t)(ms - nextVariety) > 0) {
       nextVariety = ms + 20000 + esp_random() % 20000;
-      if (farm_any_ripe()) home_action(ACT_HARVEST);
+      if (farm_any_ripe()) {
+        for (int i = 0; i < farm_unlocked(); i++)
+          if (farm_state(i) == PL_RIPE) { g_lastHarvest = CROPS[P.plots[i].crop].item; break; }
+        home_action(ACT_HARVEST);
+      }
       else if (farm_any_thirsty(0)) home_action(ACT_WATER);
     }
   }

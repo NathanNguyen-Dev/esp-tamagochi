@@ -343,6 +343,17 @@ const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose) {
   return spr_pet[form][pose];
 }
 
+lv_obj_t *pet_hold_add(lv_obj_t *petImg, uint8_t form, int scale, const lv_img_dsc_t *item) {
+  if (form > 1) form = 1;
+  const lv_img_dsc_t *d = sx(item, scale);
+  lv_obj_t *h = lv_img_create(petImg);
+  lv_img_set_src(h, d);
+  lv_obj_clear_flag(h, LV_OBJ_FLAG_CLICKABLE);
+  int hx = spr_pet_hold[form][0] * scale / 3, hy = spr_pet_hold[form][1] * scale / 3;  // native ns = 3
+  lv_obj_set_pos(h, hx - d->header.w / 2, hy - d->header.h / 2);
+  return h;
+}
+
 uint8_t ui_pose_set() {
   if (pet_asleep()) return PS_SLEEP;
   if (P.sick) return PS_SICK;
@@ -419,10 +430,26 @@ void PetView::update(uint32_t ms) {
     case PS_COOK: pose = POSE_COOK; break;
     case PS_STATIC: pose = sp; break;
   }
-  const lv_img_dsc_t *src = pet_sprite(form >= 0 ? form : P.form, pose);
+  uint8_t f = form >= 0 ? form : P.form;
+  const lv_img_dsc_t *src = pet_sprite(f, pose);
   if (src != cur) {
     cur = src;
     lv_img_set_src(img, sx(src, scale));
+  }
+  bool wantHold = pose == POSE_HARVEST && holdItem >= 0 && holdItem < IT_N;
+  if (wantHold) {
+    const lv_img_dsc_t *it = ITEMS[holdItem].spr;
+    if (!hold) hold = pet_hold_add(img, f, scale, it);
+    else {
+      const lv_img_dsc_t *d = sx(it, scale);
+      if (lv_img_get_src(hold) != d) {
+        lv_img_set_src(hold, d);
+        lv_obj_set_pos(hold, spr_pet_hold[f][0] * scale / 3 - d->header.w / 2, spr_pet_hold[f][1] * scale / 3 - d->header.h / 2);
+      }
+    }
+    show(hold, true);
+  } else if (hold) {
+    show(hold, false);
   }
   if (sx_ != dx) {
     dx = sx_;

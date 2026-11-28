@@ -412,6 +412,7 @@ void ov_open_done(bool demo) {
   for (int i = 0; i < 4; i++) dDrops[i] = mk_img(r, &spr_gm_raindrop, 2, DR[i][0], DR[i][1]);
   mk_label(r, F_M24, C_INK, dSet ? "Set complete!" : "Session done!", 233, 64);
   lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HARVEST), 3, 233, 198);
+  pet_hold_add(pe, P.form, 3, &spr_it_carrot);
   anim_hop(pe, 12, 220, LV_ANIM_REPEAT_INFINITE);
 
   char b[32];

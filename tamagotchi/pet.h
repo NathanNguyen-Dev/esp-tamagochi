@@ -145,6 +145,7 @@ bool farm_plant(int i, Crop c, bool free);
 void farm_water(int i);            // i < 0 = all
 int farm_harvest(int i, Item *item);  // returns count added (0 if nothing)
 int farm_harvest_all();
+extern int8_t g_lastHarvest;      // it_* of the most recent harvest (for the held-crop pose)
 void farm_grow_min(int i, float min);
 void farm_set_stage(int i, int stage);  // 0-3, 4 = wilt
 void farm_clear(int i);

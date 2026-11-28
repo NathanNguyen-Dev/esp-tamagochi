@@ -614,6 +614,8 @@ void farm_water(int i) {
   store_save();
 }
 
+int8_t g_lastHarvest = IT_CARROT;
+
 int farm_harvest(int i, Item *item) {
   Plot &p = P.plots[i];
   if (!ripe(p)) return 0;
@@ -621,6 +623,7 @@ int farm_harvest(int i, Item *item) {
   int n = c.yield;
   if (p.rotten) n = max(1, n / 2);
   P.pantry[c.item] += n;
+  g_lastHarvest = c.item;
   if (item) *item = c.item;
   P.harvested += n;
   pet_add_xp(2);

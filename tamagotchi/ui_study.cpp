@@ -57,6 +57,7 @@ void study_build(lv_obj_t *t) {
   for (int i = 0; i < 6; i++) pips[i] = mk_circle(tile, 12, C_PAPER3, 206 + 18 * i, 52, 2, C_INK);
   modeLbl = mk_label(tile, F_M20, C_DIM, "Ready to focus?", 233, 80);
   pet.create(tile, 2, 233, 160);
+  pet.holdItem = IT_CARROT;
   timeD.create(tile, 3, 233, 252, C_INK, 5);
   timeD.set("25:00");
 
