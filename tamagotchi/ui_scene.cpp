@@ -41,8 +41,9 @@ static lv_obj_t *rect(lv_obj_t *disc, int x, int y, int w, int h, uint32_t fill)
 }
 static void sprite(lv_obj_t *disc, const lv_img_dsc_t *s, int scale, int cx, int cy) {
   lv_obj_t *i = lv_img_create(disc);
-  lv_img_set_src(i, sx(s, scale));
-  lv_obj_set_pos(i, cx - s->header.w * scale / 2 - 35, cy - s->header.h * scale / 2 - 35);
+  const lv_img_dsc_t *d = sx(s, scale);
+  lv_img_set_src(i, d);
+  lv_obj_set_pos(i, cx - d->header.w / 2 - 35, cy - d->header.h / 2 - 35);
 }
 static void wedges(lv_obj_t *disc, int n, float offset, float half, uint32_t col) {
   for (int i = 0; i < n; i++) {
@@ -127,7 +128,7 @@ static lv_img_dsc_t *build(SceneKind k) {
   lv_obj_update_layout(root);
   lv_img_dsc_t *snap = lv_snapshot_take(root, LV_IMG_CF_TRUE_COLOR);
   lv_obj_del(root);
-  Serial.printf("[scene] %d built in %lums\n", k, (unsigned long)(millis() - t0));
+  (void)t0;
   return snap;
 }
 

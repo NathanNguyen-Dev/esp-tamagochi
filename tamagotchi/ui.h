@@ -44,6 +44,7 @@
 #define BULLET "\xE2\x80\xA2"
 
 // ---------------------------------------------------------------- helpers (ui_common.cpp)
+int art_scale(const lv_img_dsc_t *src, int nominal);           // central zoom policy (see ui_common.cpp)
 const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale);   // cached nearest-neighbour upscale (PSRAM)
 lv_obj_t *mk_box(lv_obj_t *parent);                              // unstyled, non-clickable obj
 lv_obj_t *mk_img(lv_obj_t *parent, const lv_img_dsc_t *src, int scale, int cx, int cy);

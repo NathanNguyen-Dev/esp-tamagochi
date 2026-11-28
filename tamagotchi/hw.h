@@ -29,3 +29,4 @@ bool hw_display_asleep();
 bool hw_shake_event();     // true once per detected shake
 
 void hw_perf(char *out, size_t n);   // render stats since last call
+void hw_touch_log(bool on);          // print raw touch transitions (TOUCHLOG dev command)

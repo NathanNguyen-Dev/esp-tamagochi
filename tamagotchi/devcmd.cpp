@@ -552,6 +552,7 @@ bool devcmd_handle(const String &raw) {
     ok("scrolled %d", dy);
     return true;
   }
+  if (cmd == "TOUCHLOG") { hw_touch_log(a1.toInt() != 0); ok("touchlog=%d", a1.toInt() != 0); return true; }
   if (cmd == "PERF") { char b[200]; hw_perf(b, sizeof(b)); ok("%s", b); return true; }
   if (cmd == "SAVE") { store_save(); store_save_settings(); ok("saved"); return true; }
   if (cmd == "LOAD") { store_init(); hw_set_bright_level(S.bright); sound_enable(S.sound); ui_refresh(); ok("loaded"); return true; }

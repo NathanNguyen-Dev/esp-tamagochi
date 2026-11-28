@@ -7,7 +7,21 @@ struct ScaledEntry { const lv_img_dsc_t *src; uint8_t scale; lv_img_dsc_t *dsc; 
 static ScaledEntry cacheTab[500];
 static int cacheN = 0;
 
+// Single place that maps a design's nominal pixel-art scale to the zoom actually used. Today every sprite is
+// low-res pixel art drawn at integer scale. When native-resolution art lands (same names, bigger sizes), adjust
+// only this function / table: layouts read sprite sizes from lv_img_dsc_t, never hard-coded pixels.
+int art_scale(const lv_img_dsc_t *src, int nominal) {
+  if (!src) return 1;
+#ifdef SPRITES_NATIVE_RES
+  (void)nominal;
+  return 1;
+#else
+  return nominal < 1 ? 1 : nominal;
+#endif
+}
+
 const lv_img_dsc_t *sx(const lv_img_dsc_t *src, int scale) {
+  scale = art_scale(src, scale);
   if (!src || scale <= 1) return src;
   for (int i = 0; i < cacheN; i++)
     if (cacheTab[i].src == src && cacheTab[i].scale == scale) return cacheTab[i].dsc;
@@ -145,7 +159,9 @@ lv_obj_t *mk_round_btn(lv_obj_t *parent, int d, int cx, int cy, const lv_img_dsc
   if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
   lv_obj_t *i = lv_img_create(b);
   lv_img_set_src(i, sx(icon, scale));
-  if (icon->header.w == 16) tint(i, C_INK);  // white UI glyphs
+  static const lv_img_dsc_t *const GLYPHS[] = {&spr_g_play, &spr_g_pause, &spr_g_reset, &spr_g_skip, &spr_g_close,
+                                                &spr_g_check, &spr_g_plus, &spr_g_minus, &spr_g_back, &spr_g_mute};
+  for (auto g : GLYPHS) if (g == icon) tint(i, C_INK);  // white UI glyphs are recoloured
   lv_obj_align(i, LV_ALIGN_CENTER, 0, label ? -8 : 0);
   if (label) {
     lv_obj_t *l = lv_label_create(b);
@@ -291,7 +307,7 @@ void Digits::create(lv_obj_t *parent, int s, int cx, int cy, uint32_t c, int max
   col = c;
   n = maxChars;
   cont = mk_box(parent);
-  lv_obj_set_size(cont, 10, 18 * s);
+  lv_obj_set_size(cont, 10, sx(&spr_dg_0, s)->header.h);
   place(cont, cx, cy);
   for (int i = 0; i < n; i++) {
     ch[i] = lv_img_create(cont);
@@ -312,9 +328,9 @@ void Digits::set(const char *s) {
     show(ch[i], true);
     set_img(ch[i], src, scale);
     lv_obj_set_pos(ch[i], x, 0);
-    x += (src->header.w + 1) * scale;
+    x += sx(src, scale)->header.w + art_scale(src, scale);  // glyph + 1 source px of spacing
   }
-  lv_obj_set_width(cont, x > 0 ? x - scale : 1);
+  lv_obj_set_width(cont, x > 0 ? x - art_scale(&spr_dg_0, scale) : 1);
 }
 
 void Digits::color(uint32_t c) {

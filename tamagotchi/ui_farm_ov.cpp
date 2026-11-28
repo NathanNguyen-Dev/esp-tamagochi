@@ -43,8 +43,7 @@ static void seed_update() {
   char b[40];
   snprintf(b, sizeof(b), "%s seeds", c.name);
   set_text(seedName, b);
-  if (P.seeds[SEED_ORDER[seedSel]]) snprintf(b, sizeof(b), "ready in %s " BULLET " own %d", c.timeTxt, P.seeds[SEED_ORDER[seedSel]]);
-  else snprintf(b, sizeof(b), "ready in %s", c.timeTxt);
+  snprintf(b, sizeof(b), "ready in %s", c.timeTxt);
   set_text(seedTime, b);
 }
 static void seed_cb(lv_event_t *e) {

@@ -78,6 +78,8 @@ static bool dispAsleep = false, dispDim = false;
 static uint32_t lastActivity = 0;
 static uint8_t curBright = 255;
 static bool swallowTouch = false;
+static bool touchLog = false;
+void hw_touch_log(bool on) { touchLog = on; }
 
 static uint8_t level_to_raw(uint8_t l) { return (uint8_t)(255 * (l * 20) / 100); }
 static void apply_bright(uint8_t v) {
@@ -136,6 +138,9 @@ static void touch_read_cb(lv_indev_drv_t *, lv_indev_data_t *data) {
     bool raw = touch.getPoint(tx, ty, 1) > 0;
     streak = raw ? (streak < 255 ? streak + 1 : 255) : 0;
     pressed = streak >= 2;  // debounce: ignore single-sample glitches
+    static bool lastRaw = false;
+    if (touchLog && raw != lastRaw) Serial.printf("[touch] raw=%d x=%d y=%d t=%lu\n", raw, tx[0], ty[0], (unsigned long)millis());
+    lastRaw = raw;
     if (raw) { last.x = tx[0]; last.y = ty[0]; }
     lastPressed = pressed;
   }
