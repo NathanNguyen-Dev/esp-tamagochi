@@ -28,7 +28,10 @@ FQBN = "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM
 
 def arduino(upload):
     args = ["arduino-cli", "compile", "--fqbn", FQBN, "--libraries", os.path.join(ROOT, "libs"),
-            "--build-path", os.path.join(ROOT, "build")]
+            "--build-path", os.path.join(ROOT, "build"),
+            # -O2: LVGL software rendering is ~2x faster than with the default -Os
+            "--build-property", "compiler.optimization_flags=-O2",
+            "--build-property", "compiler.optimization_flags.release=-O2"]
     if upload:
         args += ["--upload", "-p", PORT]
     args.append(os.path.join(ROOT, "tamagotchi"))

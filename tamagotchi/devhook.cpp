@@ -27,6 +27,24 @@ static void sendShot() {
   lv_refr_now(NULL);
   lv_img_dsc_t *snap = lv_snapshot_take(scr, LV_IMG_CF_TRUE_COLOR);
   if (!snap) { Serial.println("ERR snapshot"); return; }
+  // Overlays live on lv_layer_top(): snapshot it with alpha and blend it over the screen.
+  lv_obj_t *top = lv_layer_top();
+  if (top && lv_obj_get_child_cnt(top) > 0) {
+    lv_img_dsc_t *ts = lv_snapshot_take(top, LV_IMG_CF_TRUE_COLOR_ALPHA);
+    if (ts && ts->header.w == snap->header.w && ts->header.h == snap->header.h) {
+      lv_color_t *dst = (lv_color_t *)snap->data;
+      const uint8_t *src = ts->data;
+      uint32_t px = (uint32_t)snap->header.w * snap->header.h;
+      for (uint32_t i = 0; i < px; i++, src += LV_IMG_PX_SIZE_ALPHA_BYTE) {
+        uint8_t a = src[LV_IMG_PX_SIZE_ALPHA_BYTE - 1];
+        if (!a) continue;
+        lv_color_t c;
+        c.full = (uint16_t)(src[0] | (src[1] << 8));
+        dst[i] = a == 255 ? c : lv_color_mix(c, dst[i], a);
+      }
+    }
+    if (ts) lv_snapshot_free(ts);
+  }
   uint32_t n = snap->data_size;
   Serial.printf("SHOT %u %u %u\n", (unsigned)snap->header.w, (unsigned)snap->header.h, (unsigned)n);
   const uint8_t *p = snap->data;
