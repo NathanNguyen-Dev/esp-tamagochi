@@ -3,3 +3,4 @@ waveshare-demo/
 build/
 shots/
 __pycache__/
+.DS_Store
