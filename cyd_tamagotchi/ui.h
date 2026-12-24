@@ -1,0 +1,170 @@
+// UI for the 320x240 CYD: 5 pages (Stats / Home / Garden / Study / Settings) behind a bottom tab bar,
+// plus full-screen overlays on lv_layer_top(). Game rules live unchanged in pet.cpp / study.cpp.
+#pragma once
+#include <Arduino.h>
+#include <lvgl.h>
+#include "sprites.h"
+#include "hw.h"
+
+// ---------------------------------------------------------------- palette (same as the original)
+#define C_BG 0x000000
+#define C_INK 0x2A1E1B
+#define C_PAPER 0xFFF4DE
+#define C_PAPER2 0xF3E3C3
+#define C_PAPER3 0xE6D2AC
+#define C_DIM 0x7A6A5E
+#define C_MUTE 0xA89A8C
+#define C_SKY 0xA9DEF9
+#define C_SKY_DUSK 0xF9C59A
+#define C_SKY_NIGHT 0x26315F
+#define C_HILL 0x62B544
+#define C_HILL_BACK 0x3F9440
+#define C_HILL_SHADOW 0x357F37
+#define C_NHILL 0x4F7F45
+#define C_NHILL_BACK 0x3F6B3A
+#define C_SOIL 0xA86E47
+#define C_SOIL_DARK 0x6E4428
+#define C_RED 0xE8473E
+#define C_GREEN 0x6CC24A
+#define C_BLUE 0x2F6FD6
+#define C_YELLOW 0xFFD23F
+#define C_ORANGE 0xF58A2A
+#define C_PINK 0xFF5D7A
+#define C_WATER 0x7CCBF2
+#define C_TRACK 0x3A302B
+#define C_COIN_TXT 0x9A6A08
+#define C_SLEEPTXT 0x5A5F86
+#define COL(h) lv_color_hex(h)
+
+#define F_M12 (&lv_font_montserrat_12)
+#define F_M14 (&lv_font_montserrat_14)
+#define F_M16 (&lv_font_montserrat_16)
+#define F_M20 (&lv_font_montserrat_20)
+#define F_M24 (&lv_font_montserrat_24)
+#define F_M32 (&lv_font_montserrat_32)
+#define BULLET "\xE2\x80\xA2"
+
+#define PAGE_H 204   // page area above the tab bar
+#define NAV_H 36
+
+// ---------------------------------------------------------------- helpers (ui_common.cpp)
+lv_obj_t *mk_box(lv_obj_t *parent);
+lv_obj_t *mk_img(lv_obj_t *parent, const lv_img_dsc_t *src, int cx, int cy);
+void glyph_ink(lv_obj_t *img);                          // recolour a white g_* glyph to INK
+void img_set(lv_obj_t *img, const lv_img_dsc_t *src);   // change source, keep the centre
+lv_obj_t *mk_label(lv_obj_t *parent, const lv_font_t *f, uint32_t col, const char *txt, int cx, int cy, int w = 300);
+lv_obj_t *mk_label_left(lv_obj_t *parent, const lv_font_t *f, uint32_t col, const char *txt, int x, int cy);
+lv_obj_t *mk_rect(lv_obj_t *parent, int x, int y, int w, int h, int r, uint32_t fill, int bw = 0, uint32_t bcol = C_INK);
+lv_obj_t *mk_circle(lv_obj_t *parent, int d, uint32_t fill, int cx, int cy, int bw = 0, uint32_t bcol = C_INK);
+lv_obj_t *mk_btn(lv_obj_t *parent, int x, int y, int w, int h, uint32_t fill, const char *txt, uint32_t txtcol,
+                 lv_event_cb_t cb, void *ud = nullptr, const lv_font_t *f = F_M16);
+lv_obj_t *mk_icon_btn(lv_obj_t *parent, int cx, int cy, int d, uint32_t fill, const lv_img_dsc_t *icon, lv_event_cb_t cb,
+                      void *ud = nullptr);
+lv_obj_t *mk_bar(lv_obj_t *parent, int x, int y, int w, int h, uint32_t col);
+void bar_set(lv_obj_t *bar, int v, uint32_t col);
+lv_obj_t *mk_row(lv_obj_t *parent, int pad = 4);          // flex row, content sized
+lv_obj_t *row_img(lv_obj_t *row, const lv_img_dsc_t *src);
+lv_obj_t *row_lbl(lv_obj_t *row, const lv_font_t *f, uint32_t col, const char *txt);
+void make_pressable(lv_obj_t *o);
+void shake_obj(lv_obj_t *o, int amp = 5);
+void anim_float_fade(lv_obj_t *o, int dy, uint32_t ms, uint32_t delay, bool del);
+void anim_hop(lv_obj_t *o, int dy, uint32_t ms, int count);
+const char *nick();
+uint32_t ud_int(lv_event_t *e);
+
+static inline void show(lv_obj_t *o, bool v) {
+  if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) == v) { if (v) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
+}
+static inline void set_text(lv_obj_t *l, const char *s) { if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s); }
+static inline void g_text_col(lv_obj_t *o, uint32_t c) {
+  if (lv_obj_get_style_text_color(o, 0).full != lv_color_hex(c).full) lv_obj_set_style_text_color(o, lv_color_hex(c), 0);
+}
+static inline void g_bg_col(lv_obj_t *o, uint32_t c) {
+  if (lv_obj_get_style_bg_color(o, 0).full != lv_color_hex(c).full) lv_obj_set_style_bg_color(o, lv_color_hex(c), 0);
+}
+static inline void g_border_col(lv_obj_t *o, uint32_t c) {
+  if (lv_obj_get_style_border_color(o, 0).full != lv_color_hex(c).full) lv_obj_set_style_border_color(o, lv_color_hex(c), 0);
+}
+static inline void g_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_opa(o, 0) != v) lv_obj_set_style_opa(o, v, 0); }
+
+// Bunny sprite with pose-set animation
+enum PoseSet : uint8_t {
+  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK, PS_PAUSED
+};
+struct PetView {
+  lv_obj_t *img = nullptr, *hold = nullptr;
+  uint8_t set = PS_IDLE, staticPose = 0;
+  int8_t form = -1;     // -1 = follow P.form
+  int16_t holdItem = -1;
+  uint32_t t0 = 0, nextBlink = 0, blinkUntil = 0;
+  const lv_img_dsc_t *cur = nullptr;
+  void create(lv_obj_t *parent, int cx, int cy);
+  void set_pose(uint8_t s, int16_t item = -1);
+  void update(uint32_t ms);
+  void hop(int count = 2, int dy = 8);
+};
+const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose);
+uint8_t ui_pose_set();                // home-style pose set for the current pet state
+
+// ---------------------------------------------------------------- navigation (ui_main.cpp)
+enum Tile { TILE_STATS = 0, TILE_HOME = 1, TILE_GARDEN = 2, TILE_STUDY = 3, TILE_SETTINGS = 4 };
+void ui_init();
+void ui_goto(int tile);
+int ui_tile();
+void ui_tick();
+void ui_refresh();
+int sky_now();                        // 0 day, 1 dusk, 2 night
+uint32_t sky_col(int sky);
+
+// pages
+void home_build(lv_obj_t *page);
+void home_tick(uint32_t ms);
+void home_refresh();
+enum HomeAct { ACT_NONE, ACT_EAT, ACT_BATH, ACT_MED, ACT_PET, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD,
+               ACT_WATER, ACT_HARVEST, ACT_COOK };
+void home_action(uint8_t act, int arg = 0);
+void home_feedback(const char *txt, const lv_img_dsc_t *icon, uint32_t col, uint32_t ms = 2500);
+bool home_busy();
+
+void garden_build(lv_obj_t *page);
+void garden_tick(uint32_t ms);
+void garden_refresh();
+void garden_rain();
+
+void study_build(lv_obj_t *page);
+void study_ui_tick(uint32_t ms);
+void study_ui_refresh();
+
+void stats_build(lv_obj_t *page);
+void stats_refresh();
+
+void settings_build(lv_obj_t *page);
+void settings_refresh();
+
+// ---------------------------------------------------------------- overlays (ui_overlays.cpp, ui_games.cpp)
+enum OvKind {
+  OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_PLANT, OV_MARKET, OV_KITCHEN, OV_CATCH, OV_PULL, OV_SHAKE, OV_RESULT,
+  OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME, OV_MSG
+};
+enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP, AL_STOP };
+OvKind ov_kind();
+void ov_close();
+void ov_tick(uint32_t ms);
+lv_obj_t *ov_begin(OvKind k, lv_opa_t backdrop);
+lv_obj_t *ov_card(lv_obj_t *root, int w, int h, uint32_t border = C_INK);  // centred PAPER card
+void ov_close_btn(lv_obj_t *card);                                         // round x in the card corner
+void ov_open_care();
+void ov_open_feed();
+void ov_open_games();
+void ov_open_plant(int plot);
+void ov_open_market(bool buy);
+void ov_open_kitchen();
+void ov_open_game(int which);   // 0 catch, 1 pull, 2 shake
+void ov_open_result(int game, int n);
+void ov_games_tick(uint32_t ms);
+void ov_open_growup();
+void ov_open_alert(AlertKind k);
+void ov_open_done();
+void ov_open_welcome();
+void ov_open_msg(const char *title, const char *body);
+extern bool g_shakeEvent;      // BOOT press, consumed by the Shake game
