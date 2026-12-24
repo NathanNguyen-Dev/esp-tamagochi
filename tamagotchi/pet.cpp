@@ -22,15 +22,15 @@ static uint32_t lastPetTapMs = 0;
 static bool pettedOnce = false;
 
 const ItemInfo ITEMS[IT_N] = {
-  {"carrot", "Carrot", "+15 food", &spr_it_carrot, 15, 0, 0, 2, 3, false, 0, false},
-  {"turnip", "Turnip", "+18 food", &spr_it_turnip, 18, 0, 0, 2, 6, false, 0, false},
-  {"strawberry", "Strawberry", "+8 food  +8 joy", &spr_it_strawberry, 8, 8, 0, 2, 9, false, 0, false},
-  {"pumpkin", "Pumpkin", "+25 food", &spr_it_pumpkin, 25, 0, 0, 3, 25, false, 0, false},
-  {"apple", "Apple", "+12 food  +4 joy", &spr_it_apple, 12, 4, 0, 2, 4, false, 0, false},
+  {"carrot", "Carrot", "+15 food", &spr_it_carrot, 15, 0, 0, 2, 2, false, 4, false},
+  {"turnip", "Turnip", "+18 food", &spr_it_turnip, 18, 0, 0, 2, 3, false, 6, false},
+  {"strawberry", "Strawberry", "+8 food  +8 joy", &spr_it_strawberry, 8, 8, 0, 2, 4, false, 8, false},
+  {"pumpkin", "Pumpkin", "+25 food", &spr_it_pumpkin, 25, 0, 0, 3, 8, false, 16, false},
+  {"apple", "Apple", "+12 food  +4 joy", &spr_it_apple, 12, 4, 0, 2, 2, false, 5, false},
   {"soup", "Carrot Soup", "+45 food  +10 joy", &spr_it_soup, 45, 10, 0, 3, 12, true, 0, false},
-  {"salad", "Garden Salad", "+30 food  +15 energy", &spr_it_salad, 30, 0, 15, 2, 18, true, 0, false},
-  {"pie", "Pumpkin Pie", "+40 food  +35 joy", &spr_it_pie, 40, 35, 0, 3, 58, true, 0, true},
-  {"jam", "Jam Toast", "+20 food  +30 joy", &spr_it_jam, 20, 30, 0, 3, 54, true, 0, true},
+  {"salad", "Fresh Salad", "+30 food  +15 energy", &spr_it_salad, 30, 0, 15, 2, 18, true, 0, false},
+  {"pie", "Pumpkin Pie", "+40 food  +35 joy", &spr_it_pie, 40, 35, 0, 3, 30, true, 0, true},
+  {"jam", "Jam Toast", "+20 food  +30 joy", &spr_it_jam, 20, 30, 0, 3, 32, true, 0, true},
   // bakery treats: bought with coins, mostly joy. Sell back at half price.
   {"cupcake", "Cupcake", "+12 food  +12 joy", &spr_it_cupcake, 12, 12, 0, 2, 4, true, 8, true},
   {"berrycup", "Berry Cupcake", "+14 food  +16 joy", &spr_it_berrycup, 14, 16, 0, 2, 5, true, 10, true},
@@ -61,7 +61,7 @@ const DecorInfo DECORS[DC_N] = {
 };
 const Recipe RECIPES[4] = {
   {IT_SOUP, {IT_CARROT, IT_N}, {2, 0}, "Carrot Soup"},
-  {IT_SALAD, {IT_CARROT, IT_TURNIP}, {1, 1}, "Garden Salad"},
+  {IT_SALAD, {IT_CARROT, IT_TURNIP}, {1, 1}, "Fresh Salad"},
   {IT_PIE, {IT_PUMPKIN, IT_APPLE}, {1, 1}, "Pumpkin Pie"},
   {IT_JAM, {IT_STRAWBERRY, IT_N}, {3, 0}, "Jam Toast"},
 };
@@ -164,6 +164,11 @@ void store_init() {
     prefs.putBytes("pet", &P, sizeof(P));
   }
   // The old default name belonged to the bunny. She is Sim.
+  if (ok && P.magic == PET_MAGIC) {   // garden removed: clear any planted plots and garden poses from older saves
+    farm_clear(-1);
+    if (P.pendingPose == POSE_WATER || P.pendingPose == POSE_HARVEST) P.pendingPose = 255;
+    if (P.pendingRain > 9) P.pendingRain = 9;
+  }
   if (ok && P.magic == PET_MAGIC && !strcmp(P.name, "TUFFET")) { strlcpy(P.name, "SIM", sizeof(P.name)); prefs.putBytes("pet", &P, sizeof(P)); }
   if (!ok || P.magic != PET_MAGIC) {
     fresh_all();
@@ -465,18 +470,15 @@ bool pet_can_play(const char **why) {
   return true;
 }
 
-void pet_game_done(int caught, Item crop, int *dHappy, int *dCoins) {
-  int h = min(30, 3 * caught), c = caught / 3;
+void pet_game_done(const char *name, int score, Item prize, int count, int h, int c) {
   P.happy = clamp100(P.happy + h);
   pet_add_coins(c);
   P.energy = clamp100(P.energy - 10);
   P.hunger = clamp100(P.hunger - 5);
   P.weight = max(150.0f, P.weight - 5);
-  PANTRY[crop] += caught;
+  if (prize < IT_N && count > 0) PANTRY[prize] = min(999, PANTRY[prize] + count);
   pet_add_xp(3);
-  pet_log("Game: %d %s", caught, ITEMS[crop].key);
-  if (dHappy) *dHappy = h;
-  if (dCoins) *dCoins = c;
+  pet_log("%s: %d", name, score);
   store_save();
 }
 
@@ -525,7 +527,52 @@ void pet_set_lights(bool off) {
 
 void pet_shake() { P.happy = clamp100(P.happy + 2); }
 
-static void study_boost(int L, bool setBonus);
+
+// ================================================================== STUDIO (fans + fan mail; replaces the garden)
+// Save layout is unchanged: P.harvested holds the fan count, P.pendingRain the unopened fan-mail count.
+int g_lastFans = 0;
+static const uint32_t FAN_GOALS[] = {50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000};
+static const int FAN_GOAL_N = sizeof(FAN_GOALS) / sizeof(FAN_GOALS[0]);
+uint32_t studio_fans() { return P.harvested; }
+int studio_gifts() { return P.pendingRain; }
+uint32_t studio_goal(uint32_t *from) {
+  uint32_t prev = 0;
+  for (int i = 0; i < FAN_GOAL_N; i++) {
+    if (P.harvested < FAN_GOALS[i]) { if (from) *from = prev; return FAN_GOALS[i]; }
+    prev = FAN_GOALS[i];
+  }
+  if (from) *from = prev;
+  return 0;   // every goal reached
+}
+void studio_add_fans(int n) {
+  if (n <= 0) return;
+  uint32_t before = P.harvested;
+  P.harvested += n;
+  for (int i = 0; i < FAN_GOAL_N; i++)
+    if (before < FAN_GOALS[i] && P.harvested >= FAN_GOALS[i]) {   // milestone party: coins from the stream
+      pet_add_coins(10 + 5 * i);
+      pet_log("%lu fans! +%d coins", (unsigned long)FAN_GOALS[i], 10 + 5 * i);
+    }
+}
+// Open one piece of fan mail: a treat (returned in *it) or coins (*coins > 0). False if there is none.
+bool studio_open_gift(Item *it, int *coins) {
+  if (!P.pendingRain) return false;
+  P.pendingRain--;
+  *coins = 0;
+  *it = IT_N;
+  uint32_t r = esp_random() % 100;
+  static const Item COMMON[3] = {IT_CUPCAKE, IT_ROLL, IT_BERRYCUP}, RARE[2] = {IT_CHOCCAKE, IT_BLUECAKE};
+  if (r < 50) *it = COMMON[esp_random() % 3];
+  else if (r < 70) *it = RARE[esp_random() % 2];
+  else if (r < 80) *it = IT_TIRAMISU;
+  else *coins = 5 + esp_random() % 8;
+  if (*it < IT_N) PANTRY[*it] = min(999, PANTRY[*it] + 1);
+  else pet_add_coins(*coins);
+  P.happy = clamp100(P.happy + 4);
+  pet_log(*it < IT_N ? "Fan mail: %s" : "Fan mail: coins", *it < IT_N ? ITEMS[*it].name : "");
+  store_save();
+  return true;
+}
 
 void pet_focus_done(int L, bool setBonus) {
   pet_add_xp(L);
@@ -543,8 +590,11 @@ void pet_focus_done(int L, bool setBonus) {
   P.sessions++;
   if (setBonus) { pet_add_xp(20); c += 10; }
   pet_add_coins(c);
-  study_boost(L, setBonus);
-  pet_log("Focus %d min", L);
+  // the focus session was her stream: fans join, and one of them sends fan mail
+  g_lastFans = 2 * L + (setBonus ? 50 : 0);
+  studio_add_fans(g_lastFans);
+  P.pendingRain = min(9, P.pendingRain + (setBonus ? 2 : 1));
+  pet_log("Stream %d min +%d fans", L, g_lastFans);
   store_save();
 }
 
@@ -717,18 +767,6 @@ void farm_dry(int i) {
   }
 }
 
-static void study_boost(int L, bool setBonus) {
-  uint32_t t = now_s();
-  for (int k = 0; k < farm_unlocked(); k++) {
-    Plot &p = P.plots[k];
-    if (p.crop == CR_NONE) continue;
-    if (p.wilted && !setBonus) continue;
-    water_one(p, t);
-  }
-  farm_grow_min(-1, 2.0f * L);
-  P.pendingRain = 1;
-}
-
 void farm_tick() {
   uint32_t now = now_s();
   if (P.lastFarm == 0 || now < P.lastFarm) P.lastFarm = now;
@@ -794,7 +832,7 @@ int farm_sell_value_all() {
 int farm_sell_all() {
   int v = 0;
   for (int i = 0; i < IT_N; i++) if (!ITEMS[i].buy) v += farm_sell((Item)i, PANTRY[i]);
-  if (v) pet_log("Sold produce +%d", v);
+  if (v) pet_log("Sold dishes +%d", v);
   return v;
 }
 

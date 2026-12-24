@@ -1,4 +1,5 @@
-// Mini-games (DESIGN.md 4.7): Carrot Catch (drag), Turnip Pull (timing tap), Apple Shake (IMU) + result card.
+// Mini-games (DESIGN.md 11.2), one per kind of stream she does: Aim trainer (tap targets), Karaoke (timing tap),
+// Gacha (shake the board to crank a capsule machine), Blob Pop (tap groups of 3+) + the result card.
 #include "ui.h"
 #include "pet.h"
 #include "hw.h"
@@ -7,7 +8,7 @@
 
 extern bool g_shakeEvent;
 
-static int game = 0;       // 0 catch, 1 pull, 2 shake
+static int game = 0;       // 0 aim, 1 karaoke, 2 gacha, 3 blob pop
 static int score = 0;
 static bool running = false;
 static uint32_t gT0 = 0;
@@ -48,83 +49,84 @@ static void set_score(int s) {
   set_text(scoreLbl, b);
 }
 
-// ================================================================== CATCH
-static const uint32_t CATCH_MS = 30000;
-struct Faller { lv_obj_t *o; bool alive, bug, lucky; int x; float y, v; };
-static Faller fall[3];
-static const int SPAWN_Y = 106;  // below the score pill (y 46..78)
-static lv_obj_t *basket;
-static int basketX = 233;
-static uint32_t lastSpawn = 0, lastTickMs = 0;
+// ================================================================== AIM TRAINER (her shooter streams)
+static const uint32_t AIM_MS = 20000;
+struct Target { lv_obj_t *o, *ring1, *ring2, *clover; bool alive, lucky; int x, y; uint32_t until; };
+static Target tg[3];
+static lv_obj_t *aimPet;
+static uint32_t lastSpawn = 0, lastTickMs = 0, aimPoseUntil = 0;
 
-void games_drag(int x) {
-  basketX = constrain(x, 166, 300);  // basket corners (±56, y 388) stay inside the disc
-  if (basket) place(basket, basketX, 356);
+void games_drag(int) {}   // dev DRAG helper of the old basket game: nothing to drag now
+
+static void target_hit(lv_event_t *e) {
+  Target &t = tg[(int)(intptr_t)lv_event_get_user_data(e)];
+  if (!running || !t.alive) return;
+  t.alive = false;
+  show(t.o, false);
+  set_score(score + (t.lucky ? 3 : 1));
+  sound_play(t.lucky ? SND_HAPPY : SND_CATCH);
+  for (int k = 0; k < (t.lucky ? 3 : 1); k++) {
+    lv_obj_t *sp = mk_img(ov_root(), &spr_ic_sparkle, 2, t.x - (t.lucky ? 24 : 0) + k * 24, t.y);
+    anim_float_fade(sp, 0, 24, 400, k * 70, true);
+  }
+  pet_img_pose(aimPet, PS_CHEER);
+  aimPoseUntil = millis() + 600;
 }
 
-static void catch_press(lv_event_t *) {
-  lv_point_t p;
-  lv_indev_get_point(lv_indev_get_act(), &p);
-  games_drag(p.x);
-}
-
-static void open_catch(lv_obj_t *r) {
+static void open_aim(lv_obj_t *r) {
   scene_img(r, SC_GAME_CATCH);
-  ring = timer_ring(r, C_ORANGE);
-  scoreLbl = score_pill(r, 233, 62, 120, 32, &spr_it_carrot);
-  basketX = 233;
-  basket = mk_img(r, &spr_gm_basket, 3, basketX, 356);
-  for (auto &f : fall) {
-    f.o = mk_img(r, &spr_it_carrot, 2, 233, SPAWN_Y);
-    f.alive = false;
-    show(f.o, false);
+  ring = timer_ring(r, C_RED);
+  scoreLbl = score_pill(r, 233, 62, 120, 32, &spr_ic_target);
+  aimPet = mk_pet(r, PS_IDLE, 1, 233, 362, 0, 1);   // small, at the bottom, cheering each hit
+  for (int i = 0; i < 3; i++) {
+    Target &t = tg[i];
+    t.o = mk_circle(r, 68, C_RED, 233, 200, 3);
+    t.ring1 = mk_circle(t.o, 40, C_PAPER, 0, 0);
+    lv_obj_center(t.ring1);
+    t.ring2 = mk_circle(t.o, 16, C_RED, 0, 0);
+    lv_obj_center(t.ring2);
+    t.clover = lv_img_create(t.o);
+    lv_img_set_src(t.clover, sx(&spr_it_clover, 2));
+    lv_obj_center(t.clover);
+    lv_obj_add_flag(t.o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(t.o, 8);
+    lv_obj_add_event_cb(t.o, target_hit, LV_EVENT_PRESSED, (void *)(intptr_t)i);
+    t.alive = false;
+    show(t.o, false);
   }
-  lv_obj_add_event_cb(r, catch_press, LV_EVENT_PRESSED, NULL);
-  lv_obj_add_event_cb(r, catch_press, LV_EVENT_PRESSING, NULL);
   lastSpawn = 0;
+  aimPoseUntil = 0;
 }
 
-static void catch_tick(uint32_t ms, uint32_t e) {
-  float dt = (ms - lastTickMs) / 1000.0f;
-  if (dt > 0.2f) dt = 0.2f;
-  float prog = (float)e / CATCH_MS;
-  if (ms - lastSpawn >= 700) {
-    lastSpawn = ms;
-    for (auto &f : fall) {
-      if (f.alive) continue;
-      f.alive = true;
-      f.bug = (esp_random() % 5) == 0;
-      f.lucky = !f.bug && (esp_random() % 7) == 0;   // her lucky four-leaf clover: worth 3
-      f.x = 166 + esp_random() % 135;
-      f.y = SPAWN_Y;
-      f.v = 120 + 100 * prog + (esp_random() % 30);
-      set_img(f.o, f.bug ? &spr_gm_bug : f.lucky ? &spr_it_clover : &spr_it_carrot, 2);
-      place(f.o, f.x, SPAWN_Y);
-      g_translate_y(f.o, 0);
-      show(f.o, true);
-      break;
+static void aim_tick(uint32_t ms, uint32_t e) {
+  float prog = (float)e / AIM_MS;
+  if (aimPoseUntil && (int32_t)(ms - aimPoseUntil) > 0) { aimPoseUntil = 0; pet_img_pose(aimPet, PS_IDLE); }
+  for (auto &t : tg)
+    if (t.alive && (int32_t)(ms - t.until) > 0) { t.alive = false; show(t.o, false); }   // too slow: it is gone
+  if (ms - lastSpawn < (uint32_t)(560 - 220 * prog)) return;
+  lastSpawn = ms;
+  for (auto &t : tg) {
+    if (t.alive) continue;
+    int x = 233, y = 200;
+    for (int tries = 0; tries < 10; tries++) {   // inside the disc, clear of the score pill, of her and of the others
+      x = 104 + esp_random() % 259;
+      y = 128 + esp_random() % 150;
+      bool clash = false;
+      for (auto &o : tg) if (o.alive && abs(o.x - x) < 84 && abs(o.y - y) < 84) clash = true;
+      if (!clash) break;
     }
-  }
-  for (auto &f : fall) {
-    if (!f.alive) continue;
-    f.y += f.v * dt;
-    g_translate_y(f.o, (int)(f.y - SPAWN_Y));
-    if (f.y >= 322 && f.y <= 350 && abs(f.x - basketX) < 60) {
-      f.alive = false;
-      show(f.o, false);
-      if (f.bug) { set_score(score - 2); sound_play(SND_MISS); shake_obj(basket); }
-      else {
-        set_score(score + (f.lucky ? 3 : 1));
-        sound_play(f.lucky ? SND_HAPPY : SND_CATCH);
-        for (int k = 0; k < (f.lucky ? 3 : 1); k++) {
-          lv_obj_t *s = mk_img(ov_root(), &spr_ic_sparkle, 2, f.x - (f.lucky ? 24 : 0) + k * 24, 320);
-          anim_float_fade(s, 0, 16, 400, k * 80, true);
-        }
-      }
-    } else if (f.y > 420) {
-      f.alive = false;
-      show(f.o, false);
-    }
+    t.x = x; t.y = y;
+    t.lucky = (esp_random() % 8) == 0;   // her lucky clover: worth 3
+    t.alive = true;
+    t.until = ms + (uint32_t)(1500 - 650 * prog);
+    g_bg_col(t.o, t.lucky ? C_GREEN : C_RED);
+    show(t.ring1, !t.lucky);
+    show(t.ring2, !t.lucky);
+    show(t.clover, t.lucky);
+    place(t.o, x, y);
+    show(t.o, true);
+    anim_pop(t.o, 0);
+    break;
   }
 }
 
@@ -230,105 +232,207 @@ static void pull_tick(uint32_t ms) {
   place(needle, 233 + (int)lroundf(167 * cosf(a)), 233 + (int)lroundf(167 * sinf(a)));
 }
 
-// ================================================================== SHAKE
-static const uint32_t SHAKE_MS = 15000;
-static const int APPLE_XY[5][2] = {{180, 150}, {270, 120}, {300, 190}, {200, 210}, {236, 168}};
-struct Apple { lv_obj_t *o; uint8_t st; float y; uint32_t t; };  // st 0 hanging, 1 falling, 2 gone
-static Apple apples[5];
-static lv_obj_t *tree;
-static uint32_t treeShakeUntil = 0, lastRegrow = 0;
-static int halfTaps = 0;
+// ================================================================== GACHA (shake the board to crank the machine)
+static const uint32_t GACHA_MS = 20000;
+static const int CRANKS = 6;
+static lv_obj_t *gDome, *gKnobBar, *gPips[CRANKS], *gCap, *gBanner;
+static int cranks = 0, gachaTier = -1;
+static Item gachaItem = IT_N;
+static uint32_t gachaDoneAt = 0;
 
-static void drop_apples() {
-  int n = 1 + (esp_random() & 1), dropped = 0;
-  for (int i = 0; i < 5 && dropped < n; i++) {
-    int k = (i + esp_random() % 5) % 5;
-    if (apples[k].st == 0) { apples[k].st = 1; apples[k].y = APPLE_XY[k][1]; dropped++; }
-  }
-  set_img(tree, &spr_gm_tree_shake, 3);
-  treeShakeUntil = millis() + 120;
+static Item gacha_pick(int tier) {
+  static const Item COMMON[3] = {IT_CUPCAKE, IT_ROLL, IT_BERRYCUP}, RARE[2] = {IT_CHOCCAKE, IT_BLUECAKE};
+  return tier >= 2 ? IT_TIRAMISU : tier == 1 ? RARE[esp_random() % 2] : COMMON[esp_random() % 3];
+}
+
+static void crank() {
+  if (!running || cranks >= CRANKS) return;
+  cranks++;
+  g_bg_col(gPips[cranks - 1], C_GREEN);
+  bool up = cranks & 1;
+  lv_obj_set_size(gKnobBar, up ? 12 : 44, up ? 44 : 12);
+  lv_obj_center(gKnobBar);
+  shake_obj(gDome, 5);
   sound_play(SND_SHAKE);
-}
-
-static void tree_tap(lv_event_t *) {
-  if (!running) return;
-  if (++halfTaps >= 2) { halfTaps = 0; drop_apples(); }
-  else { set_img(tree, &spr_gm_tree_shake, 3); treeShakeUntil = millis() + 120; }
-}
-
-static void open_shake(lv_obj_t *r) {
-  scene_img(r, SC_GAME_SHAKE);
-  ring = timer_ring(r, C_RED);
-  tree = mk_img(r, &spr_gm_tree, 3, 233, 196);
-  lv_obj_add_flag(tree, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(tree, tree_tap, LV_EVENT_PRESSED, NULL);
-  for (int i = 0; i < 5; i++) {
-    apples[i].o = mk_img(r, &spr_it_apple, 2, APPLE_XY[i][0], APPLE_XY[i][1]);
-    apples[i].st = 0;
+  if (cranks < CRANKS) return;
+  uint32_t roll = esp_random() % 100;
+  gachaTier = roll < 10 ? 2 : roll < 40 ? 1 : 0;   // 10% super rare, 30% rare, 60% common
+  gachaItem = gacha_pick(gachaTier);
+  static const uint32_t TIER_COL[3] = {C_BLUE, C_PINK, C_YELLOW};
+  static const char *TIER_TXT[3] = {"A capsule!", "Rare capsule!", "SUPER RARE!!"};
+  g_bg_col(gCap, TIER_COL[gachaTier]);
+  show(gCap, true);
+  anim_hop(gCap, 16, 200, 3);
+  set_text(gBanner, TIER_TXT[gachaTier]);
+  for (int k = 0; k <= gachaTier; k++) {
+    lv_obj_t *sp = mk_img(ov_root(), &spr_ic_sparkle, 2, 196 + k * 37, 330);
+    anim_float_fade(sp, 0, 30, 700, k * 120, true);
   }
-  mk_img(r, &spr_gm_basket, 2, 233, 356);
-  lv_obj_t *ban = mk_rect(r, 233 - 90, 76 - 16, 180, 32, 16, C_YELLOW, 3);  // fits inside the disc at this height
-  lv_obj_t *bl = lv_label_create(ban);
-  lv_obj_set_style_text_font(bl, F_M14, 0);
-  lv_obj_set_style_text_color(bl, COL(C_INK), 0);
-  lv_label_set_text(bl, "Shake the board!");
-  lv_obj_center(bl);
-  scoreLbl = score_pill(r, 233, 410, 96, 28, &spr_it_apple);
-  halfTaps = 0;
-  lastRegrow = millis();
+  sound_play(SND_HAPPY);
+  gachaDoneAt = millis() + 1600;
+}
+
+static void open_gacha(lv_obj_t *r) {
+  scene_img(r, SC_GAME_CATCH);
+  ring = timer_ring(r, C_PINK);
+  lv_obj_t *ban = mk_rect(r, 233 - 96, 70 - 16, 192, 32, 16, C_YELLOW, 3);
+  gBanner = lv_label_create(ban);
+  lv_obj_set_style_text_font(gBanner, F_M14, 0);
+  lv_obj_set_style_text_color(gBanner, COL(C_INK), 0);
+  lv_label_set_text(gBanner, "Shake to crank!");
+  lv_obj_center(gBanner);
+  // the machine: red body, glass dome full of capsules, knob and chute
+  lv_obj_t *body = mk_rect(r, 233 - 84, 236, 168, 136, 22, C_RED, 4);
+  gDome = mk_circle(r, 176, C_PAPER, 233, 184, 4);
+  static const int CAPS[9][2] = {{-44, 28}, {-14, 40}, {18, 36}, {46, 22}, {-30, -2}, {4, 6}, {34, -10}, {-10, -30}, {20, -40}};
+  static const uint32_t CCOL[4] = {C_BLUE, C_PINK, C_YELLOW, C_GREEN};
+  for (int i = 0; i < 9; i++) {
+    lv_obj_t *c = mk_circle(gDome, 34, CCOL[i % 4], 0, 0, 2);
+    lv_obj_align(c, LV_ALIGN_CENTER, CAPS[i][0], CAPS[i][1] + 14);
+  }
+  lv_obj_t *knob = mk_circle(body, 60, C_PAPER, 0, 0, 3);
+  lv_obj_align(knob, LV_ALIGN_CENTER, 0, 16);
+  gKnobBar = mk_rect(knob, 0, 0, 44, 12, 6, C_INK);
+  lv_obj_center(gKnobBar);
+  lv_obj_add_flag(body, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(gDome, LV_OBJ_FLAG_CLICKABLE);
+  auto tap = [](lv_event_t *) { crank(); };   // a tap also cranks (boards without a motion sensor)
+  lv_obj_add_event_cb(body, tap, LV_EVENT_PRESSED, NULL);
+  lv_obj_add_event_cb(gDome, tap, LV_EVENT_PRESSED, NULL);
+  mk_rect(r, 233 - 34, 372, 68, 24, 8, C_TRACK, 3);   // chute
+  gCap = mk_circle(r, 44, C_BLUE, 233, 384, 3);
+  show(gCap, false);
+  for (int i = 0; i < CRANKS; i++) gPips[i] = mk_circle(r, 14, C_PAPER, 233 - 55 + 22 * i, 420, 2);
+  scoreLbl = nullptr;
+  cranks = 0;
+  gachaTier = -1;
+  gachaItem = IT_N;
+  gachaDoneAt = 0;
   g_shakeEvent = false;
 }
 
-static void shake_tick(uint32_t ms) {
-  float dt = (ms - lastTickMs) / 1000.0f;
-  if (dt > 0.2f) dt = 0.2f;
-  if (g_shakeEvent) { g_shakeEvent = false; drop_apples(); }
-  if (treeShakeUntil && (int32_t)(ms - treeShakeUntil) > 0) { treeShakeUntil = 0; set_img(tree, &spr_gm_tree, 3); }
-  for (int i = 0; i < 5; i++) {
-    Apple &a = apples[i];
-    if (a.st != 1) continue;
-    a.y += 300 * dt;
-    int x = APPLE_XY[i][0] + (int)((233 - APPLE_XY[i][0]) * min(1.0f, (a.y - APPLE_XY[i][1]) / (340.0f - APPLE_XY[i][1])));
-    place(a.o, x, (int)a.y);
-    if (a.y >= 340) {
-      a.st = 2;
-      a.t = ms;
-      show(a.o, false);
-      set_score(score + 1);
-      sound_play(SND_CATCH);
+static void gacha_tick(uint32_t ms) {
+  if (g_shakeEvent) { g_shakeEvent = false; crank(); }
+  if (gachaDoneAt && (int32_t)(ms - gachaDoneAt) > 0) { gachaDoneAt = 0; ov_open_result(2, gachaTier, true); }
+}
+
+// ================================================================== BLOB POP (her puzzle streams)
+// Tap a group of 3 or more touching blobs of one colour to pop it; the rest fall and new ones drop in.
+static const int PZ = 6, PZ_CELL = 46, PZ_X0 = 233 - PZ * PZ_CELL / 2 + PZ_CELL / 2, PZ_Y0 = 141, PZ_MOVES = 12;
+static const uint32_t PZ_COL[4] = {C_PINK, C_BLUE, C_YELLOW, C_GREEN};
+static uint8_t pz[PZ][PZ];          // [column][row], row 0 at the top
+static lv_obj_t *pzObj[PZ][PZ], *pzMovesLbl;
+static int pzMoves = 0;
+static uint32_t pzEndAt = 0;
+
+static int pz_group(int c0, int r0, uint64_t *mask) {
+  uint64_t m = 0;
+  int8_t stack[PZ * PZ * 2];
+  int sp = 0, n = 0;
+  uint8_t col = pz[c0][r0];
+  stack[sp++] = c0; stack[sp++] = r0;
+  m |= 1ULL << (c0 * PZ + r0);
+  while (sp) {
+    int r = stack[--sp], c = stack[--sp];
+    n++;
+    static const int8_t D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (auto &d : D) {
+      int c2 = c + d[0], r2 = r + d[1];
+      if (c2 < 0 || c2 >= PZ || r2 < 0 || r2 >= PZ || pz[c2][r2] != col) continue;
+      uint64_t bit = 1ULL << (c2 * PZ + r2);
+      if (m & bit) continue;
+      m |= bit;
+      stack[sp++] = c2; stack[sp++] = r2;
     }
   }
-  if (ms - lastRegrow >= 1000) {
-    lastRegrow = ms;
-    for (int i = 0; i < 5; i++)
-      if (apples[i].st == 2) {
-        apples[i].st = 0;
-        place(apples[i].o, APPLE_XY[i][0], APPLE_XY[i][1]);
-        show(apples[i].o, true);
-        break;
-      }
+  if (mask) *mask = m;
+  return n;
+}
+static bool pz_any() {
+  for (int c = 0; c < PZ; c++) for (int r = 0; r < PZ; r++) if (pz_group(c, r, nullptr) >= 3) return true;
+  return false;
+}
+static void pz_draw() {
+  for (int c = 0; c < PZ; c++) for (int r = 0; r < PZ; r++) g_bg_col(pzObj[c][r], PZ_COL[pz[c][r]]);
+  char b[20];
+  snprintf(b, sizeof(b), "%d tap%s left", pzMoves, pzMoves == 1 ? "" : "s");
+  set_text(pzMovesLbl, b);
+}
+static void pz_shuffle() {
+  do { for (int c = 0; c < PZ; c++) for (int r = 0; r < PZ; r++) pz[c][r] = esp_random() % 4; } while (!pz_any());
+}
+
+static void pz_tap(lv_event_t *e) {
+  int idx = (int)(intptr_t)lv_event_get_user_data(e), c0 = idx / PZ, r0 = idx % PZ;
+  if (!running || pzMoves <= 0) return;
+  uint64_t m;
+  int n = pz_group(c0, r0, &m);
+  if (n < 3) { shake_obj(pzObj[c0][r0], 3); sound_play(SND_MISS); return; }
+  for (int c = 0; c < PZ; c++) {   // survivors fall to the bottom, new blobs drop in on top
+    int w = PZ - 1;
+    for (int r = PZ - 1; r >= 0; r--)
+      if (!(m & (1ULL << (c * PZ + r)))) pz[c][w--] = pz[c][r];
+    for (; w >= 0; w--) {
+      pz[c][w] = esp_random() % 4;
+      anim_pop(pzObj[c][w], 0);
+    }
   }
+  set_score(score + n + (n - 3));   // bigger groups score extra
+  pzMoves--;
+  if (pzMoves > 0 && !pz_any()) pz_shuffle();
+  pz_draw();
+  for (int k = 0; k < (n >= 6 ? 3 : 1); k++) {
+    lv_obj_t *sp = mk_img(ov_root(), &spr_ic_sparkle, 2, PZ_X0 + c0 * PZ_CELL - (n >= 6 ? 24 : 0) + k * 24, PZ_Y0 + r0 * PZ_CELL);
+    anim_float_fade(sp, 0, 24, 450, k * 70, true);
+  }
+  sound_play(n >= 6 ? SND_HAPPY : SND_CATCH);
+  if (pzMoves <= 0) pzEndAt = millis() + 800;
+}
+
+static void open_puzzle(lv_obj_t *r) {
+  scene_img(r, SC_PAPER);
+  scoreLbl = score_pill(r, 233, 68, 120, 32, &spr_ic_blob);
+  pzMovesLbl = mk_label(r, F_M12, C_DIM, "", 233, 100);
+  pzMoves = PZ_MOVES;
+  pzEndAt = 0;
+  pz_shuffle();
+  for (int c = 0; c < PZ; c++)
+    for (int rr = 0; rr < PZ; rr++) {
+      lv_obj_t *o = mk_circle(r, 40, C_PINK, PZ_X0 + c * PZ_CELL, PZ_Y0 + rr * PZ_CELL, 3);
+      for (int k = 0; k < 2; k++) {   // two dot eyes
+        lv_obj_t *eye = mk_circle(o, 6, C_INK, 0, 0);
+        lv_obj_align(eye, LV_ALIGN_CENTER, k ? 7 : -7, -3);
+      }
+      lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_add_event_cb(o, pz_tap, LV_EVENT_PRESSED, (void *)(intptr_t)(c * PZ + rr));
+      pzObj[c][rr] = o;
+    }
+  pz_draw();
+}
+
+static void puzzle_tick(uint32_t ms) {
+  if (pzEndAt && (int32_t)(ms - pzEndAt) > 0) { pzEndAt = 0; ov_open_result(3, score, true); }
 }
 
 // ================================================================== common
+static bool is_game(OvKind k) { return k == OV_CATCH || k == OV_PULL || k == OV_SHAKE || k == OV_PUZZLE; }
 static lv_timer_t *fastT = nullptr;
 static void fast_cb(lv_timer_t *) {
-  OvKind k = ov_kind();
-  if (k != OV_CATCH && k != OV_PULL && k != OV_SHAKE) { lv_timer_del(fastT); fastT = nullptr; return; }
+  if (!is_game(ov_kind())) { lv_timer_del(fastT); fastT = nullptr; return; }
   ov_games_tick(millis());
 }
 
 void ov_open_game(int which) {
-  game = constrain(which, 0, 2);
-  OvKind k = game == 0 ? OV_CATCH : game == 1 ? OV_PULL : OV_SHAKE;
-  lv_obj_t *r = ov_begin(k, 255, false);
+  game = constrain(which, 0, 3);
+  static const OvKind KIND[4] = {OV_CATCH, OV_PULL, OV_SHAKE, OV_PUZZLE};
+  lv_obj_t *r = ov_begin(KIND[game], 255, false);
   ui_goto(TILE_HOME, false);
   ring = nullptr;
-  basket = nullptr;
   score = 0;
-  if (game == 0) open_catch(r);
+  if (game == 0) open_aim(r);
   else if (game == 1) open_pull(r);
-  else open_shake(r);
+  else if (game == 2) open_gacha(r);
+  else open_puzzle(r);
   running = true;
   gT0 = lastTickMs = millis();
   if (!fastT) fastT = lv_timer_create(fast_cb, 20, NULL);
@@ -345,46 +449,73 @@ static void result_again(lv_event_t *) {
   sound_play(SND_TAP);
   ov_open_game(game);
 }
-static int resultN = 0;
+static bool resultWon = false;
+static Item resultPrize = IT_N;
 static void result_done(lv_event_t *) {
-  static const Item CROP[3] = {IT_CARROT, IT_CUPCAKE, IT_APPLE};
   sound_play(SND_TAP);
   ov_close();
   ui_goto(TILE_HOME, false);
-  if (resultN <= 0) { home_action(ACT_SAD); return; }   // nothing won: no prize to show off
-  g_lastHarvest = CROP[game];                            // she holds up what this game gave
-  home_action(ACT_HARVEST);
+  if (!resultWon) { home_action(ACT_SAD); return; }   // nothing won: no prize to show off
+  if (resultPrize < IT_N) { g_lastHarvest = resultPrize; home_action(ACT_HARVEST); }   // she holds up the prize
+  else home_action(ACT_HAPPY);
 }
 
+// n: aim = targets hit, karaoke = notes hit (0-5), gacha = capsule tier (0-2, -1 = ran out of time), blob pop = points
 void ov_open_result(int g, int n, bool apply) {
+  bool rolled = running && g == 2 && gachaItem < IT_N;   // came straight from a real pull
   running = false;
-  game = constrain(g, 0, 2);
+  game = constrain(g, 0, 3);
   lv_obj_t *r = ov_begin(OV_RESULT, 255, true);
   scene_img(r, SC_RESULT);
-  static const Item CROP[3] = {IT_CARROT, IT_CUPCAKE, IT_APPLE};   // karaoke: fans tip cupcakes
-  Item crop = CROP[game];
-  int dh = min(30, 3 * n), dc = n / 3;
-  if (apply) pet_game_done(n, crop, &dh, &dc);
+  Item prize = IT_N;
+  int cnt = 0, dh = 0, dc = 0, rank = 2;   // rank 0 great, 1 nice, 2 try again
+  char sub[40];
+  switch (game) {
+    case 0:
+      dh = min(30, 2 * n); dc = n / 2; rank = n >= 18 ? 0 : n >= 9 ? 1 : 2;
+      snprintf(sub, sizeof(sub), "%d target%s hit", n, n == 1 ? "" : "s");
+      break;
+    case 1:
+      prize = IT_CUPCAKE; cnt = n; dh = min(30, 3 * n); dc = n / 3; rank = n >= 4 ? 0 : n >= 2 ? 1 : 2;   // fans tip cupcakes
+      snprintf(sub, sizeof(sub), "%d of 5 notes hit", n);
+      break;
+    case 2:
+      if (n >= 0) {
+        n = min(n, 2);
+        prize = rolled ? gachaItem : gacha_pick(n);
+        cnt = 1; dh = 8 + 6 * n; dc = n == 2 ? 10 : 0; rank = 2 - n;
+        snprintf(sub, sizeof(sub), "You pulled a %s", ITEMS[prize].name);
+      } else snprintf(sub, sizeof(sub), "The capsule got stuck");
+      break;
+    default:
+      prize = IT_BERRYCUP; cnt = n / 15; dh = min(30, n / 2); dc = n / 8; rank = n >= 50 ? 0 : n >= 30 ? 1 : 2;
+      snprintf(sub, sizeof(sub), "%d point%s of blobs popped", n, n == 1 ? "" : "s");
+      break;
+  }
+  if (cnt <= 0) prize = IT_N;
+  static const char *GAME_NAME[4] = {"Aim", "Karaoke", "Gacha", "Blob Pop"};
+  if (apply) pet_game_done(GAME_NAME[game], n, prize, cnt, dh, dc);
+  gachaItem = IT_N;
   mk_circle(r, 340, C_PAPER, 233, 233, 3);
-  resultN = n;
-  lv_obj_t *pe = mk_pet(r, n > 0 ? PS_CHEER : PS_SAD, 2, 233, 146);
-  if (n > 0) pet_hold_add(pe, 2, ITEMS[crop].spr);
+  resultWon = game == 2 ? n >= 0 : n > 0;
+  resultPrize = prize;
+  lv_obj_t *pe = mk_pet(r, resultWon ? PS_CHEER : PS_SAD, 2, 233, 146);
+  if (prize < IT_N) pet_hold_add(pe, 2, ITEMS[prize].spr);
   anim_hop(pe, 10, 180, 2);
-  int great = game == 1 ? 4 : 10, nice = game == 1 ? 2 : 5;  // Pull has only 5 rounds
-  static const char *TITLE[3][3] = {{"Great haul!", "Nice picking!", "Good try!"},
+  static const char *TITLE[4][3] = {{"Headshot queen!", "Nice aim!", "Whiffed..."},
                                     {"Encore! Encore!", "Nice voice!", "A bit off-key..."},
-                                    {"Great haul!", "Nice picking!", "Good try!"}};
-  mk_label(r, F_M24, C_INK, TITLE[game][n >= great ? 0 : n >= nice ? 1 : 2], 233, 222);
-  char b[40];
-  if (game == 0) snprintf(b, sizeof(b), "%d point%s of carrots and clovers", n, n == 1 ? "" : "s");
-  else if (game == 1) snprintf(b, sizeof(b), "%d of 5 notes hit", n);
-  else snprintf(b, sizeof(b), "%d apple%s shaken down", n, n == 1 ? "" : "s");
-  mk_label(r, F_M16, C_DIM, b, 233, 252);
+                                    {"SUPER RARE!!", "Rare pull!", "Got a capsule!"},
+                                    {"Big combo!", "Nice popping!", "Good try!"}};
+  mk_label(r, F_M24, C_INK, game == 2 && n < 0 ? "Out of time..." : TITLE[game][rank], 233, 222);
+  mk_label(r, F_M16, C_DIM, sub, 233, 252);
+  char b[16];
   lv_obj_t *row = mk_row(r, 5);
   place(row, 233, 286);
-  row_img(row, ITEMS[crop].spr);
-  snprintf(b, sizeof(b), "+%d", n);
-  lv_obj_set_style_pad_right(row_lbl(row, F_M16, C_ORANGE, b), 12, 0);
+  if (prize < IT_N) {
+    row_img(row, ITEMS[prize].spr);
+    snprintf(b, sizeof(b), "+%d", cnt);
+    lv_obj_set_style_pad_right(row_lbl(row, F_M16, C_ORANGE, b), 12, 0);
+  }
   row_img(row, &spr_ic_heart);
   snprintf(b, sizeof(b), "+%d", dh);
   lv_obj_set_style_pad_right(row_lbl(row, F_M16, C_PINK, b), 12, 0);
@@ -398,18 +529,19 @@ void ov_open_result(int g, int n, bool apply) {
 
 void ov_games_tick(uint32_t ms) {
   OvKind k = ov_kind();
-  if (!running || k == OV_RESULT) return;
+  if (!running || !is_game(k)) return;
   uint32_t e = ms - gT0;
-  uint32_t dur = game == 0 ? CATCH_MS : SHAKE_MS;
-  if (game != 1) {
-    if (e >= dur) { ov_open_result(game, score, true); return; }
+  if (game == 0 || game == 2) {   // the timed games
+    uint32_t dur = game == 0 ? AIM_MS : GACHA_MS;
+    if (e >= dur && !(game == 2 && cranks >= CRANKS)) { ov_open_result(game, game == 0 ? score : -1, true); return; }
     if (ring) {
-      int v = 1000 - (int)(e * 1000 / dur);
+      int v = 1000 - (int)(min(e, dur) * 1000 / dur);
       if (lv_arc_get_value(ring) != v) lv_arc_set_value(ring, v);
     }
   }
-  if (k == OV_CATCH) catch_tick(ms, e);
+  if (k == OV_CATCH) aim_tick(ms, e);
   else if (k == OV_PULL) pull_tick(ms);
-  else if (k == OV_SHAKE) shake_tick(ms);
+  else if (k == OV_SHAKE) gacha_tick(ms);
+  else puzzle_tick(ms);
   lastTickMs = ms;
 }

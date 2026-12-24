@@ -208,16 +208,16 @@ void ov_open_games() {
   lv_obj_t *c = ov_card(r, 300, 170);
   card_title(c, "Games", 300);
   ov_close_btn(c);
-  static const char *const LBL[3] = {"Catch", "Karaoke", "Apple tree"};
-  static const char *const SUB[3] = {"carrots", "turnips", "apples"};
-  static const lv_img_dsc_t *const IC[3] = {&spr_gm_basket, &spr_it_turnip, &spr_it_apple};
+  static const char *const LBL[4] = {"Aim", "Karaoke", "Gacha", "Blob Pop"};
+  static const char *const SUB[4] = {"targets", "notes", "capsules", "puzzle"};
+  static const lv_img_dsc_t *const IC[4] = {&spr_ic_target, &spr_ic_note, &spr_ic_capsule, &spr_ic_blob};
   const char *why = nullptr;
   bool can = pet_can_play(&why);
-  for (int i = 0; i < 3; i++) {
-    lv_obj_t *b = mk_rect(c, 8 + i * 96, 38, 88, 96, 14, C_PAPER2, 2);
-    mk_img(b, can ? IC[i] : &spr_ic_lock, 42, 30);
-    mk_label(b, F_M14, C_INK, LBL[i], 42, 62, 84);
-    mk_label(b, F_M12, C_DIM, SUB[i], 42, 80, 84);
+  for (int i = 0; i < 4; i++) {
+    lv_obj_t *b = mk_rect(c, 6 + i * 73, 38, 68, 96, 14, C_PAPER2, 2);
+    mk_img(b, can ? IC[i] : &spr_ic_lock, 32, 30);
+    mk_label(b, F_M12, C_INK, LBL[i], 32, 62, 64);
+    mk_label(b, F_M12, C_DIM, SUB[i], 32, 80, 64);
     if (!can) lv_obj_set_style_opa(b, 140, 0);
     make_pressable(b);
     lv_obj_add_event_cb(b, game_pick_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
@@ -336,31 +336,12 @@ static void market_fill() {
     lv_label_set_text(lv_obj_get_child(mkFooter, 0), b);
     g_opa(mkFooter, v ? 255 : 120);
   } else {
-    for (int i = 0; i < CR_N; i++) {
-      snprintf(s, sizeof(s), "Seeds " BULLET " own %u " BULLET " %s", P.seeds[i], CROPS[i].timeTxt);
-      snprintf(b, sizeof(b), "%u", CROPS[i].seedCost);
-      lv_obj_t *row = mk_list_row(y, CROPS[i].seed, CROPS[i].name, s, b, P.coins >= CROPS[i].seedCost ? C_COIN_TXT : C_RED, false);
-      lv_obj_add_event_cb(row, buy_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
-      y += 44;
-    }
-    for (int i = 0; i < IT_N; i++) {   // the bakery (and one questionable steak)
+    for (int i = 0; i < IT_N; i++) {   // kitchen ingredients, the bakery (and one questionable steak)
       if (!ITEMS[i].buy) continue;
       snprintf(s, sizeof(s), "own %u " BULLET " %s", PANTRY[i], ITEMS[i].effect);
       snprintf(b, sizeof(b), "%u", ITEMS[i].buy);
       lv_obj_t *row = mk_list_row(y, ITEMS[i].spr, ITEMS[i].name, s, b, P.coins >= ITEMS[i].buy ? C_COIN_TXT : C_RED, false);
       lv_obj_add_event_cb(row, buy_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)(200 + i));
-      y += 44;
-    }
-    for (int d = 0; d < DC_N; d++) {
-      bool own = P.decorOwned & (1 << d);
-      bool locked = pet_level() < DECORS[d].level;
-      if (own) snprintf(s, sizeof(s), "Owned " BULLET " place it in Stats");
-      else if (locked) snprintf(s, sizeof(s), "Decor " BULLET " unlocks at Lv %u", DECORS[d].level);
-      else snprintf(s, sizeof(s), "Decor for your garden");
-      snprintf(b, sizeof(b), "%u", DECORS[d].cost);
-      lv_obj_t *row = mk_list_row(y, locked ? &spr_ic_lock : DECORS[d].spr, DECORS[d].name, s, own ? "-" : b,
-                                  P.coins >= DECORS[d].cost ? C_COIN_TXT : C_RED, own || locked);
-      if (!own) lv_obj_add_event_cb(row, buy_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)(100 + d));
       y += 44;
     }
     show(mkFooter, false);
@@ -489,15 +470,15 @@ void ov_open_alert(AlertKind k) {
       break;
     case AL_LEAVES:
       snprintf(title, sizeof(title), "See you soon, %s", n);
-      snprintf(body, sizeof(body), "%s powered down and went back to Hojo Academy for repairs. A freshly booted Sim is here for your garden!", n);
-      snprintf(cap, sizeof(cap), "Garden, pantry and coins are kept");
+      snprintf(body, sizeof(body), "%s powered down and went back to Hojo Academy for repairs. A freshly booted Sim takes over the channel!", n);
+      snprintf(cap, sizeof(cap), "Fans, pantry and coins are kept");
       ps = PS_HI;
       pform = 0;
       sound_play(SND_SICK);
       break;
     case AL_RESET:
       snprintf(title, sizeof(title), "Start over?");
-      snprintf(body, sizeof(body), "Factory reset and start a fresh garden? This %s moves to Past versions.", n);
+      snprintf(body, sizeof(body), "Factory reset and start a fresh channel? This %s moves to Past versions.", n);
       break;
     case AL_STOP:
       snprintf(title, sizeof(title), "Stop this session?");
@@ -506,7 +487,7 @@ void ov_open_alert(AlertKind k) {
       break;
     case AL_SKIP:
       snprintf(title, sizeof(title), "Skip this session?");
-      snprintf(body, sizeof(body), "Skipped focus gives no rewards and no study rain for the garden.");
+      snprintf(body, sizeof(body), "A skipped stream gives no rewards, no new fans and no fan mail.");
       ps = PS_STUDY;
       break;
   }
@@ -542,15 +523,13 @@ void ov_open_done() {
   lv_obj_t *r = ov_begin(OV_DONE, 255);
   mk_rect(r, 0, 0, SCR_W, SCR_H, 0, C_SKY);
   mk_rect(r, -40, 168, 400, 140, 120, C_HILL);
-  mk_img(r, &spr_gm_sun_big, 268, 40);
-  mk_img(r, &spr_gm_cloud_big, 60, 36);
-  for (int i = 0; i < 4; i++) {
-    dDrops[i] = mk_img(r, &spr_gm_raindrop, 48 + i * 9, 52);
+  for (int i = 0; i < 4; i++) {   // hearts from chat drift down
+    static const int HX[4] = {40, 76, 244, 280};
+    dDrops[i] = mk_img(r, &spr_ic_heart, HX[i], 52);
     lv_obj_set_style_translate_y(dDrops[i], i * 7, 0);
   }
-  mk_label(r, F_M24, C_INK, "Session done!", SCR_W / 2, 20, 220);
+  mk_label(r, F_M24, C_INK, "Stream over!", SCR_W / 2, 20, 220);
   dPet = mk_pet(r, PS_CHEER, 2, SCR_W / 2, 138);
-  pet_hold_add(dPet, &spr_it_carrot, 32, 5);
   int L = T.lastFocusMin;
   int xp = L + (T.lastSetDone ? 20 : 0), coins = L / 5 + (T.lastSetDone ? 10 : 0);
   lv_obj_t *pill = mk_rect(r, 30, 146, 260, 30, 15, C_PAPER, 2);
@@ -562,8 +541,9 @@ void ov_open_done() {
   row_img(row, &spr_ic_coin);
   snprintf(b, sizeof(b), "+%d", coins);
   row_lbl(row, F_M14, C_COIN_TXT, b);
-  row_img(row, &spr_ic_rain);
-  row_lbl(row, F_M14, C_BLUE, "watered");
+  row_img(row, &spr_ic_heart);
+  snprintf(b, sizeof(b), "+%d fans", 2 * L + (T.lastSetDone ? 50 : 0));
+  row_lbl(row, F_M14, C_PINK, b);
   bool lng = T.done >= study_long_every();
   int bm = lng ? study_long_min() : study_break_min();
   snprintf(b, sizeof(b), "%s %d:00", lng ? "Long break" : "Break", bm);
@@ -649,7 +629,7 @@ void ov_open_welcome() {
 // ================================================================== tick
 void ov_tick(uint32_t ms) {
   switch (ovK) {
-    case OV_CATCH: case OV_PULL: case OV_SHAKE: ov_games_tick(ms); break;
+    case OV_CATCH: case OV_PULL: case OV_SHAKE: case OV_PUZZLE: ov_games_tick(ms); break;
     case OV_KITCHEN: kitchen_tick(ms); break;
     case OV_DONE: done_tick(ms); break;
     case OV_GROWUP: growup_tick(ms); break;

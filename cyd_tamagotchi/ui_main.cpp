@@ -43,7 +43,7 @@ void ui_goto(int t) {
   if (t == TILE_STUDY) study_ui_refresh();
   if (t == TILE_GARDEN) {
     garden_refresh();
-    if (P.pendingRain) garden_rain();
+    if (g_lastFans) garden_rain();
   }
 }
 
@@ -72,7 +72,7 @@ void ui_init() {
   lv_obj_set_style_border_width(nav, 2, 0);
   lv_obj_set_style_border_side(nav, LV_BORDER_SIDE_TOP, 0);
   lv_obj_set_style_border_color(nav, COL(C_INK), 0);
-  static const lv_img_dsc_t *const ICONS[5] = {&spr_ic_stats, &spr_ic_heart, &spr_ic_garden, &spr_ic_study, &spr_ic_settings};
+  static const lv_img_dsc_t *const ICONS[5] = {&spr_ic_stats, &spr_ic_heart, &spr_ic_live, &spr_ic_study, &spr_ic_settings};
   for (int i = 0; i < 5; i++) {
     navBtn[i] = mk_rect(nav, 4 + i * 63, 4, 60, NAV_H - 8, 12, C_PAPER2);
     lv_obj_set_style_border_color(navBtn[i], COL(C_INK), 0);

@@ -292,7 +292,7 @@ void home_action(uint8_t act, int arg) {
       if (arg) { home_feedback("Hmph!", &spr_ic_heart_empty, C_DIM, 2400); sound_play(SND_MISS); }
       break;
     case ACT_WATER: if (arg) home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
-    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Harvested!", &spr_ic_sparkle, C_GREEN); break;
+    case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Look what I got!", &spr_ic_sparkle, C_GREEN); break;
     case ACT_COOK: break;
   }
 }
@@ -398,8 +398,8 @@ static void update_chip(uint32_t ms) {
   if (P.neglectH >= 12) { snprintf(b, sizeof(b), "%s feels lonely...", nick()); chip_set(chip, chipIcon, chipLbl, &spr_ic_warn, C_RED, b); return; }
   if (P.hunger < 25) { chip_set(chip, chipIcon, chipLbl, &spr_ic_food, C_ORANGE, "I'm hungry..."); return; }
   if (P.mess >= 2 || P.hygiene < 30) { chip_set(chip, chipIcon, chipLbl, &spr_ic_drop, C_BLUE, "All muddy!"); return; }
-  if (farm_any_ripe()) { chip_set(chip, chipIcon, chipLbl, &spr_ic_sparkle, C_GREEN, "Veggies are ready!"); return; }
-  if (farm_any_thirsty(3600)) { chip_set(chip, chipIcon, chipLbl, &spr_ic_water, C_BLUE, "The garden is thirsty"); return; }
+  if (study_focus_running()) { chip_set(chip, chipIcon, chipLbl, &spr_ic_live, C_RED, "On air! Studying live"); return; }
+  if (studio_gifts()) { chip_set(chip, chipIcon, chipLbl, &spr_ic_mail, C_PINK, "Fan mail arrived!"); return; }
   if (sleepy) { snprintf(b, sizeof(b), "%s: low battery...", nick()); chip_set(chip, chipIcon, chipLbl, &spr_ic_sleep, C_BLUE, b); return; }
   if (P.happy < 25) { chip_set(chip, chipIcon, chipLbl, &spr_ic_heart_empty, C_PINK, "Play with me?"); return; }
   if (study_focus_running()) { chip_set(chip, chipIcon, chipLbl, &spr_ic_study, C_RED, "Studying with you"); return; }
@@ -495,21 +495,10 @@ void home_tick(uint32_t ms) {
 
   if (ms - lastRefresh >= 250) { lastRefresh = ms; home_refresh(); }
 
-  // pending farm pose (watered/harvested elsewhere) and idle variety
-  if (ui_tile() == TILE_HOME && ov_kind() == OV_NONE && actK == ACT_NONE && !asleep && !P.sick) {
-    if (P.pendingPose == POSE_WATER || P.pendingPose == POSE_HARVEST) {
-      home_action(P.pendingPose == POSE_WATER ? ACT_WATER : ACT_HARVEST, 1);
-      P.pendingPose = 255;
-    } else if ((int32_t)(ms - nextVariety) > 0) {
-      nextVariety = ms + 20000 + esp_random() % 20000;
-      if (farm_any_ripe()) {
-        for (int i = 0; i < farm_unlocked(); i++)
-          if (farm_state(i) == PL_RIPE) { g_lastHarvest = CROPS[P.plots[i].crop].item; break; }
-        home_action(ACT_HARVEST);
-      }
-      else if (farm_any_thirsty(0)) home_action(ACT_WATER);
-      else if (ui_pose_set() == PS_IDLE) home_action(ACT_HI);   // content and bored: a little wave
-    }
+  // idle variety: content and bored, she gives a little wave
+  if (ui_tile() == TILE_HOME && ov_kind() == OV_NONE && actK == ACT_NONE && !asleep && !P.sick && (int32_t)(ms - nextVariety) > 0) {
+    nextVariety = ms + 20000 + esp_random() % 20000;
+    if (ui_pose_set() == PS_IDLE) home_action(ACT_HI);
   }
   // she waves once after boot (only when she is up and nothing else is going on)
   if (!greeted && ui_tile() == TILE_HOME && ov_kind() == OV_NONE) {

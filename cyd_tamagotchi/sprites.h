@@ -6,10 +6,10 @@
 extern "C" {
 #endif
 
-// 106 sprites, 207017 bytes const flash, pre-scaled for the 320x240 CYD UI (draw at zoom 1).
+// 111 sprites, 214277 bytes const flash, pre-scaled for the 320x240 CYD UI (draw at zoom 1).
 // Formats: LV_IMG_CF_INDEXED_8BIT (palette w/ alpha) or LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 #define SPR_NATIVE 1
-#define SPR_COUNT 106
+#define SPR_COUNT 111
 #define SPR_CACHE_MAX 8
 
 // ---- crop
@@ -86,6 +86,11 @@ extern const lv_img_dsc_t spr_ic_flame;  // 22x22
 extern const lv_img_dsc_t spr_ic_trophy;  // 22x22
 extern const lv_img_dsc_t spr_ic_note;  // 22x22
 extern const lv_img_dsc_t spr_ic_hat;  // 22x22
+extern const lv_img_dsc_t spr_ic_target;  // 22x22
+extern const lv_img_dsc_t spr_ic_capsule;  // 22x22
+extern const lv_img_dsc_t spr_ic_blob;  // 22x22
+extern const lv_img_dsc_t spr_ic_mail;  // 22x22
+extern const lv_img_dsc_t spr_ic_live;  // 22x22
 extern const lv_img_dsc_t spr_g_back;  // 18x18
 extern const lv_img_dsc_t spr_g_check;  // 18x18
 extern const lv_img_dsc_t spr_g_close;  // 18x18

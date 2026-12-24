@@ -43,7 +43,7 @@ void stats_build(lv_obj_t *t) {
   xpLbl = mk_label_left(scroll, F_M12, C_DIM, "", 108, 82);
 
   static const lv_img_dsc_t *const IC[6] = {&spr_ic_timer, &spr_ic_flame, &spr_it_carrot, &spr_ic_kitchen, &spr_ic_heart, &spr_ic_trophy};
-  static const char *const LB[6] = {"focused", "streak", "picked", "dishes", "care", "sessions"};
+  static const char *const LB[6] = {"focused", "streak", "fans", "dishes", "care", "streams"};
   for (int i = 0; i < 6; i++) {
     int x = 6 + (i % 3) * 104, y = 106 + (i / 3) * 46;
     lv_obj_t *c = mk_rect(scroll, x, y, 100, 42, 12, C_PAPER2, 2);
@@ -52,7 +52,7 @@ void stats_build(lv_obj_t *t) {
     mk_label_left(c, F_M12, C_DIM, LB[i], 34, 28);
   }
   int y = 210;
-  hdr("Garden log", y);
+  hdr("Stream log", y);
   y += 22;
   for (int i = 0; i < 8; i++) { logLbl[i] = mk_label_left(scroll, F_M12, C_INK, "", 12, y); y += 17; }
   y += 6;
@@ -64,9 +64,7 @@ void stats_build(lv_obj_t *t) {
     pantryLbl[i] = mk_label_left(scroll, F_M14, C_INK, "x0", x + 32, yy + 14);
   }
   y += ((IT_N + 4) / 5) * 40 + 6;
-  hdr("Garden decor  (tap L / R to place)", y);
-  y += 24;
-  yDecor = y;
+  yDecor = y;   // garden decor is retired with the garden: its rows stay hidden
   for (int d = 0; d < DC_N; d++) {
     decorRow[d] = mk_box(scroll);
     lv_obj_set_size(decorRow[d], 300, 36);
@@ -77,7 +75,6 @@ void stats_build(lv_obj_t *t) {
       decorBtn[d][s] = mk_btn(decorRow[d], 196 + s * 52, 4, 46, 28, C_PAPER, s ? "R" : "L", C_INK, decor_cb,
                               (void *)(uintptr_t)((d << 1) | s), F_M14);
   }
-  y += DC_N * 38 + 6;
   pastHdr = hdr("Past versions", y);
   y += 22;
   for (int i = 0; i < 5; i++) { pastLbl[i] = mk_label_left(scroll, F_M12, C_INK, "", 12, y); y += 17; }
@@ -116,7 +113,7 @@ void stats_refresh() {
   }
   int row = 0;
   for (int d = 0; d < DC_N; d++) {
-    bool own = P.decorOwned & (1 << d);
+    bool own = false;
     show(decorRow[d], own);
     if (!own) continue;
     lv_obj_set_y(decorRow[d], yDecor + row * 38);

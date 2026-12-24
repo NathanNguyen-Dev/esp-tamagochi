@@ -98,6 +98,11 @@ ic_flame icon 2
 ic_trophy icon 2
 ic_note icon 2
 ic_hat icon 2
+ic_target icon 2
+ic_capsule icon 2
+ic_blob icon 2
+ic_mail icon 2
+ic_live icon 2
 g_back icon 2
 g_check icon 2
 g_close icon 2

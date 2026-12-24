@@ -768,3 +768,42 @@ In line with Round 3; the pixel-art frames did not slow anything down.
 
 Robot wording, the "rule humanity" line, "Moe moe kyun~", cupcakes as the Karaoke prize, and whether the rude
 gesture on a grumpy wake-up or repeated poking is acceptable for her channel.
+
+---
+
+## Round 3c: stream studio and new games
+
+Changes in DESIGN.md 11.2: the garden page became the Studio, and Catch and Shake were replaced by Aim, Gacha and
+Blob Pop. Run on the AMOLED board with taps and dev commands, screenshots in `shots/qa6/`. Final builds: AMOLED
+1,696,620 bytes, CYD 1,419,907 bytes (compiles, not run on hardware). The board's saved data was backed up first
+and written back afterwards.
+
+| Area | What was checked | Result |
+|---|---|---|
+| Old save | loads with coins, pantry and sessions intact; old plots cleared; fans start at 0 | pass |
+| Studio page | OFFLINE / ON AIR pill, fan count, goal bar, viewer count and time left while live | pass after fix 1 |
+| Go live | starts the focus timer and opens the Study page ("Stream 1 of 4, on air") | pass |
+| Stream end | "Stream over!" card with +fans, "Stream ended! +50 fans" on the Studio, mail badge | pass |
+| Fan goal | crossing 250 fans paid 20 coins and logged it | pass |
+| Fan mail | opening gives a treat or coins, badge counts down, empty mailbox shakes | pass after fix 2 |
+| Home | "On air! Studying live" during a session, "Fan mail arrived!" after | pass |
+| Stats | fans and streams tiles, Stream log entries, no decor section | pass |
+| Market | ingredients and treats on Buy, no seeds or decor; Sell prices lowered | pass |
+| Games picker | four games: Aim, Karaoke, Gacha, Blob Pop | pass |
+| Aim | 48 real taps hit 17 targets; clover target appears; result cards for 0, 17 and 20 | pass |
+| Gacha | 4 shakes + 2 taps fill the 6 pips, capsule drops, prize added; timeout and super-rare cards | pass |
+| Blob Pop | tapping a group of 5 scored 7 and cost one tap; columns fell and refilled; result card | pass |
+| Stability | crash counter unchanged at 3, heap 98 KB free, 23 fps average over the session | pass |
+
+Fixed in this round:
+
+1. Studio button labels were clipped by the screen edge and the white captions were hard to read on the room
+   picture. Moved everything up 8 px and gave the captions a dark plate.
+2. "A fan sent Berry Cupcake!" was cut off in the chip. Now "Got Berry Cupcake!".
+
+Not covered: the real accelerometer for Gacha (shakes were sent by dev command), Aim with a finger (taps were
+scripted on a grid), a full 12-tap Blob Pop game, a full-length 25-minute stream (the timer was ended by dev
+command), sound, and anything on the CYD board.
+
+For the client to confirm: the Studio uses her night bedroom as its background, and the targets, gacha machine and
+blobs are drawn with plain shapes, not her artist's pixel art.

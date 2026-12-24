@@ -132,9 +132,9 @@ void study_ui_refresh() {
   set_text(presetLbl, study_preset_label());
   if (idle && T.pending) snprintf(b, sizeof(b), "Tap play to start the break");
   else if (m == T_FOCUS || (m == T_PAUSED && T.pausedFrom == T_FOCUS))
-    snprintf(b, sizeof(b), "Session %d of %d " BULLET " growing", T.done + 1, n);
+    snprintf(b, sizeof(b), "Stream %d of %d " BULLET " on air", T.done + 1, n);
   else if (m == T_BREAK) snprintf(b, sizeof(b), "Stretch & drink water");
-  else if (m == T_LONG) snprintf(b, sizeof(b), "%d sessions done!", n);
+  else if (m == T_LONG) snprintf(b, sizeof(b), "%d streams done!", n);
   else if (m == T_DONE) snprintf(b, sizeof(b), "Tap play for results");
   else b[0] = 0;
   set_text(subLbl, b);

@@ -96,7 +96,7 @@ void power_off_now() {
 
 static bool busy_for_auto_sleep() {
   OvKind k = ov_kind();
-  return k == OV_CATCH || k == OV_PULL || k == OV_SHAKE || k == OV_DONE || k == OV_GROWUP || k == OV_COOKING;
+  return k == OV_CATCH || k == OV_PULL || k == OV_SHAKE || k == OV_PUZZLE || k == OV_DONE || k == OV_GROWUP || k == OV_COOKING;
 }
 
 void power_tick() {
@@ -112,7 +112,7 @@ void power_tick() {
     else hw_screen_off();
   } else if (key == 2) {
     hw_wake();
-    if (ov_kind() != OV_CATCH && ov_kind() != OV_PULL && ov_kind() != OV_SHAKE) ov_open_alert(AL_POWER);
+    if (ov_kind() != OV_CATCH && ov_kind() != OV_PULL && ov_kind() != OV_SHAKE && ov_kind() != OV_PUZZLE) ov_open_alert(AL_POWER);
   }
   // automatic deep sleep after the screen has been off for the chosen time
   uint16_t dm = DEEP_SLEEP_MIN[PC.deepIdx & 3];

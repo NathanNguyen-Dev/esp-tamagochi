@@ -69,11 +69,11 @@ static void dump_state() {
                 P.slotL == DC_NONE ? -1 : P.slotL, P.slotR == DC_NONE ? -1 : P.slotR, farm_unlocked());
   Serial.printf(
       "\"timer\":\"%s\",\"remain\":%lu,\"session\":%d,\"done_in_set\":%d,\"preset\":%d,\"today_min\":%u,\"sessions\":%lu,"
-      "\"today_sessions\":%u,\"streak\":%u,\"best_streak\":%u,\"harvested\":%lu,\"dishes\":%lu,\"times_sick\":%u,"
+      "\"today_sessions\":%u,\"streak\":%u,\"best_streak\":%u,\"fans\":%lu,\"mail\":%d,\"dishes\":%lu,\"times_sick\":%u,"
       "\"fast\":%lu,\"clock\":\"%02d:%02d\",\"sky\":%d,\"bright\":%d,\"sound\":%d,\"sound_hw\":%d,\"screen\":\"%s\","
       "\"tile\":%d,\"last_reset\":\"%s\",\"crashes\":%lu,\"heap\":%u,\"psram\":%u,\"uptime_s\":%lu}\n",
       timer_key(T.state), (unsigned long)study_remain_s(), T.done + 1, T.done, S.preset, P.todayMin,
-      (unsigned long)P.sessions, P.todaySessions, P.streak, P.bestStreak, (unsigned long)P.harvested,
+      (unsigned long)P.sessions, P.todaySessions, P.streak, P.bestStreak, (unsigned long)P.harvested, P.pendingRain,
       (unsigned long)P.dishesCooked, P.timesSick, (unsigned long)hw_fast(), hw_hour(now_s()), hw_minute(now_s()),
       sky_now(), S.bright, S.sound, sound_ok(), ui_screen_name(), ui_tile(), diag_reset_reason(),
       (unsigned long)diag_crashes(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
@@ -102,9 +102,11 @@ static bool screen_cmd(const String &a1) {
   else if (a1 == "buy") { ui_goto(TILE_GARDEN, false); ov_open_market(true); }
   else if (a1 == "kitchen") { go_home(); ov_open_kitchen(); }
   else if (a1 == "cooking") { go_home(); ov_open_cooking(0); }
-  else if (a1 == "catch") ov_open_game(0);
-  else if (a1 == "pull") ov_open_game(1);
-  else if (a1 == "shake") ov_open_game(2);
+  else if (a1 == "catch" || a1 == "aim") ov_open_game(0);
+  else if (a1 == "pull" || a1 == "karaoke") ov_open_game(1);
+  else if (a1 == "shake" || a1 == "gacha") ov_open_game(2);
+  else if (a1 == "puzzle") ov_open_game(3);
+  else if (a1 == "studio") { if (ov_kind() != OV_NONE) ov_close(); ui_goto(TILE_GARDEN, false); }
   else if (a1 == "result") { go_home(); ov_open_result(0, 12, false); }
   else if (a1 == "done") { ui_goto(TILE_STUDY, false); ov_open_done(true); }
   else if (a1 == "growup") { go_home(); ov_open_growup(false); }
@@ -170,6 +172,8 @@ bool devcmd_handle(const String &raw) {
     else if (a1 == "today_min") P.todayMin = max(0, (int)v);
     else if (a1 == "sessions") P.sessions = max(0, (int)v);
     else if (a1 == "mud") P.mess = constrain((int)v, 0, 3);
+    else if (a1 == "fans") P.harvested = max(0, (int)v);
+    else if (a1 == "gifts" || a1 == "mail") P.pendingRain = constrain((int)v, 0, 9);
     else return err("stat?");
     store_save();
     ui_refresh();
@@ -420,7 +424,7 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
   if (cmd == "GAME") {
-    int g = a1 == "catch" ? 0 : a1 == "pull" ? 1 : a1 == "shake" ? 2 : -1;
+    int g = (a1 == "catch" || a1 == "aim") ? 0 : (a1 == "pull" || a1 == "karaoke") ? 1 : (a1 == "shake" || a1 == "gacha") ? 2 : a1 == "puzzle" ? 3 : -1;
     if (g < 0) {
       // legacy: GAME start|end [score]
       if (a1 == "start") { ov_open_game(0); ok("catch"); return true; }
@@ -432,7 +436,7 @@ bool devcmd_handle(const String &raw) {
     if (sp3 >= 0) { verb = a2.substring(0, sp3); sc = a2.substring(sp3 + 1); sc.trim(); }
     if (verb == "end") {
       OvKind k = ov_kind();
-      bool sameRunning = (g == 0 && k == OV_CATCH) || (g == 1 && k == OV_PULL) || (g == 2 && k == OV_SHAKE);
+      bool sameRunning = (g == 0 && k == OV_CATCH) || (g == 1 && k == OV_PULL) || (g == 2 && k == OV_SHAKE) || (g == 3 && k == OV_PUZZLE);
       if (sameRunning) ov_game_end_now(sc.length() ? sc.toInt() : -1);
       else ov_open_result(g, sc.length() ? sc.toInt() : 0, true);
       ok("result");

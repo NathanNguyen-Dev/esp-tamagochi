@@ -156,7 +156,7 @@ void settings_refresh();
 // ---------------------------------------------------------------- overlays (ui_overlays.cpp, ui_games.cpp)
 enum OvKind {
   OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_PLANT, OV_MARKET, OV_KITCHEN, OV_CATCH, OV_PULL, OV_SHAKE, OV_RESULT,
-  OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME, OV_MSG
+  OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME, OV_MSG, OV_PUZZLE
 };
 enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP, AL_STOP };
 OvKind ov_kind();
@@ -171,7 +171,7 @@ void ov_open_games();
 void ov_open_plant(int plot);
 void ov_open_market(bool buy);
 void ov_open_kitchen();
-void ov_open_game(int which);   // 0 catch, 1 pull, 2 shake
+void ov_open_game(int which);   // 0 aim (OV_CATCH), 1 karaoke (OV_PULL), 2 gacha (OV_SHAKE), 3 blob pop (OV_PUZZLE)
 void ov_open_result(int game, int n);
 void ov_games_tick(uint32_t ms);
 void ov_open_growup();

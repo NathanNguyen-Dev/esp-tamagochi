@@ -15,8 +15,8 @@ OvKind ov_kind() { return kind; }
 lv_obj_t *ov_root() { return root; }
 uint32_t ov_t0() { return ovT0; }
 const char *ov_name() {
-  static const char *n[] = {"none", "care", "feed", "games", "plant", "market", "kitchen", "cooking", "catch", "pull",
-                            "shake", "result", "done", "growup", "alert", "welcome", "goodnight"};
+  static const char *n[] = {"none", "care", "feed", "games", "plant", "market", "kitchen", "cooking", "aim", "karaoke",
+                            "gacha", "result", "done", "growup", "alert", "welcome", "goodnight", "puzzle"};
   return n[kind];
 }
 
@@ -194,7 +194,7 @@ static void feed_slot_cb(lv_event_t *e) {
     shake_obj(lv_event_get_current_target(e));
     set_text(feedName, "None left");
     Item it = feedItems[i];
-    set_text(feedEff, ITEMS[it].buy ? "buy it at the market" : ITEMS[it].dish ? "cook it in the kitchen" : it == IT_APPLE ? "play Shake in Games" : "grow it in the garden");
+    set_text(feedEff, ITEMS[it].buy ? "buy it at the market" : "cook it in the kitchen");
     feedSel = -1;
     for (int k = 0; k < 6; k++) { g_border_col(feedSlots[k], C_INK); g_border_w(feedSlots[k], 3); }  // ring leaves too
     feed_eat_enable(false);
@@ -306,13 +306,13 @@ void ov_open_games() {
   gameWhy = nullptr;
   pet_can_play(&gameWhy);
   if (pet_can_play(nullptr)) gameWhy = nullptr;
-  static const int ANG[3] = {-90, 30, 150};
-  static const char *LBL[3] = {"Catch", "Karaoke", "Shake"};
-  const lv_img_dsc_t *ICO[3] = {&spr_gm_basket, &spr_ic_note, &spr_gm_tree};
-  static const int SC[3] = {2, 3, 1};
-  for (int i = 0; i < 3; i++) {
+  static const int ANG[4] = {-135, -45, 45, 135};
+  static const char *LBL[4] = {"Aim", "Karaoke", "Gacha", "Blob Pop"};
+  const lv_img_dsc_t *ICO[4] = {&spr_ic_target, &spr_ic_note, &spr_ic_capsule, &spr_ic_blob};
+  static const int SC[4] = {2, 3, 2, 2};
+  for (int i = 0; i < 4; i++) {
     float a = ANG[i] * 0.0174533f;
-    int x = 233 + (int)lroundf(120 * cosf(a)), y = 233 + (int)lroundf(120 * sinf(a));
+    int x = 233 + (int)lroundf(128 * cosf(a)), y = 233 + (int)lroundf(128 * sinf(a));
     lv_obj_t *b = mk_circle(r, 96, C_PAPER, x, y, 3);
     make_pressable(b, C_PAPER2);
     lv_obj_add_event_cb(b, game_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
@@ -360,14 +360,14 @@ void ov_open_alert(AlertKind k) {
       break;
     case AL_LEAVES:
       snprintf(title, sizeof(title), "See you soon, %s", n);
-      snprintf(body, sizeof(body), "%s powered down and went back to Hojo Academy for repairs. A freshly booted Sim is here to look after your garden!", n);
-      snprintf(cap, sizeof(cap), "Your garden, pantry and coins are kept");
+      snprintf(body, sizeof(body), "%s powered down and went back to Hojo Academy for repairs. A freshly booted Sim is here to take over the channel!", n);
+      snprintf(cap, sizeof(cap), "Your fans, pantry and coins are kept");
       ps = PS_HI;
       sound_play(SND_SICK);
       break;
     case AL_RESET:
       snprintf(title, sizeof(title), "Start over?");
-      snprintf(body, sizeof(body), "Factory reset and start a fresh garden? This %s moves to Past versions.", n);
+      snprintf(body, sizeof(body), "Factory reset and start a fresh channel? This %s moves to Past versions.", n);
       ps = PS_SULK;
       break;
     case AL_POWER:
@@ -388,7 +388,7 @@ void ov_open_alert(AlertKind k) {
       break;
     case AL_SKIP:
       snprintf(title, sizeof(title), "Skip this session?");
-      snprintf(body, sizeof(body), "Skipped focus gives no rewards and no study rain for the garden.");
+      snprintf(body, sizeof(body), "A skipped stream gives no rewards, no new fans and no fan mail.");
       ps = PS_STUDY;
       break;
   }
@@ -462,13 +462,10 @@ void ov_open_done(bool demo) {
   lv_obj_set_style_arc_color(ring, COL(C_RED), LV_PART_MAIN);
   lv_obj_set_style_arc_opa(ring, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
-  mk_img(r, &spr_gm_sun_big, 2, 356, 132);
-  mk_img(r, &spr_gm_cloud_big, 2, 106, 128);
-  static const int DR[4][2] = {{84, 160}, {106, 184}, {128, 160}, {96, 206}};
-  for (int i = 0; i < 4; i++) dDrops[i] = mk_img(r, &spr_gm_raindrop, 2, DR[i][0], DR[i][1]);
-  mk_label(r, F_M24, C_INK, dSet ? "Set complete!" : "Session done!", 233, 64);
-  lv_obj_t *pe = mk_pet(r, PS_HARVEST, 3, 233, 226);
-  pet_hold_add(pe, 2, &spr_it_carrot);
+  static const int DR[4][2] = {{98, 150}, {142, 116}, {326, 120}, {370, 156}};   // hearts from chat drift down
+  for (int i = 0; i < 4; i++) dDrops[i] = mk_img(r, &spr_ic_heart, 2, DR[i][0], DR[i][1]);
+  mk_label(r, F_M24, C_INK, dSet ? "Set complete!" : "Stream over!", 233, 64);
+  lv_obj_t *pe = mk_pet(r, PS_CHEER, 3, 233, 226);
   anim_hop(pe, 12, 220, LV_ANIM_REPEAT_INFINITE);
 
   char b[32];
@@ -480,13 +477,14 @@ void ov_open_done(bool demo) {
   snprintf(b, sizeof(b), "+%d", L / 5);
   l = row_lbl(dPill, F_M16, C_COIN_TXT, b);
   lv_obj_set_style_pad_right(l, 10, 0);
-  row_img(dPill, &spr_ic_rain);
-  row_lbl(dPill, F_M16, C_BLUE, "watered");
+  row_img(dPill, &spr_ic_heart);
+  snprintf(b, sizeof(b), "+%d fans", 2 * L);
+  row_lbl(dPill, F_M16, C_PINK, b);
   dPillSet = nullptr;
   if (dSet) {
     dPillSet = reward_pill(r);
     row_img(dPillSet, &spr_ic_trophy);
-    row_lbl(dPillSet, F_M14, C_INK, "Set bonus: +20 XP  +10 coins");
+    row_lbl(dPillSet, F_M14, C_INK, "Set bonus: +20 XP  +50 fans");
     show(dPillSet, false);
   }
   bool lng = demo ? false : (T.done >= study_long_every());

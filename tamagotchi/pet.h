@@ -127,7 +127,7 @@ void pet_add_coins(int n);
 enum FeedRes { FEED_OK, FEED_FULL, FEED_NONE };
 FeedRes pet_eat(Item it, bool free, bool *again);
 bool pet_can_play(const char **why);
-void pet_game_done(int caught, Item crop, int *dHappy, int *dCoins);
+void pet_game_done(const char *name, int score, Item prize, int count, int happy, int coins);   // prize IT_N = none
 void pet_bath();
 int pet_med();
 bool pet_tap();
@@ -146,7 +146,15 @@ const char *pet_name_title();      // "Tuffet"
 void pet_log(const char *fmt, ...);
 const LogEntry *pet_log_get(int i);
 
-// ---- farm
+// ---- studio: the focus timer is her stream. Fans (P.harvested) and fan mail (P.pendingRain) replace the garden.
+uint32_t studio_fans();
+int studio_gifts();                          // unopened fan mail
+uint32_t studio_goal(uint32_t *from);        // next fan goal (0 = all reached) and the one before it
+void studio_add_fans(int n);
+bool studio_open_gift(Item *it, int *coins);
+extern int g_lastFans;                       // fans gained by the last finished stream
+
+// ---- pantry, kitchen, market (plot functions are kept only for old saves and dev commands)
 enum PlotState { PL_EMPTY, PL_GROWING, PL_THIRSTY, PL_RIPE, PL_WILTED, PL_LOCKED };
 int farm_unlocked();
 PlotState farm_state(int i);

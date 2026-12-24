@@ -93,7 +93,7 @@ static void on_tile(int t) {
   if (t == TILE_STUDY) study_ui_refresh();
   if (t == TILE_GARDEN) {
     garden_refresh();
-    if (P.pendingRain) garden_rain();
+    if (g_lastFans) garden_rain();
   }
 }
 

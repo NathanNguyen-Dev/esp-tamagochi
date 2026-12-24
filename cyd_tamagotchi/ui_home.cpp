@@ -157,8 +157,8 @@ static void update_chip() {
   if (P.neglectH >= 12) { snprintf(b, sizeof(b), "%s feels lonely...", n); chip_set(&spr_ic_warn, C_RED, b); return; }
   if (P.hunger < 25) { chip_set(&spr_ic_food, C_ORANGE, "I'm hungry..."); return; }
   if (P.mess >= 2 || P.hygiene < 30) { chip_set(&spr_ic_drop, C_BLUE, "All muddy!"); return; }
-  if (farm_any_ripe()) { chip_set(&spr_ic_sparkle, C_GREEN, "Veggies are ready!"); return; }
-  if (farm_any_thirsty(3600)) { chip_set(&spr_ic_water, C_BLUE, "The garden is thirsty"); return; }
+  if (study_focus_running()) { chip_set(&spr_ic_live, C_RED, "On air! Studying live"); return; }
+  if (studio_gifts()) { chip_set(&spr_ic_mail, C_PINK, "Fan mail arrived!"); return; }
   if (P.energy < 20 || pet_is_night()) { snprintf(b, sizeof(b), "%s: low battery...", n); chip_set(&spr_ic_sleep, C_BLUE, b); return; }
   if (P.happy < 25) { chip_set(&spr_ic_heart_empty, C_PINK, "Play with me?"); return; }
   if (study_focus_running()) { chip_set(&spr_ic_study, C_RED, "Studying with you"); return; }
@@ -262,11 +262,6 @@ void home_build(lv_obj_t *t) {
 
 void home_tick(uint32_t ms) {
   static uint32_t lastSec = 0, lastRefresh = 0;
-  // pending water/harvest pose from the garden
-  if (actK == ACT_NONE && (P.pendingPose == POSE_WATER || P.pendingPose == POSE_HARVEST)) {
-    home_action(P.pendingPose == POSE_WATER ? ACT_WATER : ACT_HARVEST, 1);
-    P.pendingPose = 255;
-  }
   // she waves once after boot (only when she is up and nothing else is going on)
   if (!greeted && ui_tile() == TILE_HOME && ov_kind() == OV_NONE) {
     greeted = true;
@@ -288,16 +283,9 @@ void home_tick(uint32_t ms) {
   if (actK == ACT_NONE) {
     uint8_t ps = ui_pose_set();
     if (pet.set != ps) pet.set_pose(ps);
-    if (ms > nextVariety) {  // idle variety: show the garden needs
+    if (ms > nextVariety) {  // idle variety: a little wave when she is content
       nextVariety = ms + 20000 + esp_random() % 20000;
-      if (ps == PS_IDLE) {
-        if (farm_any_ripe()) {
-          for (int i = 0; i < farm_unlocked(); i++)
-            if (farm_state(i) == PL_RIPE) { g_lastHarvest = CROPS[P.plots[i].crop].item; break; }
-          home_action(ACT_HARVEST);
-        } else if (farm_any_thirsty(0)) home_action(ACT_WATER);
-        else if (P.happy > 60) home_action(ACT_HI);   // a little wave when she is content
-      }
+      if (ps == PS_IDLE && P.happy > 60) home_action(ACT_HI);
     }
   }
   pet.update(ms);

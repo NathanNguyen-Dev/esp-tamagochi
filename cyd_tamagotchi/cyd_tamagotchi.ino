@@ -8,7 +8,7 @@
 //        sound.*     square-wave beeps on the speaker connector (GPIO26)
 //        pet.*       game rules + persistence  (unchanged from the AMOLED version)
 //        study.*     pomodoro state machine     (unchanged from the AMOLED version)
-//        ui_*.cpp    320x240 pages (home/garden/study/stats/settings), overlays and mini-games
+//        ui_*.cpp    320x240 pages (home/studio/study/stats/settings), overlays and mini-games
 
 #include <lvgl.h>
 #include "config.h"
@@ -21,7 +21,7 @@
 void setup() {
   Serial.begin(115200);
   delay(50);
-  Serial.println("\nSim's Garden (CYD) booting");
+  Serial.println("\nSim's Studio (CYD) booting");
   hw_init();      // display, touch (+ calibration on first boot), LVGL, clock
   store_init();   // pet + settings from NVS
   hw_set_bright_level(S.bright);

@@ -182,7 +182,7 @@ static void market_build_grid() {
       row_lbl(row, F_M16, C_INK, b);
     }
     if (!n) {
-      lv_obj_t *l = row_lbl(mGrid, F_M14, C_DIM, "Nothing to sell yet.\nHarvest the garden first!");
+      lv_obj_t *l = row_lbl(mGrid, F_M14, C_DIM, "Nothing to sell yet.\nCook something first!");
       lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
       lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 50);
     }
@@ -193,22 +193,7 @@ static void market_build_grid() {
     snprintf(b, sizeof(b), "%u", P.coins);
     set_text(mBalLbl, b);
   } else {
-    for (int cr = 0; cr < CR_N; cr++) {
-      lv_obj_t *c = card(n++);
-      lv_obj_add_event_cb(c, buy_cb, LV_EVENT_CLICKED, (void *)(intptr_t)cr);
-      lv_obj_t *im = lv_img_create(c);
-      lv_img_set_src(im, sx(CROPS[cr].seed, 2));
-      lv_obj_align(im, LV_ALIGN_LEFT_MID, 30 - 20 - 2, 0);
-      lv_obj_t *row = mk_row(c, 3);
-      lv_obj_align(row, LV_ALIGN_LEFT_MID, 58, -6);
-      row_img(row, &spr_ic_coin);
-      snprintf(b, sizeof(b), "%d", CROPS[cr].seedCost);
-      row_lbl(row, F_M16, C_INK, b);
-      snprintf(b, sizeof(b), "own %d", P.seeds[cr]);
-      lv_obj_t *ol = row_lbl(c, F_M12, C_DIM, b);
-      lv_obj_align(ol, LV_ALIGN_LEFT_MID, 60, 14);
-    }
-    // bakery treats + the burnt beef (pixel art, x2 = 48 px)
+    // ingredients for the kitchen, bakery treats and the burnt beef
     for (int it = 0; it < IT_N; it++) {
       if (!ITEMS[it].buy) continue;
       lv_obj_t *c = card(n++);
@@ -224,34 +209,6 @@ static void market_build_grid() {
       snprintf(b, sizeof(b), "own %d", PANTRY[it]);
       lv_obj_t *ol = row_lbl(c, F_M12, C_DIM, b);
       lv_obj_align(ol, LV_ALIGN_LEFT_MID, 60, 14);
-    }
-    static const Decor DORDER[DC_N] = {DC_SUNFLOWER, DC_BIRDHOUSE, DC_SCARECROW, DC_GNOME_POT, DC_LAMP, DC_FENCE};
-    for (int k = 0; k < DC_N; k++) {
-      Decor d = DORDER[k];
-      lv_obj_t *c = card(n++);
-      lv_obj_add_event_cb(c, buy_cb, LV_EVENT_CLICKED, (void *)(intptr_t)(100 + d));
-      lv_obj_t *im = lv_img_create(c);
-      lv_img_set_src(im, sx(DECORS[d].spr, 1));
-      lv_obj_align(im, LV_ALIGN_LEFT_MID, 30 - 16 - 2, 0);
-      bool own = P.decorOwned & (1 << d);
-      bool locked = pet_level() < DECORS[d].level;
-      if (own) {
-        lv_obj_t *l = row_lbl(c, F_M14, C_GREEN, "Owned");
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, 58, 0);
-      } else if (locked) {
-        lv_obj_t *li = lv_img_create(c);
-        lv_img_set_src(li, sx(&spr_ic_lock, 1));
-        lv_obj_align(li, LV_ALIGN_LEFT_MID, 74, -8);
-        snprintf(b, sizeof(b), "Lv %d", DECORS[d].level);
-        lv_obj_t *l = row_lbl(c, F_M12, C_DIM, b);
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, 72, 12);
-      } else {
-        lv_obj_t *row = mk_row(c, 3);
-        lv_obj_align(row, LV_ALIGN_LEFT_MID, 58, 0);
-        row_img(row, &spr_ic_coin);
-        snprintf(b, sizeof(b), "%d", DECORS[d].cost);
-        row_lbl(row, F_M16, C_INK, b);
-      }
     }
     snprintf(b, sizeof(b), "%u", P.coins);
     set_text(mFooterLbl, b);

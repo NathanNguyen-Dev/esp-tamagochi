@@ -325,6 +325,59 @@ def main():
         with open(man_path, "w") as f:
             f.write("\n".join(man) + "\n")
 
+    # ---- studio / stream-game icons (storybook style like the other 40 px icons: drawn x4 and smoothed down)
+    from PIL import ImageDraw
+    INK, CREAM = (42, 30, 27, 255), (255, 244, 222, 255)
+    RED, PINKC, BLUEC, YEL, GRN = (232, 71, 62, 255), (255, 93, 122, 255), (47, 111, 214, 255), (255, 210, 63, 255), (108, 194, 74, 255)
+
+    def icon(name, paint):
+        im = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+        paint(ImageDraw.Draw(im))
+        im.resize((40, 40), Image.LANCZOS).save(os.path.join(PNG, "icon", name + ".png"))
+        with open(man_path) as f:
+            m = f.read().splitlines()
+        if not any(l.split()[:1] == [name] for l in m):
+            m.insert(max(i for i, l in enumerate(m) if l.startswith("ic_")) + 1, name + " icon 2")
+            with open(man_path, "w") as f:
+                f.write("\n".join(m) + "\n")
+
+    def p_target(d):
+        d.ellipse((12, 12, 148, 148), fill=RED, outline=INK, width=12)
+        d.ellipse((44, 44, 116, 116), fill=CREAM)
+        d.ellipse((66, 66, 94, 94), fill=RED)
+
+    def p_capsule(d):
+        d.pieslice((20, 20, 140, 140), 180, 360, fill=YEL)      # a toy capsule: yellow lid, blue base, a star inside
+        d.pieslice((20, 20, 140, 140), 0, 180, fill=BLUEC)
+        d.ellipse((20, 20, 140, 140), outline=INK, width=12)
+        d.rectangle((28, 77, 132, 83), fill=INK)
+        d.polygon((80, 96, 86, 110, 100, 110, 89, 119, 93, 132, 80, 124, 67, 132, 71, 119, 60, 110, 74, 110), fill=CREAM)
+        d.ellipse((44, 40, 62, 54), fill=CREAM)
+
+    def p_blob(d):
+        d.ellipse((8, 62, 78, 132), fill=BLUEC, outline=INK, width=10)
+        d.ellipse((82, 62, 152, 132), fill=YEL, outline=INK, width=10)
+        d.ellipse((45, 14, 115, 84), fill=GRN, outline=INK, width=10)
+        for cx, cy in ((43, 97), (117, 97), (80, 49)):
+            d.ellipse((cx - 14, cy - 6, cx - 4, cy + 6), fill=INK)
+            d.ellipse((cx + 4, cy - 6, cx + 14, cy + 6), fill=INK)
+
+    def p_mail(d):
+        d.rounded_rectangle((12, 34, 148, 128), radius=14, fill=CREAM, outline=INK, width=12)
+        d.line((18, 42, 80, 88, 142, 42), fill=INK, width=12, joint="curve")
+        d.ellipse((98, 84, 122, 104), fill=PINKC)
+        d.ellipse((116, 84, 140, 104), fill=PINKC)
+        d.polygon((99, 98, 139, 98, 119, 122), fill=PINKC)
+
+    def p_live(d):
+        d.rounded_rectangle((10, 40, 110, 124), radius=16, fill=RED, outline=INK, width=12)
+        d.polygon((104, 70, 150, 46, 150, 118, 104, 94), fill=RED, outline=INK)
+        d.line((104, 70, 150, 46, 150, 118, 104, 94), fill=INK, width=12, joint="curve")
+        d.ellipse((44, 66, 76, 98), fill=CREAM)
+
+    for nm, fn in (("ic_target", p_target), ("ic_capsule", p_capsule), ("ic_blob", p_blob), ("ic_mail", p_mail), ("ic_live", p_live)):
+        icon(nm, fn)
+
     # ---- preview sheet
     z = 2
     names = [n for n, _ in ANIMS]

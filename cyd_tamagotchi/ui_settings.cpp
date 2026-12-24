@@ -224,7 +224,7 @@ void settings_build(lv_obj_t *t) {
   lv_obj_add_flag(resetRow, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(resetRow, reset_cb, LV_EVENT_ALL, NULL);
   y += ROW_STEP;
-  mk_label(scroll, F_M12, C_DIM, "Sim's Garden v3.0 " BULLET " CYD ESP32-2432S028", SCR_W / 2, y + 6);
+  mk_label(scroll, F_M12, C_DIM, "Sim's Studio v4.0 " BULLET " CYD ESP32-2432S028", SCR_W / 2, y + 6);
   settings_refresh();
 }
 

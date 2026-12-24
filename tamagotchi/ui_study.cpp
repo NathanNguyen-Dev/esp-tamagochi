@@ -76,7 +76,7 @@ void study_build(lv_obj_t *t) {
   lv_obj_center(presetLbl);
   subRow = mk_row(tile, 6);
   place(subRow, 233, 300);
-  subIcon = row_img(subRow, &spr_ic_garden);
+  subIcon = row_img(subRow, &spr_ic_live);
   subLbl = row_lbl(subRow, F_M14, C_DIM, "");
 
   mk_round_btn(tile, 60, 147, 346, &spr_g_reset, 2, on_reset);
@@ -158,12 +158,12 @@ void study_ui_refresh() {
   } else if (m == T_IDLE) {
     set_text(subLbl, T.pending == 2 ? "Long break ready " BULLET " tap play" : "Break ready " BULLET " tap play");
   } else if (focusing || m == T_DONE) {
-    snprintf(b, sizeof(b), "Session %d of %d " BULLET " growing", min(T.done + (m == T_DONE ? 0 : 1), n), n);
+    snprintf(b, sizeof(b), "Stream %d of %d " BULLET " on air", min(T.done + (m == T_DONE ? 0 : 1), n), n);
     set_text(subLbl, b);
   } else if (m == T_BREAK || (m == T_PAUSED && T.pausedFrom == T_BREAK)) {
     set_text(subLbl, TIPS[(now_s() / 20) % 3]);
   } else {
-    snprintf(b, sizeof(b), "%d sessions done!", n);
+    snprintf(b, sizeof(b), "%d streams done!", n);
     set_text(subLbl, b);
   }
   snprintf(b, sizeof(b), "%u", P.streak);

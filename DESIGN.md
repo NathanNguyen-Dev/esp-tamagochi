@@ -682,3 +682,39 @@ Vietnamese glyphs first.
 
 To confirm with the client: the robot wording, the "rule humanity" line, "Moe moe kyun~", cupcakes as the karaoke
 reward, and whether Catch / Shake should become games of hers (aim trainer, puzzle drop, gacha) with art from her artist.
+
+### 11.2 Stream studio and stream games (replaces the garden)
+
+Planting did not fit the client, so the garden is gone. The middle page is now her **Studio**, and the three
+garden games are replaced by games that match what she streams.
+
+**Studio page**
+
+- A focus session on the Study page is a stream. "Go live" on the Studio starts the focus timer.
+- Finishing a session gives fans (2 per focused minute, +50 for a finished set) and one piece of fan mail
+  (two for a finished set, at most 9 waiting).
+- Fan mail is opened on the Studio page: a bakery treat (50% common, 20% rare, 10% tiramisu) or 5 to 12 coins.
+- Fan goals (50, 100, 250, 500, 1,000 ... 1,000,000) pay coins when reached; the bar shows progress to the next.
+- While she is live the page shows ON AIR, a viewer count, the time left, and chat reactions floating up.
+- Home shows "On air! Studying live" during a session and "Fan mail arrived!" when mail is waiting.
+
+**Food without a garden**
+
+- Carrot, turnip, strawberry, pumpkin and apple are now bought at the Market as kitchen ingredients.
+- Seeds and garden decor are no longer sold. Decor already owned stays in the save but is not shown.
+- Sell prices were lowered so buying ingredients and reselling dishes is not a money loop.
+
+**Games (Care > Games)**
+
+| Game | Fits | How it plays | Reward |
+|---|---|---|---|
+| Aim | shooter streams | 20 s, tap targets before they vanish; a clover target is worth 3 | coins (hits / 2) |
+| Karaoke | singing streams | unchanged: 5 notes, tap when the needle is on green | cupcakes |
+| Gacha | gacha streams | shake the board (or tap the machine) 6 times for a capsule: 60% common, 30% rare, 10% super rare | one treat, +10 coins on super rare |
+| Blob Pop | puzzle streams | 12 taps; tap a group of 3+ same-colour blobs to pop it, bigger groups score extra | berry cupcakes and coins |
+
+Blob Pop is an original tap-to-pop puzzle, not a copy of any game she plays.
+
+**Save compatibility.** The save layout is unchanged. The old "harvested" counter holds the fan count and the old
+"pending rain" flag holds the fan-mail count. Planted plots in an older save are cleared on load.
+

@@ -60,8 +60,8 @@ void stats_build(lv_obj_t *t) {
   xpFill = mk_rect(scroll, 115, 220, 120, 8, 4, C_GREEN);
   xpCap = lbl_center(scroll, F_M12, C_DIM, 240, "");
 
-  static const lv_img_dsc_t *icons[6] = {&spr_ic_timer, &spr_ic_flame, &spr_it_carrot, &spr_ic_kitchen, &spr_ic_heart, &spr_ic_trophy};
-  static const char *labels[6] = {"focused", "streak", "harvested", "dishes", "care score", "sessions"};
+  static const lv_img_dsc_t *icons[6] = {&spr_ic_timer, &spr_ic_flame, &spr_ic_heart, &spr_ic_kitchen, &spr_ic_star, &spr_ic_trophy};
+  static const char *labels[6] = {"focused", "streak", "fans", "dishes", "care score", "streams"};
   for (int i = 0; i < 6; i++) {
     int x = 111 + (i % 2) * 124, y = 252 + (i / 2) * 46;
     lv_obj_t *r = mk_rect(scroll, x, y, 120, 42, 14, C_PAPER2, 2);
@@ -73,7 +73,7 @@ void stats_build(lv_obj_t *t) {
   }
 
   // ---- below the fold
-  lbl_center(scroll, F_M20, C_INK, LOG_Y - 30, "Garden log");
+  lbl_center(scroll, F_M20, C_INK, LOG_Y - 30, "Stream log");
   for (int i = 0; i < 8; i++) {
     int y = LOG_Y + i * 24;
     logTime[i] = lbl_left(scroll, F_M14, C_DIM, 96, y);
@@ -91,7 +91,7 @@ void stats_build(lv_obj_t *t) {
     pantryCnt[i] = lbl_left(scroll, F_M14, C_INK, x + 24, y, "0");
   }
 
-  lbl_center(scroll, F_M20, C_INK, DECOR_Y - 30, "Decor");
+  show(lbl_center(scroll, F_M20, C_INK, DECOR_Y - 30, "Decor"), false);   // garden decor is retired with the garden
   for (int d = 0; d < DC_N; d++) {
     int y = DECOR_Y + d * 42;
     decorRow[d] = mk_box(scroll);
@@ -195,7 +195,7 @@ void stats_refresh() {
   }
   int row = 0;
   for (int d = 0; d < DC_N; d++) {
-    bool own = P.decorOwned & (1 << d);
+    bool own = false;
     show(decorRow[d], own);
     if (!own) continue;
     lv_obj_set_pos(decorRow[d], 93, DECOR_Y + row * 48 - 22);
@@ -205,8 +205,8 @@ void stats_refresh() {
       g_bg_col(decorBtn[d][s], on ? C_YELLOW : C_PAPER);
     }
   }
-  show(decorEmpty, row == 0);
-  int pastY = DECOR_Y + max(1, row) * 48 + 46;
+  show(decorEmpty, false);
+  int pastY = DECOR_Y;
   lv_obj_align(pastHdr, LV_ALIGN_TOP_MID, 0, pastY - 30 - lv_font_get_line_height(F_M20) / 2);
   for (int i = 0; i < 5; i++) {
     lv_obj_align(pastName[i], LV_ALIGN_TOP_MID, 0, pastY + i * 42 - 8 - lv_font_get_line_height(F_M14) / 2);
