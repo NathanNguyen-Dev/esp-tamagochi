@@ -142,7 +142,7 @@ static lv_obj_t *card(int i) {
 static void sell_cb(lv_event_t *e) {
   int it = (int)(intptr_t)lv_event_get_user_data(e);
   bool all = lv_event_get_code(e) == LV_EVENT_LONG_PRESSED;
-  int c = farm_sell((Item)it, all ? P.pantry[it] : 1);
+  int c = farm_sell((Item)it, all ? PANTRY[it] : 1);
   if (c) {
     sound_play(SND_COIN);
     if (all) lv_indev_wait_release(lv_indev_get_act());
@@ -151,7 +151,7 @@ static void sell_cb(lv_event_t *e) {
 }
 static void buy_cb(lv_event_t *e) {
   int v = (int)(intptr_t)lv_event_get_user_data(e);
-  bool ok = v < 100 ? farm_buy_seed((Crop)v) : farm_buy_decor((Decor)(v - 100));
+  bool ok = v < 100 ? farm_buy_seed((Crop)v) : v < 200 ? farm_buy_decor((Decor)(v - 100)) : farm_buy_food((Item)(v - 200));
   if (!ok) { shake_obj(lv_event_get_current_target(e)); sound_play(SND_MISS); return; }
   sound_play(SND_COIN);
   market_rebuild_later();
@@ -165,14 +165,14 @@ static void market_build_grid() {
   int n = 0;
   if (!mBuy) {
     for (int it = 0; it < IT_N; it++) {
-      if (!P.pantry[it]) continue;
+      if (!PANTRY[it]) continue;
       lv_obj_t *c = card(n++);
       lv_obj_add_event_cb(c, sell_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)it);
       lv_obj_add_event_cb(c, sell_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)it);
       lv_obj_t *im = lv_img_create(c);
       lv_img_set_src(im, sx(ITEMS[it].spr, 2));
       lv_obj_align(im, LV_ALIGN_LEFT_MID, 28 - 20 - 2, 0);
-      snprintf(b, sizeof(b), "x%d", P.pantry[it]);
+      snprintf(b, sizeof(b), "x%d", PANTRY[it]);
       lv_obj_t *l = row_lbl(c, F_M14, C_DIM, b);
       lv_obj_set_pos(l, 54, 19 - 9 - 2);
       lv_obj_t *row = mk_row(c, 3);
@@ -205,6 +205,23 @@ static void market_build_grid() {
       snprintf(b, sizeof(b), "%d", CROPS[cr].seedCost);
       row_lbl(row, F_M16, C_INK, b);
       snprintf(b, sizeof(b), "own %d", P.seeds[cr]);
+      lv_obj_t *ol = row_lbl(c, F_M12, C_DIM, b);
+      lv_obj_align(ol, LV_ALIGN_LEFT_MID, 60, 14);
+    }
+    // bakery treats + the burnt beef (pixel art, x2 = 48 px)
+    for (int it = 0; it < IT_N; it++) {
+      if (!ITEMS[it].buy) continue;
+      lv_obj_t *c = card(n++);
+      lv_obj_add_event_cb(c, buy_cb, LV_EVENT_CLICKED, (void *)(intptr_t)(200 + it));
+      lv_obj_t *im = lv_img_create(c);
+      lv_img_set_src(im, sx(ITEMS[it].spr, 2));
+      lv_obj_align(im, LV_ALIGN_LEFT_MID, 2, 0);
+      lv_obj_t *row = mk_row(c, 3);
+      lv_obj_align(row, LV_ALIGN_LEFT_MID, 58, -6);
+      row_img(row, &spr_ic_coin);
+      snprintf(b, sizeof(b), "%d", ITEMS[it].buy);
+      row_lbl(row, F_M16, C_INK, b);
+      snprintf(b, sizeof(b), "own %d", PANTRY[it]);
       lv_obj_t *ol = row_lbl(c, F_M12, C_DIM, b);
       lv_obj_align(ol, LV_ALIGN_LEFT_MID, 60, 14);
     }
@@ -312,8 +329,8 @@ static const char *kNeed() {  // "Need 1 more turnip"
   static char b[32];
   const Recipe &R = RECIPES[recSel];
   for (int k = 0; k < 2; k++)
-    if (R.ing[k] != IT_N && P.pantry[R.ing[k]] < R.n[k]) {
-      int miss = R.n[k] - P.pantry[R.ing[k]];
+    if (R.ing[k] != IT_N && PANTRY[R.ing[k]] < R.n[k]) {
+      int miss = R.n[k] - PANTRY[R.ing[k]];
       snprintf(b, sizeof(b), "Need %d %s%s", miss, ITEMS[R.ing[k]].key, miss > 1 ? "s" : "");
       return b;
     }
@@ -369,7 +386,7 @@ void ov_open_kitchen() {
       row_img(row, ITEMS[R.ing[k]].spr);
       char t[6];
       snprintf(t, sizeof(t), "%d", R.n[k]);
-      lv_obj_t *l = row_lbl(row, F_M12, P.pantry[R.ing[k]] >= R.n[k] ? C_INK : C_RED, t);
+      lv_obj_t *l = row_lbl(row, F_M12, PANTRY[R.ing[k]] >= R.n[k] ? C_INK : C_RED, t);
       lv_obj_set_style_pad_right(l, 4, 0);
     }
     if (!ok) {
@@ -402,7 +419,7 @@ void ov_open_cooking(int rec) {
   cookRec = rec;
   lv_obj_t *r = ov_begin(OV_COOKING, 255, false);
   scene_img(r, SC_KITCHEN);
-  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_COOK), 3, 233, 200);
+  lv_obj_t *pe = mk_pet(r, PS_COOK, 3, 233, 196);
   anim_hop(pe, 8, 250, 3);
   static const int SP[4][2] = {{130, 120}, {340, 130}, {120, 250}, {350, 240}};
   for (int i = 0; i < 4; i++) cSpark[i] = mk_img(r, &spr_ic_sparkle, 2, SP[i][0], SP[i][1]);

@@ -27,7 +27,7 @@ static void stat_bake(int i) {  // re-render one stat into its cached image
   if (statSnap[i]) snap_free(statSnap[i]);
   statSnap[i] = snap;
 }
-static lv_obj_t *clouds[2], *decorImg[2], *shadow;
+static lv_obj_t *shadow;
 static PetView pet;
 static lv_obj_t *mudImg[3];
 static lv_obj_t *chip, *chipIcon, *chipLbl;
@@ -53,6 +53,14 @@ static uint32_t fbCol = C_INK, fbUntil = 0;
 static int lastSky = -1;
 static int lastArcVal[4] = {-1, -1, -1, -1};
 static uint32_t nextVariety = 0;
+static uint8_t pokes = 0;        // taps during the pat cooldown: tickle -> angry -> rude
+static uint32_t lastPoke = 0;
+static bool greeted = false;     // she waves once after boot
+#define PET_CY 234               // grown sprite centre: feet on the floor line (y 310)
+
+// screen position of a point on the character's 64x64 canvas
+static int pet_sx(int canvasX) { return 233 + (canvasX - PIX_CANVAS / 2) * pet.px; }
+static int pet_sy(int canvasY) { return PET_CY + (PIX_FEET_Y - PIX_CANVAS / 2) * pet_px(3, 1) - (PIX_FEET_Y - canvasY) * pet.px; }
 
 bool home_busy() { return actK != ACT_NONE; }
 
@@ -73,8 +81,14 @@ static void care_clicked(lv_event_t *) { sound_play(SND_TAP); ov_open_care(); }
 static void pet_clicked(lv_event_t *) {
   if (actK != ACT_NONE && actK != ACT_PET) return;
   if (pet_asleep()) { ov_open_care(); return; }
-  if (pet_tap()) home_action(ACT_PET);
-  else { pet.hop(1); home_feedback("Hehe, that tickles!", &spr_ic_heart, C_PINK, 1500); }
+  uint32_t ms = millis();
+  if (pet_tap()) { pokes = 0; home_action(ACT_PET); return; }
+  if (ms - lastPoke > 8000) pokes = 0;
+  lastPoke = ms;
+  pokes++;
+  if (pokes <= 2) { pet.hop(1); home_feedback("Hehe, that tickles!", &spr_ic_heart, C_PINK, 1500); }
+  else if (pokes <= 4) home_action(ACT_ANGRY, 1);
+  else { pokes = 0; home_action(ACT_RUDE, 1); }
 }
 static void timer_clicked(lv_event_t *) { ui_goto(TILE_STUDY, true); }
 
@@ -97,8 +111,6 @@ static lv_obj_t *mk_stat_arc(lv_obj_t *p, const StatDef &d) {
   return a;
 }
 
-static const lv_img_dsc_t *decor_spr(uint8_t d) { return d < DC_N ? DECORS[d].spr : nullptr; }
-
 void home_build(lv_obj_t *t) {
   tile = t;
   lv_obj_add_event_cb(tile, [](lv_event_t *e) {
@@ -108,16 +120,13 @@ void home_build(lv_obj_t *t) {
   lastSky = -1;  // first home_tick applies the sky look (clock colour, clouds)
   sceneImg = scene_img(tile, curScene);
 
-  clouds[0] = mk_img(tile, &spr_gm_cloud_big, 2, 116, 196);
-  clouds[1] = mk_img(tile, &spr_gm_cloud_big, 1, 350, 186);
-  decorImg[0] = mk_img(tile, &spr_dc_fence, 2, 98, 262);
-  decorImg[1] = mk_img(tile, &spr_dc_sunflower, 2, 372, 262);
-  shadow = mk_rect(tile, 233 - 60, 314 - 8, 120, 16, 8, C_HILL_SHADOW);
+  shadow = mk_rect(tile, 233 - 56, 310 - 7, 112, 14, 7, C_INK);   // soft floor shadow under her feet
+  lv_obj_set_style_bg_opa(shadow, 46, 0);
   for (int i = 0; i < 3; i++) {
     mudImg[i] = mk_img(tile, &spr_ic_mud, 3, MUD_XY[i][0], MUD_XY[i][1]);
     show(mudImg[i], false);
   }
-  pet.create(tile, 3, 233, 222);
+  pet.create(tile, 3, 233, PET_CY);
   lv_obj_add_flag(pet.img, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(pet.img, pet_clicked, LV_EVENT_CLICKED, NULL);
   itemImg = mk_img(tile, &spr_it_carrot, 2, 300, 250);  // legacy side item (unused while eat frames have paws)
@@ -222,8 +231,10 @@ void home_action(uint8_t act, int arg) {
     case ACT_EAT: {
       const ItemInfo &f = ITEMS[arg & 0xFF];
       pet.set_pose(PS_EAT);
+      pet.restart();
       sound_play(SND_EAT);
-      if (arg & 0x100) home_feedback("Again? Cook for me!", &spr_ic_kitchen, C_DIM, 3000);
+      if (f.happy < 0) home_feedback("Hmm... smells burnt", f.spr, C_DIM, 2700);
+      else if (arg & 0x100) home_feedback("Again? Cook for me!", &spr_ic_kitchen, C_DIM, 3000);
       else {
         snprintf(b, sizeof(b), "Yum! %s", f.effect);
         char *dbl = strstr(b, "  ");
@@ -246,19 +257,39 @@ void home_action(uint8_t act, int arg) {
       place(medImg, 233, 395);
       break;
     case ACT_PET:
-      pet.set_pose(PS_HAPPY);
+      pet.set_pose(PS_LOVE);
+      pet.restart();
       pet.hop(1);
-      heart_pop(146, 186);
       sound_play(SND_HAPPY);
       break;
     case ACT_REFUSE:
-      pet.set_pose(PS_SAD);
+      pet.set_pose(PS_ANGRY);
+      pet.restart();
       home_feedback("No thanks!", &spr_ic_heart_empty, C_DIM);
       break;
     case ACT_LIGHTS_OFF: home_feedback("Good night!", &spr_ic_sleep, C_BLUE); break;
-    case ACT_LIGHTS_ON: home_feedback("Good morning!", &spr_ic_sun, C_ORANGE); break;
-    case ACT_HAPPY: pet.set_pose(PS_HAPPY); pet.hop(2); sound_play(SND_HAPPY); break;
-    case ACT_SAD: pet.set_pose(PS_SAD); break;
+    case ACT_LIGHTS_ON:
+      actArg = (arg || P.energy < 50) ? 1 : 0;   // woken early: she is not amused
+      if (actArg) { home_feedback("Five more minutes!", &spr_ic_sleep, C_BLUE); sound_play(SND_MISS); }
+      else home_feedback("Good morning!", &spr_ic_sun, C_ORANGE);
+      break;
+    case ACT_HAPPY: pet.set_pose(PS_CHEER); pet.restart(); pet.hop(2); sound_play(SND_HAPPY); break;
+    case ACT_SAD: pet.set_pose(PS_SULK); pet.restart(); break;
+    case ACT_HI:
+      pet.set_pose(PS_HI);
+      pet.restart();
+      if (arg) { snprintf(b, sizeof(b), arg == 2 ? "Wheee!" : "Hi! %s is here", nick()); home_feedback(b, &spr_ic_heart, C_PINK, 1800); }
+      break;
+    case ACT_ANGRY:
+      pet.set_pose(PS_ANGRY);
+      pet.restart();
+      if (arg) { home_feedback("Stop poking me!", &spr_ic_warn, C_RED, 1800); sound_play(SND_MISS); }
+      break;
+    case ACT_RUDE:
+      pet.set_pose(PS_RUDE);
+      pet.restart();
+      if (arg) { home_feedback("Hmph!", &spr_ic_heart_empty, C_DIM, 2400); sound_play(SND_MISS); }
+      break;
     case ACT_WATER: if (arg) home_feedback("Watering the garden", &spr_ic_water, C_BLUE); break;
     case ACT_HARVEST: pet.holdItem = g_lastHarvest; pet.hop(2); if (arg) home_feedback("Harvested!", &spr_ic_sparkle, C_GREEN); break;
     case ACT_COOK: break;
@@ -278,28 +309,29 @@ static uint8_t run_action(uint32_t ms) {
   uint32_t e = ms - actT0;
   switch (actK) {
     case ACT_EAT: {
-      if (e < 1500) {
-        int c = e / 250;
-        // food held in the paws (spr_pet_eat_hold, pet x3 -> item x2) and nibbled smaller every 2 chomps
-        int px = c < 2 ? 40 : c < 4 ? 30 : 20;
-        const lv_img_dsc_t *d = sz(sx(ITEMS[actArg & 0xFF].spr, 2), px, px);
-        if (lv_img_get_src(eatOv) != d) {
-          lv_img_set_src(eatOv, d);
-          uint8_t fm = P.form > 1 ? 1 : P.form;
-          lv_obj_set_pos(eatOv, spr_pet_eat_hold[fm][0] - px / 2, spr_pet_eat_hold[fm][1] - px / 2);
+      // The artist's 2.8 s eating animation: she eyes the food (held at her chest), throws her arms up as it goes in,
+      // then chews with crumbs flying. The reaction follows: hearts, a sulk ("again?") or anger (burnt).
+      const ItemInfo &f = ITEMS[actArg & 0xFF];
+      if (e < 2800) {
+        if (e < 1400) {
+          const lv_img_dsc_t *d = sx(f.spr, 2);
+          if (lv_img_get_src(eatOv) != d) lv_img_set_src(eatOv, d);
+          pet_hold_place(pet.img, eatOv, 32, e >= 900 ? 35 : 42);   // chest, then up to her mouth
+          show(eatOv, true);
+        } else {
+          show(eatOv, false);
         }
-        show(eatOv, !(c >= 5 && (e % 250) > 125));
-        if (c >= 5 && (e % 250) > 125) show(itemImg, false);
         return PS_EAT;
       }
+      bool yuck = f.happy < 0, again = actArg & 0x100;
       if (actStep == 0) {
         actStep = 1;
         show(eatOv, false);
-        heart_pop(146, 186);
-        pet.hop(1);
-        sound_play(SND_HAPPY);
+        pet.restart();
+        if (yuck) { home_feedback("Yuck! Overcooked!", f.spr, C_RED, 2000); sound_play(SND_MISS); }
+        else if (!again) { pet.hop(1); sound_play(SND_HAPPY); }
       }
-      if (e < 2300) return (actArg & 0x100) ? PS_SAD : PS_HAPPY;
+      if (e < 2800 + 1500) return yuck ? PS_ANGRY : again ? PS_SULK : PS_LOVE;
       break;
     }
     case ACT_BATH: {
@@ -324,20 +356,23 @@ static uint8_t run_action(uint32_t ms) {
       if (e < 1900) return actArg == 2 ? PS_HAPPY : PS_SICK;
       break;
     }
-    case ACT_PET: if (e < 700) return PS_HAPPY; break;
+    case ACT_PET: if (e < 1500) return PS_LOVE; break;
     case ACT_REFUSE:
-      if (e < 600) { g_translate_x(pet.img, ((e / 100) & 1) ? 4 : -4); return PS_SAD; }
+      if (e < 600) { g_translate_x(pet.img, ((e / 100) & 1) ? 4 : -4); return PS_ANGRY; }
       g_translate_x(pet.img, 0);
-      if (e < 1000) return PS_SAD;
+      if (e < 1500) return PS_ANGRY;
       break;
     case ACT_LIGHTS_OFF: if (e < 300) return PS_SLEEP; break;
-    case ACT_LIGHTS_ON: if (e < 600) return (e < 120 || (e >= 300 && e < 420)) ? PS_BLINK : PS_IDLE; break;
-    case ACT_HAPPY: if (e < 800) return PS_HAPPY; break;
-    case ACT_SAD: if (e < 3000) return PS_SAD; break;
+    case ACT_LIGHTS_ON: if (e < (actArg ? 2400u : 1400u)) return actArg ? PS_RUDE : PS_HI; break;
+    case ACT_HAPPY: if (e < 1200) return PS_CHEER; break;
+    case ACT_SAD: if (e < 3000) return PS_SULK; break;
+    case ACT_HI: if (e < 1400) return PS_HI; break;
+    case ACT_ANGRY: if (e < 1800) return PS_ANGRY; break;
+    case ACT_RUDE: if (e < 2600) return PS_RUDE; break;
     case ACT_WATER: {
       if (e > 2400) break;
       if (actStep < 3 && e > (uint32_t)(300 + actStep * 450)) {
-        lv_obj_t *d = mk_img(tile, &spr_gm_raindrop, 1, 323, 262);
+        lv_obj_t *d = mk_img(tile, &spr_gm_raindrop, 1, pet_sx(53), pet_sy(40));
         anim_float_fade(d, 0, -30, 600, 0, true);
         actStep++;
       }
@@ -376,9 +411,7 @@ static void apply_sky(int sky) {
   SceneKind k = (SceneKind)(SC_MEADOW_DAY + sky);
   scene_swap(sceneImg, curScene, k);
   curScene = k;
-  for (auto c : clouds) show(c, !night);
   clockD.color(night ? C_PAPER : C_INK);
-  lv_obj_set_style_bg_color(shadow, COL(night ? 0x33572F : C_HILL_SHADOW), 0);
 }
 
 void home_refresh() {
@@ -405,12 +438,6 @@ void home_refresh() {
   g_width(battFill, max(2, 16 * fillPct / 100));
   g_bg_col(battFill, fillPct < 20 ? C_RED : C_GREEN);
   for (int i = 0; i < 3; i++) show(mudImg[i], i < P.mess && actK != ACT_BATH ? true : (actK == ACT_BATH && !lv_obj_has_flag(mudImg[i], LV_OBJ_FLAG_HIDDEN)));
-  for (int s = 0; s < 2; s++) {
-    uint8_t d = s == 0 ? P.slotL : P.slotR;
-    const lv_img_dsc_t *src = decor_spr(d);
-    show(decorImg[s], src != nullptr && !(d == DC_LAMP && false));
-    if (src) set_img(decorImg[s], src, 2);
-  }
 }
 
 void home_tick(uint32_t ms) {
@@ -446,18 +473,7 @@ void home_tick(uint32_t ms) {
       show(zzz[i], false);
     }
   }
-  // pet dim while asleep
-  bool dim = asleep;
-  if (dim != (lv_obj_get_style_img_recolor_opa(pet.img, 0) > 0)) {
-    if (dim) tint(pet.img, 0x1A2350, 110);
-    else lv_obj_set_style_img_recolor_opa(pet.img, LV_OPA_TRANSP, 0);
-  }
   set_img(careIcon, P.lightsOff ? &spr_ic_sleep : &spr_ic_heart, 2);
-
-  // clouds drift +-20 px (slow, stepped)
-  int drift = (int)(20 * sinf(ms * 0.000314f));
-  g_translate_x(clouds[0], drift);
-  g_translate_x(clouds[1], -drift);
 
   if (study_phase_active()) {
     show(infoPill, false);
@@ -491,7 +507,13 @@ void home_tick(uint32_t ms) {
         home_action(ACT_HARVEST);
       }
       else if (farm_any_thirsty(0)) home_action(ACT_WATER);
+      else if (ui_pose_set() == PS_IDLE) home_action(ACT_HI);   // content and bored: a little wave
     }
+  }
+  // she waves once after boot (only when she is up and nothing else is going on)
+  if (!greeted && ui_tile() == TILE_HOME && ov_kind() == OV_NONE) {
+    greeted = true;
+    if (actK == ACT_NONE && !asleep && P.welcomed) home_action(ACT_HI, 1);
   }
 
   uint8_t ps = 255;
@@ -505,8 +527,6 @@ void home_tick(uint32_t ms) {
 void home_debug_hide(int m) {
   for (int i = 0; i < 4; i++) show(statImg[i], !(m & 3));
   show(pet.img, !(m & 4));
-  for (auto c : clouds) show(c, !(m & 8));
-  for (auto d : decorImg) show(d, !(m & 8));
   show(clockD.cont, !(m & 16));
   show(infoPill, !(m & 16));
   show(careBtn, !(m & 32));

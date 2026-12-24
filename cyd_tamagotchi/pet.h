@@ -3,10 +3,17 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
-enum Form : uint8_t { F_KIT = 0, F_BUN = 1 };
+enum Form : uint8_t { F_KIT = 0, F_BUN = 1 };   // little / grown (same character, drawn one size smaller when little)
+// P.pendingPose values (persisted): what she did in the garden while Home was not showing
+enum { POSE_WATER = 12, POSE_HARVEST = 13 };
 
 // ---- items (pantry order) and crops
-enum Item : uint8_t { IT_CARROT, IT_TURNIP, IT_STRAWBERRY, IT_PUMPKIN, IT_APPLE, IT_SOUP, IT_SALAD, IT_PIE, IT_JAM, IT_N };
+enum Item : uint8_t {
+  IT_CARROT, IT_TURNIP, IT_STRAWBERRY, IT_PUMPKIN, IT_APPLE, IT_SOUP, IT_SALAD, IT_PIE, IT_JAM,
+  // v5 bakery treats (bought at the market; pixel art) + the overcooked beef
+  IT_CUPCAKE, IT_BERRYCUP, IT_ROLL, IT_CHOCCAKE, IT_BLUECAKE, IT_TIRAMISU, IT_BEEF, IT_N
+};
+#define IT_BASE_N 9   // items stored in Pet::pantryBase (the v2 save layout); the rest live in Pet::pantryMore
 enum Crop : uint8_t { CR_CARROT, CR_TURNIP, CR_STRAWBERRY, CR_PUMPKIN, CR_N, CR_NONE = 255 };
 enum Decor : uint8_t { DC_SUNFLOWER, DC_FENCE, DC_SCARECROW, DC_BIRDHOUSE, DC_GNOME_POT, DC_LAMP, DC_N, DC_NONE = 255 };
 
@@ -15,7 +22,9 @@ struct ItemInfo {
   const lv_img_dsc_t *spr;
   int8_t hunger, happy, energy, weight;
   uint8_t sell;
-  bool dish;
+  bool dish;     // prepared food: never triggers the raw-food "Again?" penalty
+  uint8_t buy;   // market price (0 = not sold: grown, cooked or won)
+  bool sweet;    // counts toward the 4-treats-in-2-h tummy ache
 };
 struct CropInfo {
   const char *key, *name, *timeTxt;
@@ -65,11 +74,16 @@ struct Pet {
   uint16_t streak, bestStreak;
   // farm
   Plot plots[6];
-  uint16_t pantry[IT_N];
+  uint16_t pantryBase[IT_BASE_N];   // use PANTRY[item]
   uint16_t seeds[CR_N];
   uint8_t decorOwned, slotL, slotR, plotsUnlocked;  // plotsUnlocked 0 = auto by level
   uint8_t welcomed, pendingRain, pendingPose, pad2;
+  // ---- appended in v5 (older saves end above and are extended with zeros on load)
+  uint16_t pantryMore[8];           // IT_CUPCAKE.. (IT_N - IT_BASE_N = 7 used)
 };
+// pantry count of any item, whichever array stores it
+struct PantryRef { uint16_t &operator[](int it) const; };
+extern const PantryRef PANTRY;
 
 struct Settings {
   uint32_t magic;
@@ -93,6 +107,7 @@ uint32_t pet_take_events();
 void store_init();
 void store_save();
 void store_save_settings();
+void store_dev_save_v2();   // test hook: save in the pre-bakery (v2) layout
 void store_wipe();
 
 void pet_tick();
@@ -157,6 +172,7 @@ int farm_sell(Item it, int n);     // coins earned
 int farm_sell_value_all();
 int farm_sell_all();
 bool farm_buy_seed(Crop c);
+bool farm_buy_food(Item it);
 bool farm_buy_decor(Decor d);
 void farm_place_decor(Decor d, int slot);  // slot 0 L, 1 R
 

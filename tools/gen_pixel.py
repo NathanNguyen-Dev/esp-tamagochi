@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Pixel-art character, rooms and foods (art/pixel/**, drawn by studiespixelart) -> firmware data.
+
+Input
+  art/pixel/day/*.gif, art/pixel/night/*.gif   64x64 character animations (idle hi eat angry love tired sulk rude,
+                                               night also has sleep)
+  art/pixel/bg/living_room.png, bedroom.png    112x84 rooms (day / night)
+  art/pixel/food/*.png                         24x24 foods
+
+Output
+  <fw>/pixart.h + <fw>/pixart.c   for fw in tamagotchi, cyd_tamagotchi (same data: everything stays at native
+                                  resolution and is pixel-doubled by pix.cpp at run time)
+  art/png/item/it_<food>.png      the foods as ordinary sprites (native 24 px, ns 1) + art/png/manifest.txt lines,
+                                  so tools/gen_sprites.py / gen_sprites_cyd.py pick them up
+  art/preview/pixel_anims.png     contact sheet of every animation (source + derived)
+
+Derived animations (not drawn by the artist, composed here from her frames):
+  chew    eat[14:]              cheer   eat[9:14] (arms up)
+  study   idle + a book prop    water   idle + a watering can prop
+  sick    tired with a pale green face
+  sleep (day)  the night sleep frames recoloured with the night->day colour map learned from the paired frames
+
+Run: ~/.venvs/esp/bin/python tools/gen_pixel.py   (then gen_sprites.py and gen_sprites_cyd.py)
+"""
+import os
+import sys
+from collections import Counter
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PIX = os.path.join(ROOT, "art", "pixel")
+PNG = os.path.join(ROOT, "art", "png")
+OUT_DIRS = [os.path.join(ROOT, "tamagotchi"), os.path.join(ROOT, "cyd_tamagotchi")]
+CANVAS = 64
+TODS = ["day", "night"]
+
+# name -> loop_from (frame index the animation returns to after its last frame)
+ANIMS = [("idle", 0), ("hi", 2), ("eat", 14), ("chew", 0), ("cheer", 0), ("angry", 5), ("love", 2), ("tired", 0),
+         ("sulk", 8), ("rude", 10), ("sleep", 0), ("study", 0), ("water", 0), ("sick", 0)]
+
+# foods: file -> sprite name
+FOODS = [("cupcake", "cupcake"), ("berry_cupcake", "berrycup"), ("cream_roll", "roll"), ("choc_cake", "choccake"),
+         ("blueberry_cake", "bluecake"), ("tiramisu", "tiramisu"), ("beef", "beef")]
+
+# ---------------------------------------------------------------- props (ASCII, '.' = transparent)
+PROP_PAL = {
+    "W": (0xFF, 0xFF, 0xFF),  # sticker outline (same white as the character's)
+    "K": (0x21, 0x23, 0x34),  # ink
+    "R": (0xBA, 0x5C, 0x5C),  # book cover
+    "r": (0x8E, 0x3F, 0x46),  # book cover shade
+    "P": (0xFF, 0xF1, 0xF3),  # page / hand
+    "g": (0xC9, 0xB8, 0xBC),  # page line
+    "B": (0x6F, 0xA8, 0xDC),  # can
+    "b": (0x3E, 0x74, 0xB0),  # can shade
+    "w": (0xBF, 0xE6, 0xFF),  # water
+}
+BOOK = (22, 35, [   # x, y of the top-left on the 64x64 canvas
+    ".WWWWWWWWWWWWWWWWW.",
+    "WKKKKKKKKKKKKKKKKKW",
+    "WKRRRRRRRKRRRRRRRKW",
+    "WKRPPPPPRKRPPPPPRKW",
+    "WKRPggPPRKRPPggPRKW",
+    "WKRPPPPPRKRPPPPPRKW",
+    "WKRPggPPRKRPPggPRKW",
+    "WKRPPPPPRKRPPPPPRKW",
+    "WKrrrrrrrKrrrrrrrKW",
+    "WKKKKKKKKKKKKKKKKKW",
+    ".WWWWWWWWWWWWWWWWW.",
+])
+CAN = (37, 33, [
+    "......WWWW......",
+    ".....WKKKKW..WW.",
+    "..WWWKWWWWKWWKKW",
+    ".WKKKKKKKKKWKBKW",
+    "WKBBBBBBBBKKBKW.",
+    "WKBBBBBBBBBBKW..",
+    "WKBBBBBBBBBKW...",
+    "WKBBBBBBBBKW....",
+    "WKbbbbbbbbKW....",
+    ".WKKKKKKKKW.....",
+    "..WWWWWWWW......",
+])
+
+
+def load_frames(path):
+    im = Image.open(path)
+    out = []
+    for i in range(im.n_frames):
+        im.seek(i)
+        out.append((im.convert("RGBA").copy(), int(im.info.get("duration", 100))))
+    return out
+
+
+def night_tint(c):
+    r, g, b = c
+    return (round(r * 0.80 + 12), round(g * 0.74 + 8), round(b * 0.90 + 22))
+
+
+def stamp(frame, prop, night):
+    x0, y0, rows = prop
+    im = frame.copy()
+    px = im.load()
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            c = PROP_PAL[ch]
+            if night and ch != "W":
+                c = night_tint(c)
+            px[x0 + x, y0 + y] = c + (255,)
+    return im
+
+
+def sickify(frame):
+    """Pale green face: blend the light skin tones inside the face box toward sage."""
+    im = frame.copy()
+    px = im.load()
+    for y in range(24, 36):
+        for x in range(22, 41):
+            r, g, b, a = px[x, y]
+            if a and r > 200 and g > 150:          # skin / blush, not hair or eyes
+                px[x, y] = (round(r * 0.55 + 150 * 0.45), round(g * 0.55 + 205 * 0.45), round(b * 0.55 + 150 * 0.45), 255)
+    return im
+
+
+def night_to_day_map(src):
+    votes = {}
+    for name in ("idle", "eat", "hi", "love", "rude", "sulk", "tired"):
+        for (a, _), (b, _) in zip(src["night"][name], src["day"][name]):
+            for p, q in zip(a.getdata(), b.getdata()):
+                if p[3]:
+                    votes.setdefault(p, Counter())[q] += 1
+    return {p: c.most_common(1)[0][0] for p, c in votes.items()}
+
+
+def build_anims():
+    src = {t: {} for t in TODS}
+    for t in TODS:
+        for fn in sorted(os.listdir(os.path.join(PIX, t))):
+            if fn.endswith(".gif"):
+                src[t][fn[:-4]] = load_frames(os.path.join(PIX, t, fn))
+    n2d = night_to_day_map(src)
+    day_sleep = []
+    for im, ms in src["night"]["sleep"]:
+        o = im.copy()
+        o.putdata([n2d.get(p, p) if p[3] else p for p in im.getdata()])
+        day_sleep.append((o, ms))
+    src["day"]["sleep"] = day_sleep
+    out = {}
+    for t in TODS:
+        s = src[t]
+        night = t == "night"
+        a = dict(s)
+        a["chew"] = s["eat"][14:]
+        a["cheer"] = s["eat"][9:14]
+        a["study"] = [(stamp(im, BOOK, night), 160) for im, _ in s["idle"]]
+        a["water"] = [(stamp(im, CAN, night), ms) for im, ms in s["idle"]]
+        a["sick"] = [(sickify(im), 160) for im, _ in s["tired"]]
+        out[t] = a
+    return out
+
+
+def main():
+    anims = build_anims()
+
+    # ---- global palette (index 0 = transparent)
+    pal = [(0, 0, 0)]
+    lut = {}
+    frames = []          # (x, y, w, h, bytes)
+    frame_ix = {}
+    steps = []           # (frame, ms)
+    table = {}           # (tod, anim) -> (first, n, loop)
+    for ti, t in enumerate(TODS):
+        for name, loop in ANIMS:
+            first = len(steps)
+            for im, ms in anims[t][name]:
+                assert im.size == (CANVAS, CANVAS)
+                bb = im.getbbox() or (0, 0, 1, 1)
+                crop = im.crop(bb)
+                data = bytearray()
+                for p in crop.getdata():
+                    if p[3] < 128:
+                        data.append(0)
+                        continue
+                    c = p[:3]
+                    if c not in lut:
+                        lut[c] = len(pal)
+                        pal.append(c)
+                    data.append(lut[c])
+                key = (bb, bytes(data))
+                if key not in frame_ix:
+                    frame_ix[key] = len(frames)
+                    frames.append((bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1], bytes(data)))
+                steps.append((frame_ix[key], ms))
+            n = len(steps) - first
+            assert loop < n, (name, loop, n)
+            table[(ti, name)] = (first, n, loop)
+    assert len(pal) <= 255, len(pal)
+    blob = bytearray()
+    offs = []
+    for x, y, w, h, d in frames:
+        offs.append(len(blob))
+        blob += d
+
+    def rgb565(c):
+        return ((c[0] & 0xF8) << 8) | ((c[1] & 0xFC) << 3) | (c[2] >> 3)
+
+    bgs = []
+    for name in ("living_room", "bedroom"):
+        im = Image.open(os.path.join(PIX, "bg", name + ".png")).convert("RGB")
+        bgs.append((name, im.size, [rgb565(p) for p in im.getdata()]))
+
+    # ---- C output
+    up = [n.upper() for n, _ in ANIMS]
+    h = ["// AUTO-GENERATED by tools/gen_pixel.py from art/pixel -- do not edit.",
+         "#pragma once", "#include <stdint.h>", "", "#ifdef __cplusplus", 'extern "C" {', "#endif", "",
+         f"// {len(frames)} unique character frames ({len(blob)} bytes, 1 byte/px palette index, cropped), "
+         f"{len(steps)} steps, {len(pal)} colours.",
+         f"#define PIX_CANVAS {CANVAS}",
+         f"#define PIX_NCOL {len(pal)}",
+         f"#define PIX_NFRAMES {len(frames)}",
+         "typedef enum {"] + [f"  PA_{u}," for u in up] + ["  PA_N", "} pix_anim_id_t;", "",
+         "typedef struct { uint8_t x, y, w, h; uint32_t off; } pix_frame_t;   // rect on the 64x64 canvas",
+         "typedef struct { uint16_t frame, ms; } pix_step_t;",
+         "typedef struct { uint16_t first; uint8_t n, loop; } pix_anim_t;      // after the last step, go to `loop`",
+         "extern const uint16_t pix_pal[PIX_NCOL];        // RGB565, index 0 = transparent",
+         "extern const pix_frame_t pix_frames[PIX_NFRAMES];",
+         "extern const uint8_t pix_data[];",
+         "extern const pix_step_t pix_steps[];",
+         "extern const pix_anim_t pix_anims[2][PA_N];     // [0 day | 1 night][anim]",
+         "extern const char *const pix_anim_names[PA_N];", "",
+         f"#define PIX_BG_W {bgs[0][1][0]}", f"#define PIX_BG_H {bgs[0][1][1]}",
+         "extern const uint16_t pix_bg_living[PIX_BG_W * PIX_BG_H];   // RGB565",
+         "extern const uint16_t pix_bg_bedroom[PIX_BG_W * PIX_BG_H];", "",
+         "#ifdef __cplusplus", "}", "#endif", ""]
+
+    def rows(vals, fmt, per):
+        return ["  " + ",".join(fmt % v for v in vals[i:i + per]) + "," for i in range(0, len(vals), per)]
+
+    c = ["// AUTO-GENERATED by tools/gen_pixel.py from art/pixel -- do not edit.", '#include "pixart.h"', "",
+         "const uint16_t pix_pal[PIX_NCOL] = {"] + rows([rgb565(p) for p in pal], "0x%04x", 12) + ["};",
+         "const pix_frame_t pix_frames[PIX_NFRAMES] = {"]
+    c += ["  " + " ".join(f"{{{x},{y},{w},{hh},{o}}}," for (x, y, w, hh, _), o in list(zip(frames, offs))[i:i + 6])
+          for i in range(0, len(frames), 6)]
+    c += ["};", "const uint8_t pix_data[] = {"] + rows(list(blob), "%d", 40) + ["};", "const pix_step_t pix_steps[] = {"]
+    c += ["  " + " ".join(f"{{{f},{ms}}}," for f, ms in steps[i:i + 12]) for i in range(0, len(steps), 12)]
+    c += ["};", "const pix_anim_t pix_anims[2][PA_N] = {"]
+    for ti in range(2):
+        c.append("  {" + ", ".join("{%d,%d,%d}" % table[(ti, n)] for n, _ in ANIMS) + "},")
+    c += ["};", "const char *const pix_anim_names[PA_N] = {" + ", ".join(f'"{n}"' for n, _ in ANIMS) + "};"]
+    for name, cname in (("living_room", "pix_bg_living"), ("bedroom", "pix_bg_bedroom")):
+        d = [b for b in bgs if b[0] == name][0][2]
+        c += [f"const uint16_t {cname}[PIX_BG_W * PIX_BG_H] = {{"] + rows(d, "0x%04x", 16) + ["};"]
+    c.append("")
+    for d in OUT_DIRS:
+        if not os.path.isdir(d):
+            continue
+        with open(os.path.join(d, "pixart.h"), "w") as f:
+            f.write("\n".join(h))
+        with open(os.path.join(d, "pixart.c"), "w") as f:
+            f.write("\n".join(c))
+
+    # ---- CYD rooms: the CYD has no PSRAM for a run-time scaled copy, so its 320x204 Home backdrop is stored
+    # ready-made in flash: the room x3 (336x252) cropped to the page (8 px off each side, 44 px off the top).
+    cyd = os.path.join(ROOT, "cyd_tamagotchi")
+    if os.path.isdir(cyd):
+        CW, CH, CS, OX, OY = 320, 204, 3, 8, 44
+        rc = ["// AUTO-GENERATED by tools/gen_pixel.py from art/pixel/bg -- do not edit.", '#include "pixroom.h"', ""]
+        for fn, cname in (("living_room", "pix_room_day"), ("bedroom", "pix_room_night")):
+            im = Image.open(os.path.join(PIX, "bg", fn + ".png")).convert("RGB")
+            im = im.resize((im.width * CS, im.height * CS), Image.NEAREST).crop((OX, OY, OX + CW, OY + CH))
+            by = []
+            for px in im.getdata():
+                v = rgb565(px)
+                by += [v & 0xFF, v >> 8]
+            rc += [f"static const uint8_t {cname}_map[] = {{"] + rows(by, "%d", 40) + ["};",
+                   f"const lv_img_dsc_t {cname} = {{", "  .header.cf = LV_IMG_CF_TRUE_COLOR,", "  .header.always_zero = 0,",
+                   "  .header.reserved = 0,", f"  .header.w = {CW},", f"  .header.h = {CH},",
+                   f"  .data_size = {CW * CH * 2},", f"  .data = {cname}_map,", "};", ""]
+        with open(os.path.join(cyd, "pixroom.c"), "w") as f:
+            f.write("\n".join(rc))
+        with open(os.path.join(cyd, "pixroom.h"), "w") as f:
+            f.write("\n".join(["// AUTO-GENERATED by tools/gen_pixel.py -- do not edit.",
+                               "// Home backdrops for the 320x204 CYD page: the 112x84 rooms x3, cropped.", "#pragma once",
+                               "#include <lvgl.h>", "", "#ifdef __cplusplus", 'extern "C" {', "#endif", "",
+                               "extern const lv_img_dsc_t pix_room_day;     // living room", 
+                               "extern const lv_img_dsc_t pix_room_night;   // bedroom", "",
+                               "#ifdef __cplusplus", "}", "#endif", ""]))
+
+    # ---- foods -> ordinary sprites (native 24 px, ns 1)
+    man_path = os.path.join(PNG, "manifest.txt")
+    with open(man_path) as f:
+        man = f.read().splitlines()
+    have = {l.split()[0] for l in man if l and not l.startswith("#")}
+    for fn, name in FOODS:
+        im = Image.open(os.path.join(PIX, "food", fn + ".png")).convert("RGBA")
+        im.save(os.path.join(PNG, "item", f"it_{name}.png"))
+        if f"it_{name}" not in have:
+            last_item = max(i for i, l in enumerate(man) if l.endswith(" item 3") or l.endswith(" item 1"))
+            man.insert(last_item + 1, f"it_{name} item 1")
+    with open(man_path, "w") as f:
+        f.write("\n".join(man) + "\n")
+
+    # ---- preview sheet
+    z = 2
+    names = [n for n, _ in ANIMS]
+    cols = max(len(anims[t][n]) for t in TODS for n in names)
+    sheet = Image.new("RGBA", (cols * CANVAS * z, len(names) * 2 * CANVAS * z), (0, 0, 0, 255))
+    for ti, t in enumerate(TODS):
+        bgc = (150, 190, 150, 255) if ti == 0 else (86, 78, 128, 255)
+        for ai, n in enumerate(names):
+            y = (ai * 2 + ti) * CANVAS * z
+            sheet.paste(bgc, (0, y, sheet.width, y + CANVAS * z))
+            for i, (im, _) in enumerate(anims[t][n]):
+                sheet.alpha_composite(im.resize((CANVAS * z, CANVAS * z), Image.NEAREST), (i * CANVAS * z, y))
+    os.makedirs(os.path.join(ROOT, "art", "preview"), exist_ok=True)
+    sheet.save(os.path.join(ROOT, "art", "preview", "pixel_anims.png"))
+    print(f"{len(frames)} frames, {len(blob)} bytes pixel data, {len(steps)} steps, {len(pal)} colours; "
+          f"{len(FOODS)} foods -> art/png/item; pixart.[ch] -> {', '.join(os.path.basename(d) for d in OUT_DIRS)}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

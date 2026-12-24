@@ -8,6 +8,7 @@ static lv_obj_t *plotBox[6], *cropImg[6], *plusBtn[6], *badge[6], *badgeIcon[6],
 static lv_obj_t *drops[14];
 static uint32_t rainUntil = 0, msgUntil = 0;
 
+static lv_obj_t *decorImg[2];
 static int plot_cx(int i) { return 56 + (i % 3) * 104; }
 static int plot_cy(int i) { return 70 + (i / 3) * 66; }   // centre of the soil strip
 
@@ -87,6 +88,9 @@ void garden_build(lv_obj_t *t) {
   mk_rect(page, 0, 28, SCR_W, PAGE_H - 28, 0, C_HILL);
   mk_label_left(page, F_M16, C_INK, "Garden", 34, 14);
   weather = mk_img(page, &spr_ic_sun, 16, 14);
+  // bought decor stands on the horizon here (Home is indoors now)
+  decorImg[0] = mk_img(page, &spr_dc_fence, 140, 13);
+  decorImg[1] = mk_img(page, &spr_dc_sunflower, 200, 13);
   lv_obj_t *cp = mk_rect(page, 238, 3, 78, 22, 11, C_PAPER, 2);
   lv_obj_t *cr = mk_row(cp, 4);
   lv_obj_center(cr);
@@ -142,6 +146,11 @@ void garden_build(lv_obj_t *t) {
 
 void garden_refresh() {
   if (!page) return;
+  for (int k = 0; k < 2; k++) {
+    uint8_t d = k == 0 ? P.slotL : P.slotR;
+    show(decorImg[k], d < DC_N);
+    if (d < DC_N) img_set(decorImg[k], DECORS[d].spr);
+  }
   char b[16];
   snprintf(b, sizeof(b), "%u", P.coins);
   lv_label_set_text(coinLbl, b);

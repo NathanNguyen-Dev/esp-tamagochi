@@ -1,4 +1,4 @@
-// STUDY page (320x204): pomodoro ring + time on the left, bunny + controls on the right.
+// STUDY page (320x204): pomodoro ring + time on the left, the character + controls on the right.
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -66,7 +66,8 @@ void study_build(lv_obj_t *t) {
   for (int i = 0; i < 6; i++) pips[i] = mk_circle(page, 10, C_PAPER3, RING_X - 30 + i * 12, RING_Y + 34, 2);
   todayLbl = mk_label(page, F_M12, C_DIM, "", RING_X, 186, 160);
 
-  pet.create(page, 240, 54);
+  pet.night = 0;                 // the paper page is always lit: day art
+  pet.create(page, 240, 100, 1);  // x1 little / x2 grown, feet on y 100
   presetBtn = mk_rect(page, 168, 108, 144, 26, 13, C_PAPER2, 2);
   presetLbl = lv_label_create(presetBtn);
   lv_obj_set_style_text_font(presetLbl, F_M14, 0);
@@ -139,11 +140,11 @@ void study_ui_refresh() {
   set_text(subLbl, b);
   snprintf(b, sizeof(b), "Streak %u " BULLET " %u min today", P.streak, P.todayMin);
   set_text(todayLbl, b);
-  // bunny
+  // character
   uint8_t ps = PS_IDLE;
   if (m == T_FOCUS) ps = PS_STUDY;
   else if (m == T_PAUSED) ps = PS_PAUSED;
-  else if (m == T_BREAK) ps = PS_EAT;
+  else if (m == T_BREAK) ps = PS_CHEW;   // snack break
   else if (m == T_LONG) ps = PS_SLEEP;
   else if (pet_asleep()) ps = PS_SLEEP;
   pet.set_pose(ps);

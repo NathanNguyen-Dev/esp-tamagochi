@@ -22,16 +22,31 @@ static uint32_t lastPetTapMs = 0;
 static bool pettedOnce = false;
 
 const ItemInfo ITEMS[IT_N] = {
-  {"carrot", "Carrot", "+15 food", &spr_it_carrot, 15, 0, 0, 2, 3, false},
-  {"turnip", "Turnip", "+18 food", &spr_it_turnip, 18, 0, 0, 2, 6, false},
-  {"strawberry", "Strawberry", "+8 food  +8 joy", &spr_it_strawberry, 8, 8, 0, 2, 9, false},
-  {"pumpkin", "Pumpkin", "+25 food", &spr_it_pumpkin, 25, 0, 0, 3, 25, false},
-  {"apple", "Apple", "+12 food  +4 joy", &spr_it_apple, 12, 4, 0, 2, 4, false},
-  {"soup", "Carrot Soup", "+45 food  +10 joy", &spr_it_soup, 45, 10, 0, 3, 12, true},
-  {"salad", "Garden Salad", "+30 food  +15 energy", &spr_it_salad, 30, 0, 15, 2, 18, true},
-  {"pie", "Pumpkin Pie", "+40 food  +35 joy", &spr_it_pie, 40, 35, 0, 3, 58, true},
-  {"jam", "Jam Toast", "+20 food  +30 joy", &spr_it_jam, 20, 30, 0, 3, 54, true},
+  {"carrot", "Carrot", "+15 food", &spr_it_carrot, 15, 0, 0, 2, 3, false, 0, false},
+  {"turnip", "Turnip", "+18 food", &spr_it_turnip, 18, 0, 0, 2, 6, false, 0, false},
+  {"strawberry", "Strawberry", "+8 food  +8 joy", &spr_it_strawberry, 8, 8, 0, 2, 9, false, 0, false},
+  {"pumpkin", "Pumpkin", "+25 food", &spr_it_pumpkin, 25, 0, 0, 3, 25, false, 0, false},
+  {"apple", "Apple", "+12 food  +4 joy", &spr_it_apple, 12, 4, 0, 2, 4, false, 0, false},
+  {"soup", "Carrot Soup", "+45 food  +10 joy", &spr_it_soup, 45, 10, 0, 3, 12, true, 0, false},
+  {"salad", "Garden Salad", "+30 food  +15 energy", &spr_it_salad, 30, 0, 15, 2, 18, true, 0, false},
+  {"pie", "Pumpkin Pie", "+40 food  +35 joy", &spr_it_pie, 40, 35, 0, 3, 58, true, 0, true},
+  {"jam", "Jam Toast", "+20 food  +30 joy", &spr_it_jam, 20, 30, 0, 3, 54, true, 0, true},
+  // bakery treats: bought with coins, mostly joy. Sell back at half price.
+  {"cupcake", "Cupcake", "+12 food  +12 joy", &spr_it_cupcake, 12, 12, 0, 2, 4, true, 8, true},
+  {"berrycup", "Berry Cupcake", "+14 food  +16 joy", &spr_it_berrycup, 14, 16, 0, 2, 5, true, 10, true},
+  {"roll", "Cream Roll", "+18 food  +10 joy", &spr_it_roll, 18, 10, 0, 2, 5, true, 10, true},
+  {"choccake", "Choc Cake", "+16 food  +18 joy", &spr_it_choccake, 16, 18, 0, 3, 6, true, 12, true},
+  {"bluecake", "Blueberry Cake", "+20 food  +20 joy", &spr_it_bluecake, 20, 20, 0, 3, 8, true, 16, true},
+  {"tiramisu", "Tiramisu", "+22 food  +25 joy", &spr_it_tiramisu, 22, 25, 5, 3, 10, true, 20, true},
+  // cheap and filling, but she hates it (angry reaction on Home)
+  {"beef", "Burnt Beef", "+35 food  -8 joy", &spr_it_beef, 35, -8, 0, 4, 2, true, 6, false},
 };
+uint16_t &PantryRef::operator[](int it) const {
+  static uint16_t none;
+  if (it < 0 || it >= IT_N) { none = 0; return none; }
+  return it < IT_BASE_N ? P.pantryBase[it] : P.pantryMore[it - IT_BASE_N];
+}
+const PantryRef PANTRY;
 const CropInfo CROPS[CR_N] = {
   {"carrot", "Carrot", "30 min", IT_CARROT, 2, 30, 1, {&spr_crop_carrot_1, &spr_crop_carrot_2, &spr_crop_carrot_3}, &spr_it_seed_carrot},
   {"turnip", "Turnip", "1 h", IT_TURNIP, 3, 60, 1, {&spr_crop_turnip_1, &spr_crop_turnip_2, &spr_crop_turnip_3}, &spr_it_seed_turnip},
@@ -101,8 +116,9 @@ static void fresh_all() {
   fresh_bunny_stats();
   P.coins = 20;
   for (auto &pl : P.plots) pl.crop = CR_NONE;
-  P.pantry[IT_CARROT] = 3;
-  P.pantry[IT_STRAWBERRY] = 2;
+  PANTRY[IT_CARROT] = 3;
+  PANTRY[IT_STRAWBERRY] = 2;
+  PANTRY[IT_CUPCAKE] = 2;
   P.seeds[CR_CARROT] = 3;
   P.seeds[CR_TURNIP] = 1;
   P.decorOwned = (1 << DC_FENCE) | (1 << DC_SUNFLOWER);
@@ -123,6 +139,8 @@ void store_save() {
   prefs.putUChar("pastc", pastCount);
 }
 void store_save_settings() { prefs.putBytes("set", &S, sizeof(S)); }
+// test hook: write the pet the way the v2 firmware did (no pantryMore), to exercise the upgrade path in store_init()
+void store_dev_save_v2() { prefs.putBytes("pet", &P, (offsetof(Pet, pantryMore) + 3) & ~(size_t)3); }
 
 void store_init() {
   prefs.begin("tuffet", false);
@@ -133,8 +151,18 @@ void store_init() {
   if (prefs.getBytesLength("set") == sizeof(S)) prefs.getBytes("set", &S, sizeof(S));
   if (S.magic != SET_MAGIC) defaults_settings();
   memset(&P, 0, sizeof(P));
-  bool ok = prefs.getBytesLength("pet") == sizeof(P);
-  if (ok) prefs.getBytes("pet", &P, sizeof(P));
+  // v5 appended Pet::pantryMore. A v2 save (the struct up to pantryMore, rounded up to the struct's 4-byte
+  // alignment) is loaded as-is and extended with zeros: nothing is reset.
+  const size_t v2Size = (offsetof(Pet, pantryMore) + 3) & ~(size_t)3;
+  size_t have = prefs.getBytesLength("pet");
+  bool ok = have == sizeof(P) || have == v2Size;
+  if (ok) prefs.getBytes("pet", &P, have);
+  if (ok && have != sizeof(P) && P.magic == PET_MAGIC) {
+    memset(P.pantryMore, 0, sizeof(P.pantryMore));   // v2 tail padding may overlap its first entry
+    PANTRY[IT_CUPCAKE] = 2;                          // a welcome gift from the new bakery
+    pet_log("Bakery opened! +2 cupcakes");
+    prefs.putBytes("pet", &P, sizeof(P));
+  }
   if (!ok || P.magic != PET_MAGIC) {
     fresh_all();
     study_defaults();
@@ -168,7 +196,7 @@ void store_wipe() {
 }
 
 // ------------------------------------------------------------------ info
-const char *pet_form_name() { return P.form == F_KIT ? "Bunny kit" : "Grown bunny"; }
+const char *pet_form_name() { return P.form == F_KIT ? "Little one" : "All grown up"; }
 bool pet_asleep() { return P.lightsOff || P.dozing; }
 bool pet_is_night() { int h = hw_hour(now_s()); return h >= 22 || h < 7; }
 float pet_age_h() { return (now_s() - P.born) / 3600.0f; }
@@ -211,7 +239,7 @@ void pet_new_kit(uint8_t how) {
   PAST[0].days = (uint16_t)(pet_age_h() / 24);
   if (pastCount < 5) pastCount++;
   fresh_bunny_stats();
-  pet_log("A new kit arrived");
+  pet_log("A little one arrived");
   store_save();
 }
 
@@ -228,7 +256,7 @@ void pet_reset_all() {
   study_defaults();  // a reset also clears the study set progress
   P.totalFocusMin = tf; P.sessions = ss; P.streak = st; P.bestStreak = bs; P.todayMin = tm; P.todaySessions = ts;
   logCount = logHead = 0;
-  pet_log("A new kit arrived");
+  pet_log("A little one arrived");
   store_save();
 }
 
@@ -400,9 +428,9 @@ void pet_mark_warned(uint8_t level) { if (P.neglectWarn < level) P.neglectWarn =
 FeedRes pet_eat(Item it, bool free, bool *again) {
   const ItemInfo &f = ITEMS[it];
   if (again) *again = false;
-  if (!free && P.pantry[it] == 0) return FEED_NONE;
+  if (!free && PANTRY[it] == 0) return FEED_NONE;
   if (P.hunger >= 95) return FEED_FULL;
-  if (!free) P.pantry[it]--;
+  if (!free) PANTRY[it]--;
   P.hunger = clamp100(P.hunger + f.hunger);
   P.happy = clamp100(P.happy + f.happy);
   P.energy = clamp100(P.energy + f.energy);
@@ -415,7 +443,7 @@ FeedRes pet_eat(Item it, bool free, bool *again) {
   }
   pet_add_xp(1);
   pet_log("Ate %s", f.name);
-  if (it == IT_JAM || it == IT_PIE) {
+  if (f.sweet) {
     uint32_t t = now_s();
     memmove(P.treats, P.treats + 1, sizeof(uint32_t) * 3);
     P.treats[3] = t;
@@ -442,7 +470,7 @@ void pet_game_done(int caught, Item crop, int *dHappy, int *dCoins) {
   P.energy = clamp100(P.energy - 10);
   P.hunger = clamp100(P.hunger - 5);
   P.weight = max(150.0f, P.weight - 5);
-  P.pantry[crop] += caught;
+  PANTRY[crop] += caught;
   pet_add_xp(3);
   pet_log("Game: %d %s", caught, ITEMS[crop].key);
   if (dHappy) *dHappy = h;
@@ -623,7 +651,7 @@ int farm_harvest(int i, Item *item) {
   const CropInfo &c = CROPS[p.crop];
   int n = c.yield;
   if (p.rotten) n = max(1, n / 2);
-  P.pantry[c.item] += n;
+  PANTRY[c.item] += n;
   g_lastHarvest = c.item;
   if (item) *item = c.item;
   P.harvested += n;
@@ -729,7 +757,7 @@ void farm_tick() {
 bool farm_can_cook(int r) {
   const Recipe &R = RECIPES[r];
   for (int k = 0; k < 2; k++)
-    if (R.ing[k] != IT_N && P.pantry[R.ing[k]] < R.n[k]) return false;
+    if (R.ing[k] != IT_N && PANTRY[R.ing[k]] < R.n[k]) return false;
   return true;
 }
 
@@ -737,9 +765,9 @@ bool farm_cook(int r, bool free) {
   const Recipe &R = RECIPES[r];
   if (!free) {
     if (!farm_can_cook(r)) return false;
-    for (int k = 0; k < 2; k++) if (R.ing[k] != IT_N) P.pantry[R.ing[k]] -= R.n[k];
+    for (int k = 0; k < 2; k++) if (R.ing[k] != IT_N) PANTRY[R.ing[k]] -= R.n[k];
   }
-  P.pantry[R.dish]++;
+  PANTRY[R.dish]++;
   P.dishesCooked++;
   pet_add_xp(3);
   pet_log("Cooked %s", R.name);
@@ -748,9 +776,9 @@ bool farm_cook(int r, bool free) {
 }
 
 int farm_sell(Item it, int n) {
-  n = min<int>(n, P.pantry[it]);
+  n = min<int>(n, PANTRY[it]);
   if (n <= 0) return 0;
-  P.pantry[it] -= n;
+  PANTRY[it] -= n;
   int c = n * ITEMS[it].sell;
   pet_add_coins(c);
   store_save();
@@ -758,12 +786,12 @@ int farm_sell(Item it, int n) {
 }
 int farm_sell_value_all() {
   int v = 0;
-  for (int i = 0; i < IT_N; i++) v += P.pantry[i] * ITEMS[i].sell;
+  for (int i = 0; i < IT_N; i++) if (!ITEMS[i].buy) v += PANTRY[i] * ITEMS[i].sell;   // produce + dishes, not bought treats
   return v;
 }
 int farm_sell_all() {
   int v = 0;
-  for (int i = 0; i < IT_N; i++) v += farm_sell((Item)i, P.pantry[i]);
+  for (int i = 0; i < IT_N; i++) if (!ITEMS[i].buy) v += farm_sell((Item)i, PANTRY[i]);
   if (v) pet_log("Sold produce +%d", v);
   return v;
 }
@@ -772,6 +800,14 @@ bool farm_buy_seed(Crop c) {
   if (P.coins < CROPS[c].seedCost) return false;
   P.coins -= CROPS[c].seedCost;
   P.seeds[c]++;
+  store_save();
+  return true;
+}
+
+bool farm_buy_food(Item it) {
+  if (it >= IT_N || !ITEMS[it].buy || P.coins < ITEMS[it].buy || PANTRY[it] >= 99) return false;
+  P.coins -= ITEMS[it].buy;
+  PANTRY[it]++;
   store_save();
   return true;
 }

@@ -17,6 +17,7 @@ static const int PLOT_XY[6][2] = {{130, 204}, {233, 204}, {336, 204}, {130, 296}
 struct PlotUI { lv_obj_t *soil, *crop, *plus, *badge, *badgeIcon, *lock, *lockLbl, *hit; };
 static PlotUI pu[6];
 static lv_obj_t *drops[20];
+static lv_obj_t *decorImg[2];   // v5: bought decor stands on the garden's horizon (Home is indoors now)
 static uint32_t rainT0 = 0;
 static bool raining = false;
 
@@ -96,6 +97,8 @@ static void market_cb(lv_event_t *) { sound_play(SND_TAP); ov_open_market(false)
 void garden_build(lv_obj_t *t) {
   tile = t;
   scene_img(tile, SC_FIELD);
+  decorImg[0] = mk_img(tile, &spr_dc_fence, 2, 104, 124);
+  decorImg[1] = mk_img(tile, &spr_dc_sunflower, 2, 362, 124);
   title = mk_label(tile, F_M20, C_INK, "Garden", 233, 62);
   weather = mk_img(tile, &spr_ic_sun, 2, 151, 64);
   lv_obj_t *cp = mk_rect(tile, 233 - 50, 95 - 13, 100, 26, 13, C_PAPER, 2);
@@ -167,6 +170,11 @@ void garden_rain() {
 }
 
 void garden_refresh() {
+  for (int k = 0; k < 2; k++) {
+    uint8_t d = k == 0 ? P.slotL : P.slotR;
+    show(decorImg[k], d < DC_N);
+    if (d < DC_N) set_img(decorImg[k], DECORS[d].spr, 2);
+  }
   char b[12];
   snprintf(b, sizeof(b), "%u", P.coins);
   set_text(coinLbl, b);

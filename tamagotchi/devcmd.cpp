@@ -10,6 +10,7 @@
 #include "sound.h"
 
 extern bool g_shakeEvent;
+void ui_dev_shake();
 
 static void ok(const char *fmt = "", ...) {
   char b[200];
@@ -61,7 +62,7 @@ static void dump_state() {
                   p.crop != CR_NONE && now_s() < p.wateredUntil, farm_progress(i), ps[farm_state(i)]);
   }
   Serial.print("],\"pantry\":{");
-  for (int i = 0; i < IT_N; i++) Serial.printf("%s\"%s\":%u", i ? "," : "", ITEMS[i].key, P.pantry[i]);
+  for (int i = 0; i < IT_N; i++) Serial.printf("%s\"%s\":%u", i ? "," : "", ITEMS[i].key, PANTRY[i]);
   Serial.print("},\"seeds\":{");
   for (int i = 0; i < CR_N; i++) Serial.printf("%s\"%s\":%u", i ? "," : "", CROPS[i].key, P.seeds[i]);
   Serial.printf("},\"decor\":%u,\"slotL\":%d,\"slotR\":%d,\"unlocked\":%d,", P.decorOwned,
@@ -110,6 +111,7 @@ static bool screen_cmd(const String &a1) {
   else if (a1 == "alert") { go_home(); ov_open_alert(AL_NEGLECT); }
   else if (a1 == "leaves") { go_home(); ov_open_alert(AL_LEAVES); }
   else if (a1 == "welcome") ov_open_welcome();
+  else if (a1 == "goodnight") ov_open_goodnight(false);   // the card only: nothing powers down
   else if (a1 == "reset") { ui_goto(TILE_SETTINGS, false); ov_open_alert(AL_RESET); }
   else if (a1 == "skip") { ui_goto(TILE_STUDY, false); ov_open_alert(AL_SKIP); }
   else if (a1 == "rain") { if (ov_kind() != OV_NONE) ov_close(); ui_goto(TILE_GARDEN, false); garden_rain(); }
@@ -194,10 +196,11 @@ bool devcmd_handle(const String &raw) {
   }
 
   if (cmd == "POSE") {
-    static const char *names[] = {"idle", "blink", "happy", "sad", "sleep", "eat", "study", "sick", "water", "harvest", "cook"};
-    static const uint8_t poses[] = {POSE_IDLE_0, POSE_BLINK, POSE_HAPPY, POSE_SAD, POSE_SLEEP_0, POSE_EAT_0,
-                                    POSE_STUDY_0, POSE_SICK, POSE_WATER, POSE_HARVEST, POSE_COOK};
-    for (int i = 0; i < 11; i++)
+    static const char *names[] = {"idle", "blink", "happy", "sad", "sleep", "eat", "study", "sick", "water", "harvest", "cook",
+                                  "hi", "angry", "love", "tired", "sulk", "rude", "cheer", "chew"};
+    static const uint8_t poses[] = {PS_IDLE, PS_BLINK, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_WATER, PS_HARVEST,
+                                    PS_COOK, PS_HI, PS_ANGRY, PS_LOVE, PS_TIRED, PS_SULK, PS_RUDE, PS_CHEER, PS_EAT_SLOW};
+    for (int i = 0; i < 19; i++)
       if (a1 == names[i]) { g_forcePose = poses[i]; g_forceUntil = millis() + 10000; ok("%s", names[i]); return true; }
     if (a1 == "none" || a1 == "off") { g_forcePose = -1; ok("none"); return true; }
     return err("pose?");
@@ -211,6 +214,10 @@ bool devcmd_handle(const String &raw) {
     else if (a1 == "pet") home_action(ACT_PET);
     else if (a1 == "refuse") home_action(ACT_REFUSE);
     else if (a1 == "happy") home_action(ACT_HAPPY);
+    else if (a1 == "hi") home_action(ACT_HI, 1);
+    else if (a1 == "angry") home_action(ACT_ANGRY, 1);
+    else if (a1 == "rude") home_action(ACT_RUDE, 1);
+    else if (a1 == "sad") home_action(ACT_SAD);
     else if (a1 == "water") home_action(ACT_WATER, 1);
     else if (a1 == "harvest") home_action(ACT_HARVEST, 1);
     else if (a1 == "cook") home_action(ACT_COOK);
@@ -336,10 +343,10 @@ bool devcmd_handle(const String &raw) {
   if (cmd == "PANTRY") {
     int it = item_of(a1);
     if (it < 0) return err("item?");
-    P.pantry[it] = constrain(a2.toInt(), 0, 999);
+    PANTRY[it] = constrain(a2.toInt(), 0, 999);
     store_save();
     ui_refresh();
-    ok("%s=%u", ITEMS[it].key, P.pantry[it]);
+    ok("%s=%u", ITEMS[it].key, PANTRY[it]);
     return true;
   }
   if (cmd == "SEEDS") {
@@ -437,6 +444,7 @@ bool devcmd_handle(const String &raw) {
   }
   if (cmd == "SHAKE") {
     g_shakeEvent = true;
+    ui_dev_shake();
     ok("shake");
     return true;
   }
@@ -626,7 +634,10 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
   if (cmd == "PERF") { char b[200]; hw_perf(b, sizeof(b)); ok("%s", b); return true; }
-  if (cmd == "SAVE") { store_save(); store_save_settings(); ok("saved"); return true; }
+  if (cmd == "SAVE") {
+    if (a1 == "v2") { store_dev_save_v2(); ok("saved in v2 layout"); return true; }   // then LOAD runs the upgrade
+    store_save(); store_save_settings(); ok("saved"); return true;
+  }
   if (cmd == "LOAD") { store_init(); hw_set_bright_level(S.bright); sound_enable(S.sound); ui_refresh(); ok("loaded"); return true; }
   if (cmd == "RESET") {
     if (ov_kind() != OV_NONE) ov_close();

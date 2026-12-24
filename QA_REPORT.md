@@ -640,3 +640,69 @@ Date: 2026-11-28. This round focused on stability: bursts of screenshots, an 11-
 - Carried over: Feed's centre hub doesn't close on tap (R4-n1).
 
 Board left on **Home**: fresh kit (factory reset done last), plus 1 carrot from the final harvest-pose check. The clock is restored to real time (23:51), sky auto, brightness 3, sound on. DIAG: `crashes=3` (from my deliberate HANG test).
+
+# Round 3: v5 pixel-art character, rooms and bakery (2026-12-24, uncommitted working tree)
+
+Scope: the new character, rooms and foods from `art/pixel/` (DESIGN.md section 11).
+Board: Waveshare AMOLED at /dev/cu.usbmodem1101, firmware built and flashed from this tree (1,678,980 bytes, 53% of
+the app partition). Method: `tools/devctl.py` with real taps and drags for the interactions; dev commands only to
+set up state. 116 screenshots in `shots/v5/` (git-ignored), all reviewed.
+
+**CYD: compile only.** `./tools/flash_cyd.sh build` succeeds (1,459,915 bytes, 46%). No CYD board was attached, so
+nothing below was checked on it: layout, colours, redraw speed of the run-painted character and touch targets of
+the 8-per-row pantry are all untested there.
+
+## Checked on the AMOLED board
+
+| Area | Result | Shots |
+|---|---|---|
+| Home rooms: day, dusk, night | pass | 02, 91, 01 |
+| Every mood / reaction pose, grown, day | pass | 10_* |
+| Every pose incl. sleep, study, water, sick; little, night | pass | 90_* |
+| Feeding: hold, arms up, chew, hearts | pass | 20_* |
+| Burnt beef: "smells burnt" then angry "Yuck! Overcooked!" | pass | 21_* |
+| Refusing food when full | pass | 23 |
+| Pat, tickle, angry at pokes 3-4, rude on the 5th (real taps) | pass | 30-33 |
+| Shake: wave "Wheee!"; shaken awake: grumpy | pass after fix | 60, 57 |
+| Mud, bath from the care menu (taps) | pass | 35-38 |
+| Lights off, sleeping, wake happy / wake grumpy (taps) | pass | 52-56 |
+| Sick, medicine from the care menu (taps) | pass | 61, 62 |
+| Watering and harvest poses on Home | pass after fix | 63, 93 |
+| Study: focus, paused, done card, break, long break | pass | 65-70, 97 |
+| Grow-up sequence, good-night card, welcome, alerts | pass | 71-74, 00, 40_alert, 40_leaves |
+| Feed wheel with 7+ foods, paging, eat from page 2 (taps) | pass after fix | 92_*, 82, 83 |
+| Market: buy treats (taps), coins and pantry update | pass | 84, 85 |
+| Stats: 16-item pantry, decor and past sections below it | pass | 94, 95 |
+| Garden with decor on the horizon; kitchen; pull / catch games | pass | 98, 40_*, 99 |
+| Save from the previous firmware loads without a reset | pass after fix | `SAVE v2`, `LOAD`, `STATE` |
+
+Memory after the full run: heap 82,772 bytes free, PSRAM 4.1 MB free, crash counter unchanged at 3.
+
+## Bugs found and fixed in this round
+
+1. **Save reset on upgrade (blocker).** The size check for the old save used the unpadded struct offset (318) but the
+   old blob is 320 bytes, so the first flash started a new game. Fixed in `store_init()`; verified with the old layout.
+   The pet on the test board was reset by this before the fix and was put back by hand: stats, coins, pantry, seeds,
+   the two carrot plots, sessions and streak. Not recoverable: the garden log, `harvested` (1, now 0), XP is 44
+   instead of 43.
+2. Feed wheel page 2 repeated foods already shown on page 1. Now fills with not-owned foods only.
+3. The dev `SHAKE` command set a flag nothing on Home read, so the shake reaction could not be tested. It now
+   calls the real handler.
+4. Harvest item was drawn off the top of her head; food rose above her head while eating. Both re-anchored.
+5. Stats: the decor and past sections overlapped the longer pantry grid. Offsets follow the item count.
+
+## Not covered
+
+- CYD hardware (see above).
+- A real IMU shake and real audio; reactions were triggered through the same handler by command.
+- Tummy-ache from sweets and neglect timing over real hours: rules unchanged, only spot-checked ("feels sick"
+  appeared after repeated tiramisu).
+- Long soak. The session ran about 25 minutes of animation without a crash.
+
+## Design notes for the artist / owner
+
+- "Study", "water", "sick" and the day-time "sleep" are derived from the supplied frames (added book and watering
+  can, recoloured face, recoloured night sleep). Proper frames would look better.
+- The "rude" animation is a middle-finger gag. It is used for the 5th poke and for being woken early.
+- The pack has one character, so little / grown differ only in size.
+- The stat arcs and clock sit on top of busy room art; the night clock is the least readable.

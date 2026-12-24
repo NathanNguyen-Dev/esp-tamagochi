@@ -6,7 +6,8 @@
 extern "C" {
 #endif
 
-// 128 sprites, 1562120 bytes const flash. v3 storybook art drawn at final resolution.
+// 105 sprites, 505800 bytes const flash. v3 storybook art drawn at final resolution.
+// Pixel-art foods (ns=1, 24x24) are scaled up by whole pixels: spr_get(src, 3) -> 72x72, crisp.
 // Formats: LV_IMG_CF_INDEXED_8BIT (palette w/ alpha) or LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 //
 // SIZE CONTRACT (DESIGN.md 2.5 / 9): sprites are drawn at ZOOM 1. Each sprite already includes its
@@ -16,40 +17,8 @@ extern "C" {
 // (LVGL can't transform it line-by-line); object-level style transform_zoom (layer) is fine.
 #define SPR_NATIVE 1
 #define SPRITES_NATIVE_RES 1   // ui_common.cpp art_scale() -> 1
-#define SPR_COUNT 128
+#define SPR_COUNT 105
 #define SPR_CACHE_MAX 384
-
-// ---- bunny
-extern const lv_img_dsc_t spr_kit_idle_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_idle_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_blink;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_happy;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_sad;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_sleep_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_sleep_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_eat_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_eat_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_study_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_study_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_sick;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_water;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_harvest;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_kit_cook;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_idle_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_idle_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_blink;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_happy;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_sad;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_sleep_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_sleep_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_eat_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_eat_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_study_0;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_study_1;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_sick;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_water;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_harvest;  // 180x192 ns=3
-extern const lv_img_dsc_t spr_bun_cook;  // 180x192 ns=3
 
 // ---- crop
 extern const lv_img_dsc_t spr_crop_seeded;  // 84x84 ns=3
@@ -81,6 +50,13 @@ extern const lv_img_dsc_t spr_it_seed_carrot;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_seed_turnip;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_seed_strawberry;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_seed_pumpkin;  // 60x60 ns=3
+extern const lv_img_dsc_t spr_it_cupcake;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_berrycup;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_roll;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_choccake;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_bluecake;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_tiramisu;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_beef;  // 24x24 ns=1
 
 // ---- icon
 extern const lv_img_dsc_t spr_ic_feed;  // 40x40 ns=2
@@ -161,39 +137,6 @@ extern const lv_img_dsc_t spr_dg_8;  // 36x54 ns=3
 extern const lv_img_dsc_t spr_dg_9;  // 36x54 ns=3
 extern const lv_img_dsc_t spr_dg_colon;  // 12x54 ns=3
 
-typedef enum {
-  PET_FORM_KIT,
-  PET_FORM_BUN,
-  PET_FORM_COUNT
-} pet_form_t;
-
-typedef enum {
-  POSE_IDLE_0,
-  POSE_IDLE_1,
-  POSE_BLINK,
-  POSE_HAPPY,
-  POSE_SAD,
-  POSE_SLEEP_0,
-  POSE_SLEEP_1,
-  POSE_EAT_0,
-  POSE_EAT_1,
-  POSE_STUDY_0,
-  POSE_STUDY_1,
-  POSE_SICK,
-  POSE_WATER,
-  POSE_HARVEST,
-  POSE_COOK,
-  POSE_COUNT
-} pet_pose_t;
-
-// Item overlays (v4): POSE_HARVEST and POSE_EAT_0/1 show EMPTY paws. Draw the real it_* sprite on top,
-// centred at the anchor (native px from the pet sprite's top-left; multiply by nominal/3, e.g. pet at x2 ->
-// x 2/3).  harvest: item at the pet's nominal scale.  eat: item at (pet nominal - 1), it sits under the mouth.
-extern const int16_t spr_pet_hold[PET_FORM_COUNT][2];      // harvest
-extern const int16_t spr_pet_eat_hold[PET_FORM_COUNT][2];  // eat_0 / eat_1
-
-// spr_pet[form][pose]  (all 180x192, ns=3: zoom 1 on Home, spr_get(.., 2) -> 120x128 elsewhere)
-extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];
 // digits 0-9 (36x54, ns=3, white, recolourable) and colon (12x54)
 extern const lv_img_dsc_t *const spr_digits[10];
 // every sprite + its native scale (same order)

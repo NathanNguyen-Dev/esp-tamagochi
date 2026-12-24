@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <lvgl.h>
 #include "sprites.h"
+#include "pix.h"
 
 // ---------------------------------------------------------------- palette (DESIGN.md 2.2)
 #define C_BG 0x000000
@@ -105,31 +106,39 @@ struct Digits {
   void colon_visible(bool v);
 };
 
-// Bunny sprite with pose-set animation (DESIGN.md section 5)
+// Pixel-art character with pose-set animation (pix.h; DESIGN.md section 11)
 enum PoseSet : uint8_t {
-  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_EAT_SLOW, PS_STUDY, PS_SICK, PS_BLINK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK
+  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_EAT_SLOW, PS_STUDY, PS_SICK, PS_BLINK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK,
+  PS_HI, PS_ANGRY, PS_LOVE, PS_TIRED, PS_SULK, PS_RUDE, PS_CHEER, PS_N
 };
+uint8_t pose_anim(uint8_t poseSet);  // PS_* -> PA_* (pixart.h)
+int pet_px(int nominal, int form = -1);  // art pixel size for a nominal scale: 3 -> x4 grown, x3 little (form -1 = P.form)
 struct PetView {
   lv_obj_t *img = nullptr;
-  int scale = 3, cx = 233, cy = 222;
+  int scale = 3, cx = 233, cy = 222;   // cy = centre of the GROWN sprite; a little one keeps the same feet line
   uint8_t set = PS_IDLE;
   int8_t form = -1;   // -1 = follow P.form
-  uint8_t staticPose = 0;
-  uint32_t t0 = 0, nextBlink = 0, blinkUntil = 0;
-  int dx = 0;
-  int16_t holdItem = -1;          // it_* index drawn in the paws during POSE_HARVEST (-1 none)
+  int8_t night = -1;  // -1 = follow the sky (Home), 0 = day colours, 1 = night colours
+  uint8_t staticPose = PS_IDLE;        // PS_STATIC: first frame of this pose set, frozen
+  uint32_t t0 = 0;
+  int dx = 0, px = 0;
+  int16_t holdItem = -1;          // it_* index held up during PS_HARVEST (-1 none)
   lv_obj_t *hold = nullptr;
-  const lv_img_dsc_t *cur = nullptr;
   void create(lv_obj_t *parent, int scale, int cx, int cy);
   void set_pose(uint8_t s);
+  void restart();                      // replay the current pose set from its first frame
   void update(uint32_t ms);
   void hop(int count = 2, int dy = 12);
 };
-const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose);
-// v4 harvest overlay: crop sprite held in the paws (child of the pet image so it follows hops)
-lv_obj_t *pet_hold_add(lv_obj_t *petImg, uint8_t form, int scale, const lv_img_dsc_t *item);
+// Self-animating character image (own timer; night: -1 follow sky, 0 day, 1 night). cy = centre of the grown sprite.
+lv_obj_t *mk_pet(lv_obj_t *parent, uint8_t poseSet, int scale, int cx, int cy, int night = 0, int form = -1);
+void pet_img_pose(lv_obj_t *petImg, uint8_t poseSet, int night = 0);
+void pet_img_form(lv_obj_t *petImg, int nominal, int cx, int cy, int form);   // resize to little / grown
+// item held up over the head (child of the character image so it follows hops)
+lv_obj_t *pet_hold_add(lv_obj_t *petImg, int scale, const lv_img_dsc_t *item);
+void pet_hold_place(lv_obj_t *petImg, lv_obj_t *item, int canvasX, int canvasY);  // centre item on a canvas point
 uint8_t ui_pose_set();               // home-style pose set for the current pet state
-extern int8_t g_forcePose;           // POSE dev command (-1 = none)
+extern int8_t g_forcePose;           // POSE dev command: a PS_* value (-1 = none)
 extern uint32_t g_forceUntil;
 
 // Page dots (global, on the screen layer)
@@ -139,6 +148,7 @@ void dots_set(int active, int y, bool onPaper);
 // ---------------------------------------------------------------- scenes (ui_scene.cpp)
 // Static scene pictures (disc + hills/props + cream frame) rendered once to an image (412x412 at 27,27).
 enum SceneKind : uint8_t {
+  // SC_MEADOW_*: the Home rooms (living room by day, dusk-tinted in the evening, bedroom at night)
   SC_MEADOW_DAY, SC_MEADOW_DUSK, SC_MEADOW_NIGHT, SC_FIELD, SC_PAPER, SC_KITCHEN, SC_SHOP, SC_MARKET_SELL, SC_MARKET_BUY,
   SC_GAME_CATCH, SC_GAME_PULL, SC_GAME_SHAKE, SC_DONE, SC_GROWUP, SC_RESULT, SC_FIELD_NIGHT, SC_N
 };
@@ -163,7 +173,7 @@ void home_build(lv_obj_t *tile);
 void home_tick(uint32_t ms);
 void home_refresh();
 enum HomeAct { ACT_NONE, ACT_EAT, ACT_BATH, ACT_MED, ACT_PET, ACT_REFUSE, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD,
-               ACT_WATER, ACT_HARVEST, ACT_COOK };
+               ACT_WATER, ACT_HARVEST, ACT_COOK, ACT_HI, ACT_ANGRY, ACT_RUDE };
 void home_action(uint8_t act, int arg = 0);
 void home_feedback(const char *txt, const lv_img_dsc_t *icon, uint32_t col, uint32_t ms = 2500);
 bool home_busy();

@@ -147,7 +147,7 @@ static void pull_tap(lv_event_t *) {
     hits++;
     set_img(turnip, &spr_gm_turnip_pull_1, 4);
     anim_hop(turnip, 20, 200, 1);
-    set_img(pullPet, pet_sprite(P.form, POSE_HARVEST), 3);
+    pet_img_pose(pullPet, PS_CHEER);
     show(pullHold, true);
     sound_play(SND_HARVEST);
   } else {
@@ -193,8 +193,8 @@ static void open_pull(lv_obj_t *r) {
   lv_obj_clear_flag(zone, LV_OBJ_FLAG_CLICKABLE);
   needle = mk_circle(r, 28, C_RED, 233, 66, 3);
   turnip = mk_img(r, &spr_gm_turnip_pull_0, 4, 300, 300);
-  pullPet = mk_img(r, pet_sprite(P.form, POSE_HAPPY), 3, 162, 278);  // x3 fills the scene (QA R2-m3)
-  pullHold = pet_hold_add(pullPet, P.form, 3, &spr_it_turnip);
+  pullPet = mk_pet(r, PS_IDLE, 3, 162, 286);
+  pullHold = pet_hold_add(pullPet, 2, &spr_it_turnip);
   show(pullHold, false);
   mk_label(r, F_M20, C_INK, "Pull!", 233, 120);
   for (int i = 0; i < PULL_ROUNDS; i++) pips[i] = mk_circle(r, 12, C_PAPER, 233 - 36 + 18 * i, 148, 2);
@@ -215,7 +215,7 @@ static void pull_tick(uint32_t ms) {
     pauseUntil = 0;
     if (round_ >= PULL_ROUNDS) { ov_open_result(1, hits, true); return; }
     set_img(turnip, &spr_gm_turnip_pull_0, 4);
-    set_img(pullPet, pet_sprite(P.form, POSE_HAPPY), 3);
+    pet_img_pose(pullPet, PS_IDLE);
     show(pullHold, false);
     new_zone();
   }
@@ -359,8 +359,8 @@ void ov_open_result(int g, int n, bool apply) {
   int dh = min(30, 3 * n), dc = n / 3;
   if (apply) pet_game_done(n, crop, &dh, &dc);
   mk_circle(r, 340, C_PAPER, 233, 233, 3);
-  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HARVEST), 2, 233, 140);
-  if (n > 0) pet_hold_add(pe, P.form, 2, ITEMS[crop].spr);
+  lv_obj_t *pe = mk_pet(r, PS_CHEER, 2, 233, 146);
+  if (n > 0) pet_hold_add(pe, 2, ITEMS[crop].spr);
   anim_hop(pe, 10, 180, 2);
   int great = game == 1 ? 4 : 10, nice = game == 1 ? 2 : 5;  // Pull has only 5 rounds
   mk_label(r, F_M24, C_INK, n >= great ? "Great haul!" : n >= nice ? "Nice picking!" : "Good try!", 233, 222);

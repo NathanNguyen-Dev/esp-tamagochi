@@ -14,7 +14,7 @@ static lv_obj_t *pantryCnt[IT_N];
 static lv_obj_t *decorRow[DC_N], *decorBtn[DC_N][2], *decorEmpty;
 static lv_obj_t *pastName[5], *pastInfo[5], *pastEmpty, *pastHdr;
 
-static const int LOG_Y = 500, PANTRY_Y = 750, DECOR_Y = 890, PAST_Y = 1170;
+static const int LOG_Y = 500, PANTRY_Y = 750, DECOR_Y = 924, PAST_Y = 1204;
 
 static lv_obj_t *lbl_left(lv_obj_t *p, const lv_font_t *f, uint32_t col, int x, int cy, const char *t = "") {
   lv_obj_t *l = lv_label_create(p);
@@ -52,7 +52,8 @@ void stats_build(lv_obj_t *t) {
   lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLL_MOMENTUM);
   lv_obj_clear_flag(scroll, LV_OBJ_FLAG_SCROLL_ELASTIC);
 
-  pet.create(scroll, 2, 233, 114);  // ears stay inside the disc
+  pet.night = 0;
+  pet.create(scroll, 2, 233, 114);
   nameLbl = lbl_center(scroll, F_M24, C_INK, 186, "");
   subLbl = lbl_center(scroll, F_M14, C_DIM, 207, "");
   mk_rect(scroll, 113, 218, 240, 12, 6, C_PAPER3, 2);
@@ -116,7 +117,7 @@ void stats_build(lv_obj_t *t) {
   }
   decorEmpty = lbl_center(scroll, F_M14, C_MUTE, DECOR_Y, "Buy decor at the Market");
 
-  pastHdr = lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past bunnies");
+  pastHdr = lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past friends");
   for (int i = 0; i < 5; i++) {
     pastName[i] = lbl_center(scroll, F_M14, C_INK, PAST_Y + i * 42 - 8, "");
     pastInfo[i] = lbl_center(scroll, F_M12, C_DIM, PAST_Y + i * 42 + 9, "");
@@ -189,7 +190,7 @@ void stats_refresh() {
   }
   show(logEmpty, logCount == 0);
   for (int i = 0; i < IT_N; i++) {
-    snprintf(b, sizeof(b), "%u", P.pantry[i]);
+    snprintf(b, sizeof(b), "%u", PANTRY[i]);
     set_text(pantryCnt[i], b);
   }
   int row = 0;
@@ -222,7 +223,7 @@ void stats_refresh() {
     strlcpy(nm, PAST[i].name, sizeof(nm));
     for (int k = 1; nm[k]; k++) nm[k] = tolower(nm[k]);
     set_text(pastName[i], nm);
-    snprintf(b, sizeof(b), "%s " BULLET " %u day%s " BULLET " %s", PAST[i].form ? "Grown" : "Kit", PAST[i].days,
+    snprintf(b, sizeof(b), "%s " BULLET " %u day%s " BULLET " %s", PAST[i].form ? "Grown" : "Little", PAST[i].days,
              PAST[i].days == 1 ? "" : "s", how[PAST[i].how % 3]);
     set_text(pastInfo[i], b);
   }
@@ -233,7 +234,7 @@ void stats_tick(uint32_t ms) {
   static uint32_t last = 0;
   if (ms - last > 1000) { last = ms; stats_refresh(); }
   bool good = P.hunger > 50 && P.happy > 50 && !P.sick && !pet_asleep();
-  pet.set_pose(good ? PS_HAPPY : ui_pose_set());
+  pet.set_pose(good ? PS_CHEER : ui_pose_set());
   pet.update(ms);
 }
 

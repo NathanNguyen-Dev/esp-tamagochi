@@ -56,6 +56,13 @@ it_seed_carrot item 3
 it_seed_turnip item 3
 it_seed_strawberry item 3
 it_seed_pumpkin item 3
+it_cupcake item 1
+it_berrycup item 1
+it_roll item 1
+it_choccake item 1
+it_bluecake item 1
+it_tiramisu item 1
+it_beef item 1
 ic_feed icon 2
 ic_play icon 2
 ic_bath icon 2

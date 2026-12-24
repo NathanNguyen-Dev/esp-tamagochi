@@ -597,3 +597,59 @@ All poses share the canvas and feet baseline, so frames swap without re-position
   reproduces `spr_get` exactly, and `mockups.py`).
 - The v2 ASCII pixel art (`art/<group>/*.txt`, `art/palette.txt`, `tools/make_art.py`, `make_glyphs.py`) is legacy
   and no longer feeds the build.
+
+## 11. v5: pixel-art character, rooms and bakery (supersedes the bunny art in sections 2.7, 4.1 and 9)
+
+Source art: `art/pixel/` (copied from the artist's Drive pack). One girl character on a 64x64 canvas with day and
+night colour sets, two 112x84 rooms, seven 24x24 foods. `tools/gen_pixel.py` turns it into `pixart.[ch]` (both
+firmwares), `cyd_tamagotchi/pixroom.[ch]`, `art/png/item/it_*.png` and the sheet `art/preview/pixel_anims.png`.
+Run `gen_pixel.py`, then `gen_sprites.py` and `gen_sprites_cyd.py`. The bunny sprites are no longer generated.
+
+**Rendering.** Frames stay palette-indexed at native size in flash (156 frames, 217 KB) and are scaled by whole
+pixels only. AMOLED: `pix.cpp` blits into a per-object buffer in PSRAM. CYD (no PSRAM): the object paints runs of
+pixels directly; rooms are pre-scaled x3 in flash. Feet are canvas row 51 in every standing animation.
+
+**Forms.** The art has one character, so "little" (form 0) is drawn one art-pixel size smaller than "grown"
+(AMOLED Home x3 / x4, CYD Home x2 / x3) with the feet line fixed. Names: "Little one" / "All grown up".
+
+**Home.** Living room by day, the same room with a warm wash at dusk, bedroom at night (night art). Garden decor
+moved to the Garden page horizon.
+
+| Animation | From | Used for |
+|---|---|---|
+| idle, hi, love, angry, tired, sulk, rude | artist | mood and reactions below |
+| eat (2.8 s) | artist | feeding: looks at the food, arms up, chews |
+| sleep | artist (night); day set recoloured | lights off, dozing, long break |
+| chew, cheer | cut from eat | snack break; harvest, cooking, wins, grow-up |
+| study, water | idle + added book / watering can | focus session; garden watering |
+| sick | tired with a pale green face | sick |
+
+Mood on Home, first match: asleep, sick, studying, hunger < 25 angry, happy < 25 or neglected sulk,
+energy < 20 or night tired, else idle (with an occasional wave).
+
+Interactions: pat = love. Taps during the pat cooldown: 1-2 tickle, 3-4 angry "Stop poking me!", 5th rude "Hmph!".
+Shake = wave "Wheee!"; shaken awake = rude "Grumpy wake-up!". Wake with energy < 50 = "Five more minutes!",
+otherwise a wave "Good morning!". Refused food = angry. After eating: hearts, sulk for the same snack again,
+angry "Yuck! Overcooked!" for burnt beef. She waves once after boot.
+
+**Bakery** (Market, Buy tab; items 9-15, stored in `Pet::pantryMore`):
+
+| Item | Food | Joy | Buy | Sell |
+|---|---|---|---|---|
+| Cupcake | 12 | 12 | 8 | 4 |
+| Berry Cupcake | 14 | 16 | 10 | 5 |
+| Cream Roll | 18 | 10 | 10 | 5 |
+| Choc Cake | 16 | 18 | 12 | 6 |
+| Blueberry Cake | 20 | 20 | 16 | 8 |
+| Tiramisu | 22 | 25 (+5 energy) | 20 | 10 |
+| Burnt Beef | 35 | -8 | 6 | 2 |
+
+Authoritative numbers are the `ITEMS` table in `pet.cpp`. Sweets count toward the existing treat / tummy-ache rule.
+"Sell all" skips bought foods. The feed wheel pages ("More 1/2") when more than six foods are owned. A new game and
+an upgraded save both start with 2 cupcakes.
+
+**Saves.** `pantryMore` is appended to `Pet`; a v2 save (320 bytes) is loaded and extended, nothing is reset.
+`SAVE v2` then `LOAD` exercises that path.
+
+Dev commands added: `POSE hi|angry|love|tired|sulk|rude|cheer|chew`, `ANIM hi|angry|rude|sad`,
+`SCREEN goodnight`, `SAVE v2`; `SHAKE` now runs the real shake handler.

@@ -138,7 +138,7 @@ static void pull_tap(lv_event_t *) {
     score++;
     lv_img_set_src(turnip, &spr_gm_turnip_pull_1);
     anim_hop(turnip, 16, 400, 1);
-    lv_img_set_src(pullPet, pet_sprite(P.form, POSE_HARVEST));
+    pet_img_pose(pullPet, PS_CHEER);
     sound_play(SND_HARVEST);
   } else {
     shake_obj(turnip, 6);
@@ -153,7 +153,7 @@ static void pull_open() {
   score_pill(&spr_it_turnip, SCR_W / 2);
   mk_label(root, F_M14, C_INK, "Tap when the needle is green!", SCR_W / 2, 56, 300);
   mk_rect(root, 150, 120, 140, 30, 15, C_SOIL, 2);
-  pullPet = mk_img(root, pet_sprite(P.form, POSE_HAPPY), 80, 116);
+  pullPet = mk_pet(root, PS_IDLE, 2, 80, 152);
   turnip = mk_img(root, &spr_gm_turnip_pull_0, 220, 112);
   lv_obj_t *met = mk_rect(root, MET_X, MET_Y, MET_W, 22, 11, C_PAPER3, 2);
   zone = mk_rect(met, 0, 0, zoneW, 18, 8, C_GREEN);
@@ -170,7 +170,7 @@ static void pull_tick(uint32_t ms, float dt) {
   if (waiting) {
     if (ms >= pauseUntil) {
       if (round_ >= 5) { finish(); return; }
-      lv_img_set_src(pullPet, pet_sprite(P.form, POSE_HAPPY));
+      pet_img_pose(pullPet, PS_IDLE);
       pull_new_round();
     }
     return;
@@ -301,13 +301,8 @@ void ov_open_result(int g, int n) {
   lv_obj_t *r = ov_begin(OV_RESULT, 255);
   mk_rect(r, 0, 0, SCR_W, SCR_H, 0, C_YELLOW);
   lv_obj_t *c = mk_rect(r, 20, 10, 280, 220, 20, C_PAPER, 3);
-  lv_obj_t *pe = mk_img(c, pet_sprite(P.form, POSE_HARVEST), 140, 52);
-  if (n > 0) {
-    const int16_t *anc = spr_pet_hold[P.form > 1 ? 1 : P.form];
-    lv_obj_t *h = lv_img_create(pe);
-    lv_img_set_src(h, ITEMS[crop].spr);
-    lv_obj_set_pos(h, anc[0] - 15, anc[1] - 15);
-  }
+  lv_obj_t *pe = mk_pet(c, n > 0 ? PS_CHEER : PS_SAD, 2, 140, 98);
+  if (n > 0) pet_hold_add(pe, ITEMS[crop].spr, 32, 5);
   mk_label(c, F_M20, C_INK, n >= 10 ? "Great haul!" : n >= 5 ? "Nice picking!" : "Good try!", 137, 112, 260);
   char b[40];
   snprintf(b, sizeof(b), "You got %d %s%s", n, ITEMS[crop].key, n == 1 ? "" : "s");

@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <lvgl.h>
 #include "sprites.h"
+#include "pix.h"
 #include "hw.h"
 
 // ---------------------------------------------------------------- palette (same as the original)
@@ -87,23 +88,34 @@ static inline void g_border_col(lv_obj_t *o, uint32_t c) {
 }
 static inline void g_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_opa(o, 0) != v) lv_obj_set_style_opa(o, v, 0); }
 
-// Bunny sprite with pose-set animation
+// The pixel-art character (pix.h): a pose set picks one of her animations
 enum PoseSet : uint8_t {
-  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK, PS_PAUSED
+  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK, PS_PAUSED,
+  PS_HI, PS_ANGRY, PS_TIRED, PS_RUDE, PS_CHEER, PS_CHEW
 };
+uint8_t pose_anim(uint8_t poseSet);         // -> PA_* animation
+// The art has one character: "little" (form 0) is drawn one art-pixel size smaller than "grown".
+int pet_px(int nominal, int form = -1);     // nominal 2 -> x2 little / x3 grown
 struct PetView {
   lv_obj_t *img = nullptr, *hold = nullptr;
-  uint8_t set = PS_IDLE, staticPose = 0;
+  uint8_t set = PS_IDLE;
   int8_t form = -1;     // -1 = follow P.form
+  int8_t night = -1;    // -1 = follow the sky, 0 day art, 1 night art
   int16_t holdItem = -1;
-  uint32_t t0 = 0, nextBlink = 0, blinkUntil = 0;
-  const lv_img_dsc_t *cur = nullptr;
-  void create(lv_obj_t *parent, int cx, int cy);
+  uint32_t t0 = 0;
+  int nominal = 2, cx = 0, feetY = 0, px = 0;
+  void create(lv_obj_t *parent, int cx, int feetY, int nominal = 2);   // feet stand on feetY
   void set_pose(uint8_t s, int16_t item = -1);
+  void restart() { t0 = millis(); }
   void update(uint32_t ms);
   void hop(int count = 2, int dy = 8);
 };
-const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose);
+// self-animating character for overlays: exact pixel `scale`, feet on feetY
+lv_obj_t *mk_pet(lv_obj_t *parent, uint8_t poseSet, int scale, int cx, int feetY, int night = 0);
+void pet_img_pose(lv_obj_t *petImg, uint8_t poseSet, int night = 0);
+void pet_img_place(lv_obj_t *petImg, int scale, int cx, int feetY);            // resize + stand on feetY
+lv_obj_t *pet_hold_add(lv_obj_t *petImg, const lv_img_dsc_t *item, int canvasX, int canvasY);   // item centred on a canvas point
+void pet_hold_place(lv_obj_t *petImg, lv_obj_t *item, int canvasX, int canvasY);
 uint8_t ui_pose_set();                // home-style pose set for the current pet state
 
 // ---------------------------------------------------------------- navigation (ui_main.cpp)
@@ -121,7 +133,7 @@ void home_build(lv_obj_t *page);
 void home_tick(uint32_t ms);
 void home_refresh();
 enum HomeAct { ACT_NONE, ACT_EAT, ACT_BATH, ACT_MED, ACT_PET, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD,
-               ACT_WATER, ACT_HARVEST, ACT_COOK };
+               ACT_WATER, ACT_HARVEST, ACT_COOK, ACT_HI, ACT_ANGRY, ACT_RUDE, ACT_REFUSE };
 void home_action(uint8_t act, int arg = 0);
 void home_feedback(const char *txt, const lv_img_dsc_t *icon, uint32_t col, uint32_t ms = 2500);
 bool home_busy();

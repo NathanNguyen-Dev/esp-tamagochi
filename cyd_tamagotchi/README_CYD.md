@@ -97,3 +97,5 @@ Các tùy chọn sau nằm trong `config.h`. Sửa xong thì nạp lại.
 | Ngủ sâu / tắt nguồn | Màn tự tắt sau thời gian chờ (chỉnh trong Cài đặt). Khi đang học, màn chỉ tối đi. |
 | Chip âm thanh ES8311 | Tiếng bíp qua loa P4 (GPIO26) |
 | Không có | Đèn LED RGB ở mặt sau nháy đỏ khi thỏ cần chăm, nháy xanh khi đang giờ nghỉ |
+
+- Nhân vật pixel mới (v5) và phòng khách / phòng ngủ đã được port sang CYD, nhưng mới chỉ biên dịch được, chưa chạy thử trên mạch thật.

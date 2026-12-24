@@ -166,19 +166,19 @@ static void handle_shake(uint32_t ms) {
     P.dozing = 0;
     P.happy = clamp100(P.happy - 5);
     pet_log("Shaken awake (grumpy)");
-    home_action(ACT_LIGHTS_ON);
+    home_action(ACT_LIGHTS_ON, 1);
     home_feedback("Grumpy wake-up!", &spr_ic_warn, C_RED);
     store_save();
   } else if (!shakeUsed || ms - shakeCool > 120000) {
     shakeUsed = true;
     shakeCool = ms;
     pet_shake();
-    home_action(ACT_HAPPY);
-    home_feedback("Wheee!", &spr_ic_heart, C_PINK);
+    home_action(ACT_HI, 2);   // a jump and a wave: "Wheee!"
   }
 }
 
 bool g_shakeEvent = false;  // read by the Shake game
+void ui_dev_shake() { handle_shake(millis()); }   // SHAKE dev command: same path as a real IMU shake
 
 void ui_tick() {
   uint32_t ms = millis();

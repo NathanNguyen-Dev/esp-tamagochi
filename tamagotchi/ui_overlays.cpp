@@ -157,7 +157,9 @@ void ov_open_care() {
 }
 
 // ================================================================== FEED pantry
-static const Item FEED_ORDER[IT_N] = {IT_SOUP, IT_PIE, IT_SALAD, IT_JAM, IT_CARROT, IT_STRAWBERRY, IT_APPLE, IT_TURNIP, IT_PUMPKIN};
+static const Item FEED_ORDER[IT_N] = {IT_SOUP, IT_PIE, IT_SALAD, IT_JAM, IT_TIRAMISU, IT_BLUECAKE, IT_CHOCCAKE, IT_BERRYCUP, IT_CUPCAKE, IT_ROLL,
+                                      IT_CARROT, IT_STRAWBERRY, IT_APPLE, IT_TURNIP, IT_PUMPKIN, IT_BEEF};
+static int feedPage = 0;   // 6 slots per page when more than 6 foods are owned
 static Item feedItems[6];
 static lv_obj_t *feedSlots[6], *feedName, *feedEff, *feedEat;
 static int feedSel = -1;
@@ -187,11 +189,11 @@ static void feed_update() {
 
 static void feed_slot_cb(lv_event_t *e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
-  if (P.pantry[feedItems[i]] == 0) {
+  if (PANTRY[feedItems[i]] == 0) {
     shake_obj(lv_event_get_current_target(e));
     set_text(feedName, "None left");
     Item it = feedItems[i];
-    set_text(feedEff, ITEMS[it].dish ? "cook it in the kitchen" : it == IT_APPLE ? "play Shake in Games" : "grow it in the garden");
+    set_text(feedEff, ITEMS[it].buy ? "buy it at the market" : ITEMS[it].dish ? "cook it in the kitchen" : it == IT_APPLE ? "play Shake in Games" : "grow it in the garden");
     feedSel = -1;
     for (int k = 0; k < 6; k++) { g_border_col(feedSlots[k], C_INK); g_border_w(feedSlots[k], 3); }  // ring leaves too
     feed_eat_enable(false);
@@ -214,23 +216,37 @@ static void feed_eat_cb(lv_event_t *e) {
   else home_action(ACT_REFUSE);
 }
 
-void ov_open_feed() {
+static void feed_open(int page);
+void ov_open_feed() { feed_open(0); }
+static void feed_open(int page) {
   lv_obj_t *r = ov_begin(OV_FEED, 255, true);
   scene_img(r, SC_SHOP);
   close_on_root(r);
-  int n = 0;
-  for (int k = 0; k < IT_N && n < 6; k++) if (P.pantry[FEED_ORDER[k]] > 0) feedItems[n++] = FEED_ORDER[k];
-  static const Item STAPLES[] = {IT_SOUP, IT_CARROT, IT_STRAWBERRY, IT_APPLE, IT_SALAD, IT_PIE, IT_TURNIP, IT_JAM, IT_PUMPKIN};
-  for (int k = 0; k < IT_N && n < 6; k++) {
-    bool dup = false;
-    for (int j = 0; j < n; j++) if (feedItems[j] == STAPLES[k]) dup = true;
-    if (!dup) feedItems[n++] = STAPLES[k];
+  int owned = 0;
+  for (int k = 0; k < IT_N; k++) if (PANTRY[FEED_ORDER[k]] > 0) owned++;
+  int pages = max(1, (owned + 5) / 6);
+  feedPage = page % pages;
+  int n = 0, skip = feedPage * 6;
+  for (int k = 0; k < IT_N && n < 6; k++)
+    if (PANTRY[FEED_ORDER[k]] > 0) { if (skip) skip--; else feedItems[n++] = FEED_ORDER[k]; }
+  // Fill the remaining slots with foods she has none of (greyed "x0" hints), staples first. Owned foods are
+  // never repeated here: they already sit on their own page. Only if every food is owned do slots repeat.
+  static const Item STAPLES[] = {IT_SOUP, IT_CARROT, IT_CUPCAKE, IT_STRAWBERRY, IT_APPLE, IT_SALAD, IT_PIE, IT_TURNIP, IT_JAM, IT_PUMPKIN};
+  for (int pass = 0; pass < 3 && n < 6; pass++) {
+    const Item *list = pass == 0 ? STAPLES : FEED_ORDER;
+    int len = pass == 0 ? (int)(sizeof(STAPLES) / sizeof(STAPLES[0])) : IT_N;
+    for (int k = 0; k < len && n < 6; k++) {
+      if (pass < 2 && PANTRY[list[k]] > 0) continue;
+      bool dup = false;
+      for (int j = 0; j < n; j++) if (feedItems[j] == list[k]) dup = true;
+      if (!dup) feedItems[n++] = list[k];
+    }
   }
   feedSel = -1;
   for (int i = 0; i < 6; i++) {
     float a = (-90 + i * 60) * 0.0174533f;
     int x = 233 + (int)lroundf(142 * cosf(a)), y = 233 + (int)lroundf(142 * sinf(a));
-    int cnt = P.pantry[feedItems[i]];
+    int cnt = PANTRY[feedItems[i]];
     lv_obj_t *b = mk_circle(r, 92, cnt ? C_PAPER : C_PAPER3, x, y, 3);
     make_pressable(b, C_PAPER2);
     lv_obj_add_event_cb(b, feed_slot_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
@@ -256,7 +272,19 @@ void ov_open_feed() {
   feedEat = mk_pill_btn(hub, 0, 0, 96, 40, C_RED, "Eat", C_PAPER, feed_eat_cb);
   lv_obj_align(feedEat, LV_ALIGN_CENTER, 0, 14);
   lv_obj_set_ext_click_area(feedEat, 8);
-  child_lbl(hub, F_M12, C_DIM, "tap a dish", 0, 52);
+  if (pages > 1) {   // more foods than slots: a small pill turns the page
+    char pb[20];
+    snprintf(pb, sizeof(pb), "More %d/%d", feedPage + 1, pages);
+    lv_obj_t *more = mk_pill_btn(hub, 0, 0, 92, 26, C_PAPER2, pb, C_INK, [](lv_event_t *) {
+      sound_play(SND_TAP);
+      int next = feedPage + 1;
+      lv_async_call([](void *p) { if (ov_kind() == OV_FEED) feed_open((int)(intptr_t)p); }, (void *)(intptr_t)next);
+    }, nullptr, F_M12);
+    lv_obj_align(more, LV_ALIGN_CENTER, 0, 54);
+    lv_obj_set_ext_click_area(more, 8);
+  } else {
+    child_lbl(hub, F_M12, C_DIM, "tap a dish", 0, 52);
+  }
   hubTitle = hubClose = nullptr;
   hubReason = nullptr;
   feed_update();
@@ -320,7 +348,7 @@ void ov_open_alert(AlertKind k) {
   mk_circle(r, 372, C_PAPER, 233, 233, 4, col);
   char title[32], body[180], cap[48] = "";
   const char *n = nick();
-  const lv_img_dsc_t *ps = pet_sprite(P.form, P.sick ? POSE_SICK : POSE_SAD);
+  uint8_t ps = P.sick ? PS_SICK : PS_SULK;
   switch (k) {
     case AL_NEGLECT:
       snprintf(title, sizeof(title), "%s needs you", n);
@@ -331,41 +359,39 @@ void ov_open_alert(AlertKind k) {
       break;
     case AL_LEAVES:
       snprintf(title, sizeof(title), "See you soon, %s", n);
-      snprintf(body, sizeof(body), "%s went to stay at Grandma's farm for a while. A new kit has arrived to look after your garden!", n);
+      snprintf(body, sizeof(body), "%s went to stay at Grandma's farm for a while. Her little sister has arrived to look after your garden!", n);
       snprintf(cap, sizeof(cap), "Your garden, pantry and coins are kept");
-      ps = &spr_kit_idle_0;
+      ps = PS_HI;
       sound_play(SND_SICK);
       break;
     case AL_RESET:
       snprintf(title, sizeof(title), "Start over?");
-      snprintf(body, sizeof(body), "Begin again with a new kit and a fresh garden? %s moves to Past bunnies.", n);
-      ps = pet_sprite(P.form, POSE_SAD);
+      snprintf(body, sizeof(body), "Begin again with a new little one and a fresh garden? %s moves to Past friends.", n);
+      ps = PS_SULK;
       break;
     case AL_POWER:
       snprintf(title, sizeof(title), "Power");
       snprintf(body, sizeof(body), "Sleep rests the screen and chip; a running timer still wakes %s. Turn off saves and powers down.", n);
       snprintf(cap, sizeof(cap), "Tap the screen to wake");
-      ps = pet_sprite(P.form, POSE_SLEEP_0);
+      ps = PS_SLEEP;
       break;
     case AL_OFF:
       snprintf(title, sizeof(title), "Turn off?");
       snprintf(body, sizeof(body), "%s saves her day and the board powers down. Press PWR to turn it on again.", n);
-      ps = pet_sprite(P.form, POSE_SLEEP_0);
+      ps = PS_SLEEP;
       break;
     case AL_STOP:
       snprintf(title, sizeof(title), "Stop this session?");
       snprintf(body, sizeof(body), "The timer resets and this session won't count. %s will be a little sad.", n);
-      ps = pet_sprite(P.form, POSE_STUDY_0);
+      ps = PS_STUDY;
       break;
     case AL_SKIP:
       snprintf(title, sizeof(title), "Skip this session?");
       snprintf(body, sizeof(body), "Skipped focus gives no rewards and no study rain for the garden.");
-      ps = pet_sprite(P.form, POSE_STUDY_0);
+      ps = PS_STUDY;
       break;
   }
-  lv_obj_t *pi = lv_img_create(r);
-  lv_img_set_src(pi, sz(ps, 90, 96));
-  place(pi, 233, 124);
+  mk_pet(r, ps, 1, 233, 122, 0, 1);   // fixed x2 art pixels (82 px tall) whatever her size
   mk_label(r, F_M20, (k == AL_LEAVES || k == AL_POWER) ? C_INK : C_RED, title, 233, 192);
   lv_obj_t *bl = lv_label_create(r);
   lv_obj_set_width(bl, 286);
@@ -377,7 +403,7 @@ void ov_open_alert(AlertKind k) {
   lv_label_set_text(bl, body);
   lv_obj_align(bl, LV_ALIGN_TOP_MID, 0, 214);
   if (k == AL_NEGLECT) mk_pill_btn(r, 233, 322, 180, 52, C_RED, "Care now", C_PAPER, alert_primary);
-  else if (k == AL_LEAVES) mk_pill_btn(r, 233, 322, 180, 52, C_GREEN, "Meet the kit", C_INK, alert_primary);
+  else if (k == AL_LEAVES) mk_pill_btn(r, 233, 322, 180, 52, C_GREEN, "Say hello", C_INK, alert_primary);
   else if (k == AL_RESET) {
     mk_pill_btn(r, 171, 322, 120, 52, C_PAPER, "Cancel", C_INK, alert_secondary);
     mk_pill_btn(r, 295, 322, 120, 52, C_RED, "Reset", C_PAPER, alert_primary);
@@ -440,8 +466,8 @@ void ov_open_done(bool demo) {
   static const int DR[4][2] = {{84, 160}, {106, 184}, {128, 160}, {96, 206}};
   for (int i = 0; i < 4; i++) dDrops[i] = mk_img(r, &spr_gm_raindrop, 2, DR[i][0], DR[i][1]);
   mk_label(r, F_M24, C_INK, dSet ? "Set complete!" : "Session done!", 233, 64);
-  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HARVEST), 3, 233, 198);
-  pet_hold_add(pe, P.form, 3, &spr_it_carrot);
+  lv_obj_t *pe = mk_pet(r, PS_HARVEST, 3, 233, 226);
+  pet_hold_add(pe, 2, &spr_it_carrot);
   anim_hop(pe, 12, 220, LV_ANIM_REPEAT_INFINITE);
 
   char b[32];
@@ -496,7 +522,7 @@ void ov_open_growup(bool apply) {
   lv_obj_add_event_cb(r, [](lv_event_t *) {
     if (gPhase >= 2 && millis() - ovT0 > 4500) { ov_close(); ui_goto(TILE_HOME, false); }
   }, LV_EVENT_CLICKED, NULL);
-  gPet = mk_img(r, &spr_kit_idle_0, 3, 233, 196);
+  gPet = mk_pet(r, PS_IDLE, 3, 233, 208, 0, 0);   // little silhouette first
   tint(gPet, C_PAPER);
   static const int SP[5][3] = {{110, 140, 2}, {356, 150, 2}, {340, 270, 1}, {120, 270, 1}, {233, 70, 2}};
   for (int i = 0; i < 5; i++) { gSpark[i] = mk_img(r, &spr_ic_sparkle, SP[i][2], SP[i][0], SP[i][1]); show(gSpark[i], false); }
@@ -509,7 +535,7 @@ void ov_open_growup(bool apply) {
   show(gFlash, false);
   if (apply) {
     pet_set_form(F_BUN);
-    pet_log("Grew up! Got a straw hat");
+    pet_log("Grew up!");
     store_save();
   }
   sound_play(SND_HAPPY);
@@ -520,20 +546,21 @@ static void growup_tick(uint32_t ms) {
   if (gPhase == 0) {
     if ((int32_t)(ms - gNextSwap) >= 0) {
       gShowNew = !gShowNew;
-      set_img(gPet, gShowNew ? &spr_bun_idle_0 : &spr_kit_idle_0, 3);
+      pet_img_form(gPet, 3, 233, 208, gShowNew ? 1 : 0);
       gNextSwap = ms + (e < 1300 ? 300 : e < 2400 ? 150 : 80);
     }
     if (e >= 3000) { gPhase = 1; show(gFlash, true); lv_obj_set_style_bg_opa(gFlash, LV_OPA_COVER, 0); }
   } else if (gPhase == 1) {
     if (e >= 3200) {
       gPhase = 2;
-      set_img(gPet, &spr_bun_happy, 3);
+      pet_img_form(gPet, 3, 233, 208, 1);
+      pet_img_pose(gPet, PS_CHEER);
       lv_obj_set_style_img_recolor_opa(gPet, LV_OPA_TRANSP, 0);
       for (auto s : gSpark) show(s, true);
       char b[40];
       snprintf(b, sizeof(b), "%s grew up!", nick());
       lv_label_set_text(lv_obj_get_child(gCard, 0), b);
-      lv_label_set_text(lv_obj_get_child(gCard, 1), "She earned a gardener's straw hat");
+      lv_label_set_text(lv_obj_get_child(gCard, 1), "She's all grown up now");
       anim_hop(gPet, 12, 180, 2);
       sound_play(SND_GROW);
     }
@@ -551,16 +578,12 @@ void ov_open_welcome() {
   lv_obj_t *r = ov_begin(OV_WELCOME, 255, false);
   int sky = sky_now();
   scene_img(r, (SceneKind)(SC_MEADOW_DAY + sky));
-  if (sky == 0) mk_img(r, &spr_gm_sun_big, 2, 352, 150);
-  mk_img(r, &spr_dc_gnome_pot, 2, 100, 262);
-  mk_rect(r, 233 - 60, 314 - 8, 120, 16, 8, sky == 2 ? 0x33572F : C_HILL_SHADOW);
-  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_HAPPY), 3, 233, 222);
-  anim_hop(pe, 10, 260, LV_ANIM_REPEAT_INFINITE);
+  mk_pet(r, PS_HI, 3, 233, 222, -1);
   lv_obj_t *card = mk_rect(r, 233 - 150, 328, 300, 84, 24, C_PAPER, 3);
   char b[32];
   snprintf(b, sizeof(b), "Meet %s!", nick());
   child_lbl(card, F_M20, C_INK, b, 0, -20);
-  child_lbl(card, F_M14, C_DIM, P.form == F_KIT ? "A little garden bunny kit." : "Your garden bunny is home.", 0, 4);
+  child_lbl(card, F_M14, C_DIM, P.form == F_KIT ? "She just moved in." : "She is home.", 0, 4);
   child_lbl(card, F_M14, C_RED, "Tap to say hi", 0, 24);
   lv_obj_add_event_cb(r, [](lv_event_t *) {
     if (millis() - ovT0 < 500) return;
@@ -577,8 +600,7 @@ void ov_open_welcome() {
 void ov_open_goodnight(bool off) {
   lv_obj_t *r = ov_begin(OV_GOODNIGHT, 255, false);
   scene_img(r, SC_MEADOW_NIGHT);
-  lv_obj_t *pe = mk_img(r, pet_sprite(P.form, POSE_SLEEP_0), 3, 233, 222);
-  tint(pe, 0x1A2350, 110);
+  mk_pet(r, PS_SLEEP, 3, 233, 234, 1);
   lv_obj_t *z = mk_img(r, &spr_ic_zzz, 2, 300, 150);
   anim_float_fade(z, 0, 30, 1400, 0, false);
   lv_obj_t *card = mk_rect(r, 233 - 140, 330, 280, 70, 24, C_PAPER, 3);

@@ -1,4 +1,4 @@
-// Shared widgets, small animations and the bunny sprite animator.
+// Shared widgets, small animations and the character animator.
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -218,24 +218,78 @@ void anim_hop(lv_obj_t *o, int dy, uint32_t ms, int count) {
 const char *nick() { return pet_name_title(); }
 uint32_t ud_int(lv_event_t *e) { return (uint32_t)(uintptr_t)lv_event_get_user_data(e); }
 
-// ---------------------------------------------------------------- bunny
-const lv_img_dsc_t *pet_sprite(uint8_t form, uint8_t pose) {
-  return spr_pet[form > 1 ? 1 : form][pose < POSE_COUNT ? pose : 0];
+// ---------------------------------------------------------------- character (pix.h)
+uint8_t pose_anim(uint8_t s) {
+  switch (s) {
+    case PS_HAPPY: return PA_LOVE;
+    case PS_SAD: return PA_SULK;
+    case PS_SLEEP: return PA_SLEEP;
+    case PS_EAT: return PA_EAT;
+    case PS_CHEW: return PA_CHEW;
+    case PS_STUDY: return PA_STUDY;
+    case PS_SICK: return PA_SICK;
+    case PS_WATER: return PA_WATER;
+    case PS_HARVEST: case PS_COOK: case PS_CHEER: return PA_CHEER;
+    case PS_HI: return PA_HI;
+    case PS_ANGRY: return PA_ANGRY;
+    case PS_TIRED: return PA_TIRED;
+    case PS_RUDE: return PA_RUDE;
+  }
+  return PA_IDLE;
 }
 
+int pet_px(int nominal, int form) {
+  if (form < 0) form = P.form;
+  int px = nominal + (form ? 1 : 0);
+  return px < 1 ? 1 : px;
+}
+
+// Home-style mood: hungry -> angry, unhappy / neglected -> sulking, worn out or late -> tired
 uint8_t ui_pose_set() {
   if (pet_asleep()) return PS_SLEEP;
   if (P.sick) return PS_SICK;
   if (study_focus_running()) return PS_STUDY;
-  if (P.hunger < 25 || P.happy < 25) return PS_SAD;
+  if (P.hunger < 25) return PS_ANGRY;
+  if (P.happy < 25 || P.neglectH >= 12) return PS_SAD;
+  if (P.energy < 20 || pet_is_night()) return PS_TIRED;
   return PS_IDLE;
 }
 
-void PetView::create(lv_obj_t *parent, int cx, int cy) {
-  cur = pet_sprite(P.form, POSE_IDLE_0);
-  img = mk_img(parent, cur, cx, cy);
+void pet_img_place(lv_obj_t *o, int scale, int cx, int feetY) {
+  pix_pet_scale(o, scale);
+  lv_obj_set_pos(o, cx - (PIX_CANVAS / 2) * scale, feetY - PIX_FEET_Y * scale);
+}
+
+void pet_hold_place(lv_obj_t *petImg, lv_obj_t *item, int canvasX, int canvasY) {
+  const lv_img_dsc_t *d = (const lv_img_dsc_t *)lv_img_get_src(item);
+  int s = pix_pet_get_scale(petImg);
+  lv_obj_set_pos(item, canvasX * s - (d ? d->header.w / 2 : 0), canvasY * s - (d ? d->header.h / 2 : 0));
+}
+
+lv_obj_t *pet_hold_add(lv_obj_t *petImg, const lv_img_dsc_t *item, int canvasX, int canvasY) {
+  lv_obj_t *h = lv_img_create(petImg);
+  lv_img_set_src(h, item);
+  pet_hold_place(petImg, h, canvasX, canvasY);
+  return h;
+}
+
+void pet_img_pose(lv_obj_t *petImg, uint8_t poseSet, int night) { pix_pet_auto(petImg, pose_anim(poseSet), night); }
+
+lv_obj_t *mk_pet(lv_obj_t *parent, uint8_t poseSet, int scale, int cx, int feetY, int night) {
+  lv_obj_t *o = pix_pet_create(parent, scale);
+  pet_img_place(o, scale, cx, feetY);
+  pet_img_pose(o, poseSet, night);
+  return o;
+}
+
+void PetView::create(lv_obj_t *parent, int x, int fy, int nom) {
+  cx = x;
+  feetY = fy;
+  nominal = nom;
+  px = pet_px(nominal, form);
+  img = pix_pet_create(parent, px);
+  pet_img_place(img, px, cx, feetY);
   t0 = millis();
-  nextBlink = t0 + 3000;
 }
 
 void PetView::set_pose(uint8_t s, int16_t item) {
@@ -249,38 +303,19 @@ void PetView::set_pose(uint8_t s, int16_t item) {
 void PetView::hop(int count, int dy) { anim_hop(img, dy, 360, count); }
 
 void PetView::update(uint32_t ms) {
-  uint8_t f = form < 0 ? P.form : form;
+  int want = pet_px(nominal, form);
+  if (want != px) {   // grew up (or a new little one arrived)
+    px = want;
+    pet_img_place(img, px, cx, feetY);
+    if (hold) { lv_obj_del(hold); hold = nullptr; }
+  }
   uint32_t dt = ms - t0;
-  uint8_t pose = POSE_IDLE_0;
-  switch (set) {
-    case PS_IDLE:
-      if (ms >= nextBlink) { blinkUntil = ms + 160; nextBlink = ms + 2500 + esp_random() % 3500; }
-      pose = ms < blinkUntil ? POSE_BLINK : ((dt / 700) % 2 ? POSE_IDLE_1 : POSE_IDLE_0);
-      break;
-    case PS_PAUSED: pose = POSE_IDLE_1; break;
-    case PS_HAPPY: pose = POSE_HAPPY; break;
-    case PS_SAD: pose = POSE_SAD; break;
-    case PS_SLEEP: pose = (dt / 1000) % 2 ? POSE_SLEEP_1 : POSE_SLEEP_0; break;
-    case PS_EAT: pose = (dt / 300) % 2 ? POSE_EAT_1 : POSE_EAT_0; break;
-    case PS_STUDY: pose = (dt / 800) % 2 ? POSE_STUDY_1 : POSE_STUDY_0; break;
-    case PS_SICK: pose = POSE_SICK; break;
-    case PS_WATER: pose = POSE_WATER; break;
-    case PS_HARVEST: pose = POSE_HARVEST; break;
-    case PS_COOK: pose = POSE_COOK; break;
-    case PS_STATIC: pose = staticPose; break;
-  }
-  const lv_img_dsc_t *s = pet_sprite(f, pose);
-  if (s != cur) { cur = s; lv_img_set_src(img, s); }
-  // item in the paws (eat / harvest poses)
-  bool wantHold = holdItem >= 0 && holdItem < IT_N && (set == PS_EAT || set == PS_HARVEST);
-  if (wantHold && !hold) {
-    const int16_t *anc = set == PS_EAT ? spr_pet_eat_hold[f] : spr_pet_hold[f];
-    const lv_img_dsc_t *it = ITEMS[holdItem].spr;
-    hold = lv_img_create(img);
-    lv_img_set_src(hold, it);
-    lv_obj_set_pos(hold, anc[0] - it->header.w / 2, anc[1] - it->header.h / 2);
-  } else if (!wantHold && hold) {
-    lv_obj_del(hold);
-    hold = nullptr;
-  }
+  bool nt = night < 0 ? sky_now() == 2 : night > 0;
+  pix_pet_show(img, pose_anim(set), nt, dt);
+  // The food: held at her chest, lifted to her mouth as her arms go up, gone once she chews.
+  // A harvest is held over her head, between the raised arms.
+  bool wantHold = holdItem >= 0 && holdItem < IT_N && ((set == PS_EAT && dt < 1400) || set == PS_HARVEST);
+  if (wantHold && !hold) hold = pet_hold_add(img, ITEMS[holdItem].spr, 32, 42);
+  else if (!wantHold && hold) { lv_obj_del(hold); hold = nullptr; }
+  if (hold) pet_hold_place(img, hold, 32, set == PS_HARVEST ? 6 : (dt >= 900 ? 35 : 42));
 }

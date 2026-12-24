@@ -6,43 +6,11 @@
 extern "C" {
 #endif
 
-// 128 sprites, 484137 bytes const flash, pre-scaled for the 320x240 CYD UI (draw at zoom 1).
+// 105 sprites, 205417 bytes const flash, pre-scaled for the 320x240 CYD UI (draw at zoom 1).
 // Formats: LV_IMG_CF_INDEXED_8BIT (palette w/ alpha) or LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 #define SPR_NATIVE 1
-#define SPR_COUNT 128
+#define SPR_COUNT 105
 #define SPR_CACHE_MAX 8
-
-// ---- bunny
-extern const lv_img_dsc_t spr_kit_idle_0;  // 90x96
-extern const lv_img_dsc_t spr_kit_idle_1;  // 90x96
-extern const lv_img_dsc_t spr_kit_blink;  // 90x96
-extern const lv_img_dsc_t spr_kit_happy;  // 90x96
-extern const lv_img_dsc_t spr_kit_sad;  // 90x96
-extern const lv_img_dsc_t spr_kit_sleep_0;  // 90x96
-extern const lv_img_dsc_t spr_kit_sleep_1;  // 90x96
-extern const lv_img_dsc_t spr_kit_eat_0;  // 90x96
-extern const lv_img_dsc_t spr_kit_eat_1;  // 90x96
-extern const lv_img_dsc_t spr_kit_study_0;  // 90x96
-extern const lv_img_dsc_t spr_kit_study_1;  // 90x96
-extern const lv_img_dsc_t spr_kit_sick;  // 90x96
-extern const lv_img_dsc_t spr_kit_water;  // 90x96
-extern const lv_img_dsc_t spr_kit_harvest;  // 90x96
-extern const lv_img_dsc_t spr_kit_cook;  // 90x96
-extern const lv_img_dsc_t spr_bun_idle_0;  // 90x96
-extern const lv_img_dsc_t spr_bun_idle_1;  // 90x96
-extern const lv_img_dsc_t spr_bun_blink;  // 90x96
-extern const lv_img_dsc_t spr_bun_happy;  // 90x96
-extern const lv_img_dsc_t spr_bun_sad;  // 90x96
-extern const lv_img_dsc_t spr_bun_sleep_0;  // 90x96
-extern const lv_img_dsc_t spr_bun_sleep_1;  // 90x96
-extern const lv_img_dsc_t spr_bun_eat_0;  // 90x96
-extern const lv_img_dsc_t spr_bun_eat_1;  // 90x96
-extern const lv_img_dsc_t spr_bun_study_0;  // 90x96
-extern const lv_img_dsc_t spr_bun_study_1;  // 90x96
-extern const lv_img_dsc_t spr_bun_sick;  // 90x96
-extern const lv_img_dsc_t spr_bun_water;  // 90x96
-extern const lv_img_dsc_t spr_bun_harvest;  // 90x96
-extern const lv_img_dsc_t spr_bun_cook;  // 90x96
 
 // ---- crop
 extern const lv_img_dsc_t spr_crop_seeded;  // 42x42
@@ -74,6 +42,13 @@ extern const lv_img_dsc_t spr_it_seed_carrot;  // 30x30
 extern const lv_img_dsc_t spr_it_seed_turnip;  // 30x30
 extern const lv_img_dsc_t spr_it_seed_strawberry;  // 30x30
 extern const lv_img_dsc_t spr_it_seed_pumpkin;  // 30x30
+extern const lv_img_dsc_t spr_it_cupcake;  // 24x24
+extern const lv_img_dsc_t spr_it_berrycup;  // 24x24
+extern const lv_img_dsc_t spr_it_roll;  // 24x24
+extern const lv_img_dsc_t spr_it_choccake;  // 24x24
+extern const lv_img_dsc_t spr_it_bluecake;  // 24x24
+extern const lv_img_dsc_t spr_it_tiramisu;  // 24x24
+extern const lv_img_dsc_t spr_it_beef;  // 24x24
 
 // ---- icon
 extern const lv_img_dsc_t spr_ic_feed;  // 22x22
@@ -154,35 +129,6 @@ extern const lv_img_dsc_t spr_dg_8;  // 18x27
 extern const lv_img_dsc_t spr_dg_9;  // 18x27
 extern const lv_img_dsc_t spr_dg_colon;  // 6x27
 
-typedef enum {
-  PET_FORM_KIT,
-  PET_FORM_BUN,
-  PET_FORM_COUNT
-} pet_form_t;
-
-typedef enum {
-  POSE_IDLE_0,
-  POSE_IDLE_1,
-  POSE_BLINK,
-  POSE_HAPPY,
-  POSE_SAD,
-  POSE_SLEEP_0,
-  POSE_SLEEP_1,
-  POSE_EAT_0,
-  POSE_EAT_1,
-  POSE_STUDY_0,
-  POSE_STUDY_1,
-  POSE_SICK,
-  POSE_WATER,
-  POSE_HARVEST,
-  POSE_COOK,
-  POSE_COUNT
-} pet_pose_t;
-
-// item overlay centres (px from the pet sprite's top-left): harvest pose / eat poses
-extern const int16_t spr_pet_hold[PET_FORM_COUNT][2];
-extern const int16_t spr_pet_eat_hold[PET_FORM_COUNT][2];
-extern const lv_img_dsc_t *const spr_pet[PET_FORM_COUNT][POSE_COUNT];
 extern const lv_img_dsc_t *const spr_digits[10];
 extern const lv_img_dsc_t *const spr_all[SPR_COUNT];
 extern const uint8_t spr_ns[SPR_COUNT];

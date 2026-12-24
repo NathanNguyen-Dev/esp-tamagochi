@@ -1,4 +1,4 @@
-// STATS page (scrollable): bunny + level, 6 stat tiles, garden log, pantry, decor slots, past bunnies.
+// STATS page (scrollable): the character + level, 6 stat tiles, garden log, pantry, decor slots, past friends.
 #include "ui.h"
 #include "pet.h"
 #include "sound.h"
@@ -36,7 +36,7 @@ void stats_build(lv_obj_t *t) {
   lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_ACTIVE);
   lv_obj_set_style_pad_bottom(scroll, 10, 0);
 
-  petImg = mk_img(scroll, pet_sprite(P.form, POSE_HAPPY), 52, 54);
+  petImg = mk_pet(scroll, PS_IDLE, 2, 52, 92);
   nameLbl = mk_label_left(scroll, F_M24, C_INK, "Tuffet", 108, 22);
   subLbl = mk_label_left(scroll, F_M12, C_DIM, "", 108, 46);
   xpBar = mk_bar(scroll, 108, 60, 200, 10, C_GREEN);
@@ -63,8 +63,8 @@ void stats_build(lv_obj_t *t) {
     mk_img(scroll, ITEMS[i].spr, x + 15, yy + 14);
     pantryLbl[i] = mk_label_left(scroll, F_M14, C_INK, "x0", x + 32, yy + 14);
   }
-  y += 86;
-  hdr("Decor  (tap L / R to place)", y);
+  y += ((IT_N + 4) / 5) * 40 + 6;
+  hdr("Garden decor  (tap L / R to place)", y);
   y += 24;
   yDecor = y;
   for (int d = 0; d < DC_N; d++) {
@@ -78,7 +78,7 @@ void stats_build(lv_obj_t *t) {
                               (void *)(uintptr_t)((d << 1) | s), F_M14);
   }
   y += DC_N * 38 + 6;
-  pastHdr = hdr("Past bunnies", y);
+  pastHdr = hdr("Past friends", y);
   y += 22;
   for (int i = 0; i < 5; i++) { pastLbl[i] = mk_label_left(scroll, F_M12, C_INK, "", 12, y); y += 17; }
   stats_refresh();
@@ -87,7 +87,8 @@ void stats_build(lv_obj_t *t) {
 void stats_refresh() {
   if (!page) return;
   char b[64];
-  img_set(petImg, pet_sprite(P.form, P.sick ? POSE_SICK : (P.happy > 50 && P.hunger > 40) ? POSE_HAPPY : POSE_IDLE_0));
+  pet_img_place(petImg, pet_px(1), 52, P.form ? 92 : 80);
+  pet_img_pose(petImg, (P.happy > 50 && P.hunger > 40 && !P.sick && !pet_asleep()) ? PS_CHEER : ui_pose_set());
   set_text(nameLbl, nick());
   snprintf(b, sizeof(b), "%s " BULLET " Day %d " BULLET " Lv %d", pet_form_name(), (int)(pet_age_h() / 24) + 1, pet_level());
   set_text(subLbl, b);
@@ -110,7 +111,7 @@ void stats_refresh() {
     set_text(logLbl[i], b);
   }
   for (int i = 0; i < IT_N; i++) {
-    snprintf(b, sizeof(b), "x%u", P.pantry[i]);
+    snprintf(b, sizeof(b), "x%u", PANTRY[i]);
     set_text(pantryLbl[i], b);
   }
   int row = 0;
