@@ -6,42 +6,18 @@
 extern "C" {
 #endif
 
-// 111 sprites, 214277 bytes const flash, pre-scaled for the 320x240 CYD UI (draw at zoom 1).
+// 72 sprites, 105810 bytes const flash, pre-scaled for the 320x240 CYD UI (draw at zoom 1).
 // Formats: LV_IMG_CF_INDEXED_8BIT (palette w/ alpha) or LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 #define SPR_NATIVE 1
-#define SPR_COUNT 111
+#define SPR_COUNT 72
 #define SPR_CACHE_MAX 8
 
-// ---- crop
-extern const lv_img_dsc_t spr_crop_seeded;  // 42x42
-extern const lv_img_dsc_t spr_crop_carrot_1;  // 42x42
-extern const lv_img_dsc_t spr_crop_turnip_1;  // 42x42
-extern const lv_img_dsc_t spr_crop_strawberry_1;  // 42x42
-extern const lv_img_dsc_t spr_crop_pumpkin_1;  // 42x42
-extern const lv_img_dsc_t spr_crop_carrot_2;  // 42x42
-extern const lv_img_dsc_t spr_crop_carrot_3;  // 42x42
-extern const lv_img_dsc_t spr_crop_turnip_2;  // 42x42
-extern const lv_img_dsc_t spr_crop_turnip_3;  // 42x42
-extern const lv_img_dsc_t spr_crop_strawberry_2;  // 42x42
-extern const lv_img_dsc_t spr_crop_strawberry_3;  // 42x42
-extern const lv_img_dsc_t spr_crop_pumpkin_2;  // 42x42
-extern const lv_img_dsc_t spr_crop_pumpkin_3;  // 42x42
-extern const lv_img_dsc_t spr_crop_wilt;  // 42x42
-
 // ---- item
-extern const lv_img_dsc_t spr_it_carrot;  // 30x30
-extern const lv_img_dsc_t spr_it_turnip;  // 30x30
 extern const lv_img_dsc_t spr_it_strawberry;  // 30x30
-extern const lv_img_dsc_t spr_it_pumpkin;  // 30x30
 extern const lv_img_dsc_t spr_it_apple;  // 30x30
-extern const lv_img_dsc_t spr_it_soup;  // 30x30
 extern const lv_img_dsc_t spr_it_salad;  // 30x30
 extern const lv_img_dsc_t spr_it_pie;  // 30x30
 extern const lv_img_dsc_t spr_it_jam;  // 30x30
-extern const lv_img_dsc_t spr_it_seed_carrot;  // 30x30
-extern const lv_img_dsc_t spr_it_seed_turnip;  // 30x30
-extern const lv_img_dsc_t spr_it_seed_strawberry;  // 30x30
-extern const lv_img_dsc_t spr_it_seed_pumpkin;  // 30x30
 extern const lv_img_dsc_t spr_it_cupcake;  // 24x24
 extern const lv_img_dsc_t spr_it_berrycup;  // 24x24
 extern const lv_img_dsc_t spr_it_roll;  // 24x24
@@ -50,18 +26,15 @@ extern const lv_img_dsc_t spr_it_bluecake;  // 24x24
 extern const lv_img_dsc_t spr_it_tiramisu;  // 24x24
 extern const lv_img_dsc_t spr_it_beef;  // 24x24
 extern const lv_img_dsc_t spr_it_clover;  // 24x24
+extern const lv_img_dsc_t spr_it_rawbeef;  // 24x24
+extern const lv_img_dsc_t spr_it_steak;  // 24x24
 
 // ---- icon
 extern const lv_img_dsc_t spr_ic_feed;  // 22x22
-extern const lv_img_dsc_t spr_ic_play;  // 22x22
 extern const lv_img_dsc_t spr_ic_bath;  // 22x22
 extern const lv_img_dsc_t spr_ic_sleep;  // 22x22
 extern const lv_img_dsc_t spr_ic_med;  // 22x22
 extern const lv_img_dsc_t spr_ic_kitchen;  // 22x22
-extern const lv_img_dsc_t spr_ic_market;  // 22x22
-extern const lv_img_dsc_t spr_ic_garden;  // 22x22
-extern const lv_img_dsc_t spr_ic_water;  // 22x22
-extern const lv_img_dsc_t spr_ic_seeds;  // 22x22
 extern const lv_img_dsc_t spr_ic_study;  // 22x22
 extern const lv_img_dsc_t spr_ic_timer;  // 22x22
 extern const lv_img_dsc_t spr_ic_stats;  // 22x22
@@ -69,28 +42,29 @@ extern const lv_img_dsc_t spr_ic_settings;  // 22x22
 extern const lv_img_dsc_t spr_ic_heart;  // 22x22
 extern const lv_img_dsc_t spr_ic_heart_empty;  // 22x22
 extern const lv_img_dsc_t spr_ic_coin;  // 22x22
-extern const lv_img_dsc_t spr_ic_food;  // 22x22
 extern const lv_img_dsc_t spr_ic_bolt;  // 22x22
 extern const lv_img_dsc_t spr_ic_drop;  // 22x22
 extern const lv_img_dsc_t spr_ic_sick;  // 22x22
 extern const lv_img_dsc_t spr_ic_warn;  // 22x22
-extern const lv_img_dsc_t spr_ic_mud;  // 22x22
 extern const lv_img_dsc_t spr_ic_lock;  // 22x22
 extern const lv_img_dsc_t spr_ic_sun;  // 22x22
-extern const lv_img_dsc_t spr_ic_cloud;  // 22x22
-extern const lv_img_dsc_t spr_ic_rain;  // 22x22
 extern const lv_img_dsc_t spr_ic_sparkle;  // 22x22
 extern const lv_img_dsc_t spr_ic_star;  // 22x22
 extern const lv_img_dsc_t spr_ic_zzz;  // 22x22
 extern const lv_img_dsc_t spr_ic_flame;  // 22x22
 extern const lv_img_dsc_t spr_ic_trophy;  // 22x22
 extern const lv_img_dsc_t spr_ic_note;  // 22x22
-extern const lv_img_dsc_t spr_ic_hat;  // 22x22
 extern const lv_img_dsc_t spr_ic_target;  // 22x22
 extern const lv_img_dsc_t spr_ic_capsule;  // 22x22
 extern const lv_img_dsc_t spr_ic_blob;  // 22x22
 extern const lv_img_dsc_t spr_ic_mail;  // 22x22
 extern const lv_img_dsc_t spr_ic_live;  // 22x22
+extern const lv_img_dsc_t spr_ic_cake;  // 22x22
+extern const lv_img_dsc_t spr_ic_shop;  // 22x22
+extern const lv_img_dsc_t spr_ic_pad;  // 22x22
+extern const lv_img_dsc_t spr_ic_chat;  // 22x22
+extern const lv_img_dsc_t spr_ic_mic;  // 22x22
+extern const lv_img_dsc_t spr_ic_dust;  // 22x22
 extern const lv_img_dsc_t spr_g_back;  // 18x18
 extern const lv_img_dsc_t spr_g_check;  // 18x18
 extern const lv_img_dsc_t spr_g_close;  // 18x18
@@ -102,24 +76,7 @@ extern const lv_img_dsc_t spr_g_play;  // 24x24
 extern const lv_img_dsc_t spr_g_reset;  // 18x18
 extern const lv_img_dsc_t spr_g_skip;  // 18x18
 
-// ---- decor
-extern const lv_img_dsc_t spr_dc_sunflower;  // 32x32
-extern const lv_img_dsc_t spr_dc_fence;  // 32x32
-extern const lv_img_dsc_t spr_dc_scarecrow;  // 32x32
-extern const lv_img_dsc_t spr_dc_birdhouse;  // 32x32
-extern const lv_img_dsc_t spr_dc_gnome_pot;  // 32x32
-extern const lv_img_dsc_t spr_dc_lamp;  // 32x32
-
 // ---- game
-extern const lv_img_dsc_t spr_gm_basket;  // 60x36
-extern const lv_img_dsc_t spr_gm_bug;  // 19x19
-extern const lv_img_dsc_t spr_gm_tree;  // 96x96
-extern const lv_img_dsc_t spr_gm_tree_shake;  // 96x96
-extern const lv_img_dsc_t spr_gm_turnip_pull_0;  // 64x64
-extern const lv_img_dsc_t spr_gm_turnip_pull_1;  // 64x64
-extern const lv_img_dsc_t spr_gm_sun_big;  // 32x32
-extern const lv_img_dsc_t spr_gm_cloud_big;  // 40x20
-extern const lv_img_dsc_t spr_gm_raindrop;  // 8x12
 extern const lv_img_dsc_t spr_gm_pot_big;  // 48x48
 
 // ---- digit

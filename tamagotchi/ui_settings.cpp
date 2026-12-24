@@ -1,4 +1,4 @@
-// SETTINGS tile (DESIGN.md 4.10)
+// SETTINGS tile (DESIGN.md 4.13)
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -203,7 +203,7 @@ void settings_build(lv_obj_t *t) {
     lv_obj_align(stepVal[k], LV_ALIGN_CENTER, 312 - 83 - 150, 0);
   }
 
-  r = mk_srow(&spr_ic_play, "Auto breaks");
+  r = mk_srow(&spr_ic_timer, "Auto breaks");
   swAuto = lv_switch_create(r);
   style_switch(swAuto);
   lv_obj_align(swAuto, LV_ALIGN_LEFT_MID, 218 - 2, 0);

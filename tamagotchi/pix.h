@@ -22,8 +22,8 @@ void pix_pet_frame(lv_obj_t *o, int frame);                                // dr
 // self-animating (own 50 ms timer): night < 0 follows the sky, 0 day, 1 night
 void pix_pet_auto(lv_obj_t *o, uint8_t anim, int night);
 
-// Room picture scaled x`scale` into a w x h TRUE_COLOR image: the room is centred horizontally, its top row is at
+// Room picture (PIX_ROOM_*) scaled x`scale` into a w x h TRUE_COLOR image: the room is centred horizontally, its top row is at
 // `top`, and the rows above / below are filled by repeating the room's first / last pixel row.
 // Free with pix_free_img().
-lv_img_dsc_t *pix_room_img(bool night, int scale, int w, int h, int top);
+lv_img_dsc_t *pix_room_img(int room, int scale, int w, int h, int top);
 void pix_free_img(lv_img_dsc_t *d);

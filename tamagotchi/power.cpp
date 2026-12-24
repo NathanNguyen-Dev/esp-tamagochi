@@ -50,18 +50,6 @@ uint32_t power_next_wake_s() {
     uint32_t s = r <= 0 ? 1 : (uint32_t)((r + 999) / 1000 / fast) + 1;
     best = s;
   }
-  // first crop that will ripen while still watered
-  uint32_t now = now_s();
-  for (int i = 0; i < farm_unlocked(); i++) {
-    const Plot &p = P.plots[i];
-    if (p.crop == CR_NONE || p.wilted || farm_progress(i) >= 1) continue;
-    float leftMin = CROPS[p.crop].growMin - p.growMin;
-    uint32_t need = (uint32_t)(leftMin * 60) + 5;
-    if (p.wateredUntil > now && p.wateredUntil - now >= need) {
-      uint32_t s = need / fast + 1;
-      if (!best || s < best) best = s;
-    }
-  }
   return best;
 }
 
@@ -96,7 +84,7 @@ void power_off_now() {
 
 static bool busy_for_auto_sleep() {
   OvKind k = ov_kind();
-  return k == OV_CATCH || k == OV_PULL || k == OV_SHAKE || k == OV_PUZZLE || k == OV_DONE || k == OV_GROWUP || k == OV_COOKING;
+  return k == OV_AIM || k == OV_KARAOKE || k == OV_GACHA || k == OV_PUZZLE || k == OV_DONE || k == OV_GROWUP || k == OV_COOKING;
 }
 
 void power_tick() {
@@ -112,7 +100,7 @@ void power_tick() {
     else hw_screen_off();
   } else if (key == 2) {
     hw_wake();
-    if (ov_kind() != OV_CATCH && ov_kind() != OV_PULL && ov_kind() != OV_SHAKE && ov_kind() != OV_PUZZLE) ov_open_alert(AL_POWER);
+    if (ov_kind() != OV_AIM && ov_kind() != OV_KARAOKE && ov_kind() != OV_GACHA && ov_kind() != OV_PUZZLE) ov_open_alert(AL_POWER);
   }
   // automatic deep sleep after the screen has been off for the chosen time
   uint16_t dm = DEEP_SLEEP_MIN[PC.deepIdx & 3];

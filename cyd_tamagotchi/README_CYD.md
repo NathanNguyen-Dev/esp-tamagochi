@@ -1,6 +1,6 @@
-# Tuffet's Garden trên mạch CYD (ESP32-2432S028R)
+# Sim's Studio trên mạch CYD (ESP32-2432S028R)
 
-Đây là bản chuyển của game Tamagotchi (Tuffet's Garden) từ mạch Waveshare ESP32-S3 AMOLED 1.75" sang mạch
+Đây là bản chuyển của game Tamagotchi (Sim's Studio: nuôi Sim Chan và phòng stream của cô ấy) từ mạch Waveshare ESP32-S3 AMOLED 1.75" sang mạch
 "Cheap Yellow Display" màn 2.8" 320×240.
 
 Chạy được trên 2 loại mạch:
@@ -10,8 +10,9 @@ Chạy được trên 2 loại mạch:
 Loại cảm ứng (điện trở XPT2046 hay điện dung CST816) được tự nhận khi khởi động. Serial Monitor (115200) sẽ in ra dòng `touch: ...`.
 
 - Logic game được giữ nguyên: `pet.cpp` và `study.cpp` không sửa dòng nào.
-- Giao diện được làm lại cho màn chữ nhật. Có 5 trang chuyển bằng thanh tab ở dưới: Thống kê, Nhà, Vườn, Học, Cài đặt.
-- Sprite thu nhỏ sẵn còn 473 KB, nên không cần PSRAM.
+- Giao diện được làm lại cho màn chữ nhật. Có 5 trang chuyển bằng thanh tab ở dưới: Thống kê, Nhà, Studio, Học, Cài đặt.
+  Trang Studio là phòng stream: mỗi phiên tập trung (pomodoro) là một buổi stream, mang về fan, superchat, thư fan và raid.
+- Sprite, nhân vật và 4 hình phòng được thu nhỏ sẵn trong flash (khoảng 0,9 MB), nên không cần PSRAM.
 
 ## 1. Cài đặt một lần
 
@@ -91,11 +92,12 @@ Các tùy chọn sau nằm trong `config.h`. Sửa xong thì nạp lại.
 | Bản gốc (ESP32-S3) | Bản CYD |
 |---|---|
 | Vuốt qua lại giữa 5 trang | Bấm tab ở dưới màn hình |
-| Lắc mạch (cảm biến IMU) | Bấm nút **BOOT**, hoặc chạm vào cây trong game *Apple tree* |
+| Lắc mạch (cảm biến IMU) | Bấm nút **BOOT**, hoặc chạm vào máy trong game *Gacha*. Khi có raid ở trang Studio: chạm vào Sim hoặc băng thông báo. |
 | Đồng hồ RTC có pin | Lấy giờ qua WiFi (NTP) hoặc đặt tay. Khi mất điện, đồng hồ dừng. |
 | Hiển thị % pin (AXP2101) | Không có |
 | Ngủ sâu / tắt nguồn | Màn tự tắt sau thời gian chờ (chỉnh trong Cài đặt). Khi đang học, màn chỉ tối đi. |
 | Chip âm thanh ES8311 | Tiếng bíp qua loa P4 (GPIO26) |
-| Không có | Đèn LED RGB ở mặt sau nháy đỏ khi thỏ cần chăm, nháy xanh khi đang giờ nghỉ |
+| Không có | Đèn LED RGB ở mặt sau nháy đỏ khi Sim cần chăm, nháy xanh khi đang giờ nghỉ |
 
-- Nhân vật pixel mới (v5) và phòng khách / phòng ngủ đã được port sang CYD, nhưng mới chỉ biên dịch được, chưa chạy thử trên mạch thật.
+- Nhân vật pixel, phòng khách / phòng ngủ và phòng stream (lên sóng, superchat, raid, thư fan, cửa hàng) đã được port sang CYD,
+  nhưng mới chỉ biên dịch được, chưa chạy thử trên mạch thật.

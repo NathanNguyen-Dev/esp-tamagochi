@@ -1,5 +1,5 @@
-// HOME page (320x204): her room (living room by day, bedroom at night), clock, coins / timer pill, 4 stat bars,
-// the character, mud, status chip, Care button.
+// HOME page (320x204): her room (living room by day, bedroom at night, the stream room while she is on air), clock,
+// coins / timer pill, 4 stat bars, the character, dust, status chip, Care button.
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -12,14 +12,14 @@
 static lv_obj_t *page, *room, *dusk, *shadow;
 static lv_obj_t *clockLbl, *coinPill, *coinLbl, *timerPill, *timerLbl;
 static lv_obj_t *bars[4];
-static lv_obj_t *mudImg[3], *zzz;
+static lv_obj_t *dustImg[3], *zzz;
 static lv_obj_t *chip, *chipIcon, *chipLbl;
 static lv_obj_t *careIcon, *careLbl;
 static PetView pet;
 
 struct StatDef { uint32_t col; const lv_img_dsc_t *icon; };
-static const StatDef STATS[4] = {{C_ORANGE, &spr_ic_food}, {C_PINK, &spr_ic_heart}, {C_YELLOW, &spr_ic_bolt}, {C_WATER, &spr_ic_drop}};
-static const int MUD_XY[3][2] = {{150, 168}, {246, 168}, {128, 156}};
+static const StatDef STATS[4] = {{C_ORANGE, &spr_ic_cake}, {C_PINK, &spr_ic_heart}, {C_YELLOW, &spr_ic_bolt}, {C_SHINE, &spr_ic_sparkle}};
+static const int DUST_XY[3][2] = {{150, 168}, {246, 168}, {128, 156}};
 
 static uint8_t actK = ACT_NONE;
 static uint32_t actT0 = 0, actLen = 0;
@@ -33,9 +33,11 @@ static uint8_t actStep = 0;
 static uint8_t pokes = 0;        // taps during the pat cooldown: tickle -> angry -> rude
 static uint32_t lastPoke = 0;
 static bool greeted = false;     // she waves once after boot
+static const int petX = PET_X;   // where she stands
+static uint8_t polishFrom = 0;   // dust level when the polish began (it fades while she is rubbed down)
 
 // page position of a point on the character's 64x64 canvas
-static int pet_sx(int canvasX) { return PET_X + (canvasX - PIX_CANVAS / 2) * pet.px; }
+static int pet_sx(int canvasX) { return petX + (canvasX - PIX_CANVAS / 2) * pet.px; }
 static int pet_sy(int canvasY) { return FEET_Y - (PIX_FEET_Y - canvasY) * pet.px; }
 
 bool home_busy() { return actK != ACT_NONE; }
@@ -52,7 +54,14 @@ static void pop_icon(const lv_img_dsc_t *ic, int x, int y, uint32_t delay = 0) {
   anim_float_fade(h, 26, 900, delay, true);
 }
 
+// the polish is over (or cut short by another action): the next dust shows at full strength again
+static void polish_end() {
+  polishFrom = 0;
+  for (int i = 0; i < 3; i++) lv_obj_set_style_img_opa(dustImg[i], LV_OPA_COVER, 0);
+}
+
 void home_action(uint8_t act, int arg) {
+  if (actK == ACT_POLISH) polish_end();
   actK = act;
   actArg = arg;
   actT0 = millis();
@@ -71,14 +80,16 @@ void home_action(uint8_t act, int arg) {
       else home_feedback(f.dish ? "Delicious!" : "Yum!", &spr_ic_heart, C_PINK, 2600);
       break;
     }
-    case ACT_BATH:
+    case ACT_POLISH:   // call before pet_polish(): the dust is still there and fades as she is rubbed down
       pet.set_pose(PS_HAPPY);
-      for (int i = 0; i < 4; i++) pop_icon(&spr_ic_drop, PET_X - 36 + i * 24, pet_sy(20), i * 150);
-      sound_play(SND_WATER);
+      polishFrom = P.mess;
+      actLen = 1700;
+      home_feedback("Polish, polish!", &spr_ic_sparkle, C_BLUE, 1600);
+      for (int i = 0; i < 4; i++) pop_icon(&spr_ic_sparkle, petX - 36 + i * 24, pet_sy(20), i * 150);
       break;
-    case ACT_MED: pet.set_pose(PS_HAPPY); pop_icon(&spr_ic_med, PET_X + 34, pet_sy(14)); sound_play(SND_HAPPY); break;
+    case ACT_MED: pet.set_pose(PS_HAPPY); pop_icon(&spr_ic_med, petX + 34, pet_sy(14)); sound_play(SND_HAPPY); break;
     case ACT_PET: pet.set_pose(PS_HAPPY); pet.restart(); pet.hop(1); actLen = 1500; sound_play(SND_HAPPY); break;
-    case ACT_REFUSE: pet.set_pose(PS_ANGRY); pet.restart(); home_feedback("No thanks!", &spr_ic_heart_empty, C_DIM); break;
+    case ACT_REFUSE: pet.set_pose(PS_ANGRY); pet.restart(); home_feedback("Request denied!", &spr_ic_heart_empty, C_DIM); break;
     case ACT_LIGHTS_OFF: pet.set_pose(PS_SLEEP); actLen = 300; home_feedback("Good night! Charging...", &spr_ic_sleep, C_BLUE); break;
     case ACT_LIGHTS_ON:
       if (arg || P.energy < 50) {   // woken early: she is not amused
@@ -113,8 +124,13 @@ void home_action(uint8_t act, int arg) {
       actLen = 2400;
       if (arg) { home_feedback("Hmph!", &spr_ic_heart_empty, C_DIM, 2400); sound_play(SND_MISS); }
       break;
-    case ACT_WATER: pet.set_pose(PS_WATER); break;
-    case ACT_HARVEST: pet.set_pose(PS_HARVEST, g_lastHarvest); break;
+    case ACT_PRIZE:   // she holds up what she just got (g_lastPrize: fan mail, a game prize, a dish)
+      pet.set_pose(PS_PRIZE, g_lastPrize);
+      pet.restart();
+      pet.hop(2);
+      actLen = 2400;
+      if (arg) home_feedback("Look what I got!", &spr_ic_sparkle, C_GREEN);
+      break;
     case ACT_COOK: pet.set_pose(PS_COOK); break;
     default: actK = ACT_NONE; break;
   }
@@ -134,7 +150,7 @@ static void pet_clicked(lv_event_t *) {
   if (ms - lastPoke > 8000) pokes = 0;
   lastPoke = ms;
   pokes++;
-  if (pokes <= 2) { pet.hop(1); home_feedback("Hehe, that tickles!", &spr_ic_heart, C_PINK, 1500); }
+  if (pokes <= 2) { pet.hop(1); home_feedback("Hehe, sensors tickle!", &spr_ic_heart, C_PINK, 1500); }
   else if (pokes <= 4) home_action(ACT_ANGRY, 1);
   else { pokes = 0; home_action(ACT_RUDE, 1); }
 }
@@ -155,17 +171,22 @@ static void update_chip() {
   if (P.dozing) { snprintf(b, sizeof(b), "%s dozed off...", n); chip_set(&spr_ic_zzz, C_SLEEPTXT, b); return; }
   if (P.sick) { snprintf(b, sizeof(b), "%s is glitching...", n); chip_set(&spr_ic_sick, C_RED, b); return; }
   if (P.neglectH >= 12) { snprintf(b, sizeof(b), "%s feels lonely...", n); chip_set(&spr_ic_warn, C_RED, b); return; }
-  if (P.hunger < 25) { chip_set(&spr_ic_food, C_ORANGE, "I'm hungry..."); return; }
-  if (P.mess >= 2 || P.hygiene < 30) { chip_set(&spr_ic_drop, C_BLUE, "All muddy!"); return; }
-  if (study_focus_running()) { chip_set(&spr_ic_live, C_RED, "On air! Studying live"); return; }
+  if (P.hunger < 25) { chip_set(&spr_ic_cake, C_ORANGE, "Fuel low... feed me!"); return; }
+  if (P.mess >= 2 || P.hygiene < 30) { chip_set(&spr_ic_sparkle, C_BLUE, "Need a polish!"); return; }
+  if (study_focus_running()) {
+    snprintf(b, sizeof(b), P.energy < 20 ? "Low battery... lagging" : "On air! %s", studio_type_name(P.streamType));
+    chip_set(&spr_ic_live, C_RED, b);
+    return;
+  }
   if (studio_gifts()) { chip_set(&spr_ic_mail, C_PINK, "Fan mail arrived!"); return; }
   if (P.energy < 20 || pet_is_night()) { snprintf(b, sizeof(b), "%s: low battery...", n); chip_set(&spr_ic_sleep, C_BLUE, b); return; }
-  if (P.happy < 25) { chip_set(&spr_ic_heart_empty, C_PINK, "Play with me?"); return; }
-  if (study_focus_running()) { chip_set(&spr_ic_study, C_RED, "Studying with you"); return; }
+  if (P.happy < 25) { chip_set(&spr_ic_heart_empty, C_PINK, "Play with me, human?"); return; }
   snprintf(b, sizeof(b), "%s is happy", n);
   chip_set(&spr_ic_heart, C_INK, b);
 }
 
+// Home keeps her own rooms: the living room by day and dusk, the bedroom at night. The stream room belongs to the
+// Studio page only, also while she is on air (Home then just says so in its chip and shows her stream pose).
 static void apply_sky() {
   int s = sky_now();
   if (s == lastSky) return;
@@ -185,7 +206,7 @@ void home_refresh() {
   char b[24];
   snprintf(b, sizeof(b), "%u", P.coins);
   set_text(coinLbl, b);
-  for (int i = 0; i < 3; i++) show(mudImg[i], i < P.mess && !P.lightsOff);
+  for (int i = 0; i < 3; i++) show(dustImg[i], (i < P.mess || (actK == ACT_POLISH && i < polishFrom)) && !P.lightsOff);
   show(zzz, pet_asleep());
   lv_obj_set_pos(zzz, pet_sx(46), pet_sy(12) - 16);
   img_set(careIcon, P.lightsOff ? &spr_ic_sleep : &spr_ic_heart);
@@ -202,7 +223,7 @@ void home_build(lv_obj_t *t) {
   show(dusk, false);
   shadow = mk_rect(page, PET_X - 34, FEET_Y - 6, 68, 10, 5, C_INK);
   lv_obj_set_style_bg_opa(shadow, 46, 0);
-  for (int i = 0; i < 3; i++) mudImg[i] = mk_img(page, &spr_ic_mud, MUD_XY[i][0], MUD_XY[i][1]);
+  for (int i = 0; i < 3; i++) dustImg[i] = mk_img(page, &spr_ic_dust, DUST_XY[i][0], DUST_XY[i][1]);
 
   pet.create(page, PET_X, FEET_Y, 2);
   lv_obj_add_flag(pet.img, LV_OBJ_FLAG_CLICKABLE);
@@ -220,7 +241,7 @@ void home_build(lv_obj_t *t) {
   timerPill = mk_rect(page, 110, 4, 86, 24, 12, C_PAPER, 2, C_RED);
   lv_obj_t *tr = mk_row(timerPill, 4);
   lv_obj_center(tr);
-  row_img(tr, &spr_ic_study);
+  row_img(tr, &spr_ic_live);
   timerLbl = row_lbl(tr, F_M14, C_RED, "25:00");
   make_pressable(timerPill);
   lv_obj_add_event_cb(timerPill, timer_clicked, LV_EVENT_CLICKED, NULL);
@@ -252,7 +273,7 @@ void home_build(lv_obj_t *t) {
   chipIcon = lv_img_create(chip);
   lv_img_set_src(chipIcon, &spr_ic_heart);
   chipLbl = row_lbl(chip, F_M12, C_INK, "");
-  lv_obj_set_style_max_width(chipLbl, 190, 0);
+  lv_obj_set_style_max_width(chipLbl, 176, 0);   // the widest chip still ends on the screen
   lv_label_set_long_mode(chipLbl, LV_LABEL_LONG_DOT);
   lv_obj_align(chip, LV_ALIGN_TOP_MID, CHIP_X - SCR_W / 2, 176);
 
@@ -260,8 +281,9 @@ void home_build(lv_obj_t *t) {
   home_refresh();
 }
 
-void home_tick(uint32_t ms) {
+void home_tick(uint32_t) {
   static uint32_t lastSec = 0, lastRefresh = 0;
+  uint32_t ms = millis();   // not the caller's sample: an action started this very tick must not look like the past
   // she waves once after boot (only when she is up and nothing else is going on)
   if (!greeted && ui_tile() == TILE_HOME && ov_kind() == OV_NONE) {
     greeted = true;
@@ -275,7 +297,14 @@ void home_tick(uint32_t ms) {
     else { pet.set_pose(PS_HAPPY); sound_play(SND_HAPPY); }
     pet.restart();
   }
+  if (actK == ACT_POLISH) {   // the dust fades, then she shines
+    uint32_t e = ms - actT0;
+    lv_opa_t o = e < 1200 ? (lv_opa_t)(255 - 255 * e / 1200) : 0;
+    for (int i = 0; i < 3; i++) if (lv_obj_get_style_img_opa(dustImg[i], 0) != o) lv_obj_set_style_img_opa(dustImg[i], o, 0);
+    if (actStep == 0 && e >= 1500) { actStep = 1; home_feedback("Shiny chrome!", &spr_ic_sparkle, C_BLUE); sound_play(SND_HAPPY); }
+  }
   if (actK != ACT_NONE && ms - actT0 >= actLen) {
+    if (actK == ACT_POLISH) polish_end();
     actK = ACT_NONE;
     pet.set_pose(ui_pose_set());
     home_refresh();

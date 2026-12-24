@@ -74,7 +74,7 @@ int ui_tile() { return cur; }
 
 const char *ui_screen_name() {
   if (ov_kind() != OV_NONE) return ov_name();
-  static const char *n[] = {"stats", "home", "garden", "study", "settings"};
+  static const char *n[] = {"stats", "home", "studio", "study", "settings"};
   return n[cur];
 }
 
@@ -91,10 +91,7 @@ static void on_tile(int t) {
   if (t == TILE_STATS) stats_refresh();
   if (t == TILE_SETTINGS) settings_refresh();
   if (t == TILE_STUDY) study_ui_refresh();
-  if (t == TILE_GARDEN) {
-    garden_refresh();
-    if (g_lastFans) garden_rain();
-  }
+  if (t == TILE_STUDIO) studio_enter();
 }
 
 void ui_goto(int t, bool anim) {
@@ -138,7 +135,7 @@ void ui_init() {
   }
   stats_build(content[TILE_STATS]);
   home_build(content[TILE_HOME]);
-  garden_build(content[TILE_GARDEN]);
+  studio_build(content[TILE_STUDIO]);
   study_build(content[TILE_STUDY]);
   settings_build(content[TILE_SETTINGS]);
   lv_obj_add_event_cb(tv, tv_scroll, LV_EVENT_SCROLL_BEGIN, NULL);
@@ -152,14 +149,15 @@ void ui_init() {
 
 void ui_refresh() {
   home_refresh();
-  garden_refresh();
+  studio_ui_refresh();
   study_ui_refresh();
   stats_refresh();
   settings_refresh();
 }
 
 static void handle_shake(uint32_t ms) {
-  if (ov_kind() == OV_SHAKE) return;  // the game consumes shakes itself
+  if (ov_kind() == OV_GACHA) return;  // the game consumes shakes itself
+  if (ov_kind() == OV_NONE && studio_shake()) return;   // welcoming raiders on the Studio page
   if (cur != TILE_HOME || ov_kind() != OV_NONE || home_busy()) return;
   if (pet_asleep()) {
     P.lightsOff = 0;
@@ -202,23 +200,23 @@ void ui_tick() {
   uint32_t pe = pet_take_events();
   if (te & TEV_FOCUS_DONE) pendDone = true;
   if (te & TEV_RESET_PENALTY) study_show_next_time();
-  if ((te & TEV_BREAK_DONE) && cur != TILE_STUDY && ov_kind() == OV_NONE) ui_goto(TILE_STUDY, true);
+  if ((te & TEV_BREAK_DONE) && cur != TILE_STUDY && cur != TILE_STUDIO && ov_kind() == OV_NONE) ui_goto(TILE_STUDY, true);
   if (te & TEV_CHANGED) study_ui_refresh();
-  if (pe & PEV_MUD) sound_play(SND_MUD);
+  if (pe & PEV_DUST) sound_play(SND_DUST);
   if (pe & PEV_SICK) sound_play(SND_SICK);
-  if (pe & PEV_FARM) garden_refresh();
+  if (pe & (PEV_LIVE | PEV_SUPERCHAT | PEV_GOAL)) studio_ui_events(pe);
   if (pe & PEV_LEAVES) pendAlert = AL_LEAVES;
   else if ((pe & PEV_NEGLECT) && pendAlert < 0) pendAlert = AL_NEGLECT;
 
   OvKind k = ov_kind();
-  bool soft = k == OV_NONE || k == OV_CARE || k == OV_FEED || k == OV_GAMES || k == OV_PLANT || k == OV_MARKET ||
+  bool soft = k == OV_NONE || k == OV_CARE || k == OV_FEED || k == OV_GAMES || k == OV_GOLIVE || k == OV_SHOP ||
               k == OV_KITCHEN;
   if (soft) {
     if (pendDone) {
       pendDone = false;
       if (T.state == T_DONE) {
         ov_close();
-        if (cur != TILE_STUDY) ui_goto(TILE_STUDY, true);
+        if (cur != TILE_STUDIO) ui_goto(TILE_STUDIO, false);   // the stream ends where it ran: in her room
         ov_open_done(false);
       }
     } else if (pendAlert >= 0 && !(pendAlert == AL_NEGLECT && P.neglectH < 12)) {
@@ -252,9 +250,9 @@ void ui_tick() {
     handle_shake(ms);
   }
 
-  if (cur == TILE_HOME || cur == TILE_STATS || cur == TILE_GARDEN) home_tick(ms);
-  if (cur == TILE_GARDEN || cur == TILE_HOME || cur == TILE_STUDY) garden_tick(ms);
-  if (cur == TILE_STUDY || cur == TILE_GARDEN || cur == TILE_SETTINGS) study_ui_tick(ms);
+  if (cur == TILE_HOME || cur == TILE_STATS || cur == TILE_STUDIO) home_tick(ms);
+  studio_ui_tick(ms);   // always: the go-live countdown and banners must not stall on another page
+  if (cur == TILE_STUDY || cur == TILE_STUDIO || cur == TILE_SETTINGS) study_ui_tick(ms);
   if (cur == TILE_STATS) stats_tick(ms);
   ov_tick(ms);
   covers_idle_refresh(ms);

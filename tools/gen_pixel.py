@@ -5,6 +5,8 @@ Input
   art/pixel/day/*.gif, art/pixel/night/*.gif   64x64 character animations (idle hi eat angry love tired sulk rude,
                                                night also has sleep)
   art/pixel/bg/living_room.png, bedroom.png    112x84 rooms (day / night)
+  art/pixel/bg/stream_room*.png                her stream room, offline / on air (drawn by tools/gen_stream_room.py,
+                                               which this script runs first)
   art/pixel/food/*.png                         24x24 foods
 
 Output
@@ -16,7 +18,9 @@ Output
 
 Derived animations (not drawn by the artist, composed here from her frames):
   chew    eat[14:]              cheer   eat[9:14] (arms up)
-  study   idle + a book prop    water   idle + a watering can prop
+  study   idle + a book prop    sing    idle + a hand mic
+  game    idle + headphone cups, a boom mic and a gamepad
+  talk    idle + a speech bubble with moving dots
   sick    tired with a pale green face
   sleep (day)  the night sleep frames recoloured with the night->day colour map learned from the paired frames
 
@@ -28,16 +32,20 @@ from collections import Counter
 
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_stream_room  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIX = os.path.join(ROOT, "art", "pixel")
 PNG = os.path.join(ROOT, "art", "png")
 OUT_DIRS = [os.path.join(ROOT, "tamagotchi"), os.path.join(ROOT, "cyd_tamagotchi")]
 CANVAS = 64
 TODS = ["day", "night"]
+ROOMS = ["living_room", "bedroom", "stream_room", "stream_room_live"]   # order = PIX_ROOM_* in pixart.h
 
 # name -> loop_from (frame index the animation returns to after its last frame)
 ANIMS = [("idle", 0), ("hi", 2), ("eat", 14), ("chew", 0), ("cheer", 0), ("angry", 5), ("love", 2), ("tired", 0),
-         ("sulk", 8), ("rude", 10), ("sleep", 0), ("study", 0), ("water", 0), ("sick", 0)]
+         ("sulk", 8), ("rude", 10), ("sleep", 0), ("study", 0), ("sing", 0), ("game", 0), ("talk", 0), ("sick", 0)]
 
 # foods: file -> sprite name
 FOODS = [("cupcake", "cupcake"), ("berry_cupcake", "berrycup"), ("cream_roll", "roll"), ("choc_cake", "choccake"),
@@ -51,9 +59,11 @@ PROP_PAL = {
     "r": (0x8E, 0x3F, 0x46),  # book cover shade
     "P": (0xFF, 0xF1, 0xF3),  # page / hand
     "g": (0xC9, 0xB8, 0xBC),  # page line
-    "B": (0x6F, 0xA8, 0xDC),  # can
-    "b": (0x3E, 0x74, 0xB0),  # can shade
-    "w": (0xBF, 0xE6, 0xFF),  # water
+    "S": (0xB9, 0xB4, 0xC6),  # mic / gamepad metal
+    "s": (0x7C, 0x76, 0x8C),  # metal shade
+    "M": (0x5A, 0xC1, 0x8D),  # mint (her right eye): headphone cups, a button
+    "m": (0x35, 0x8A, 0x66),  # mint shade
+    "E": (0xE8, 0x47, 0x3E),  # red button / tally light
 }
 BOOK = (22, 35, [   # x, y of the top-left on the 64x64 canvas
     ".WWWWWWWWWWWWWWWWW.",
@@ -68,18 +78,59 @@ BOOK = (22, 35, [   # x, y of the top-left on the 64x64 canvas
     "WKKKKKKKKKKKKKKKKKW",
     ".WWWWWWWWWWWWWWWWW.",
 ])
-CAN = (37, 33, [
-    "......WWWW......",
-    ".....WKKKKW..WW.",
-    "..WWWKWWWWKWWKKW",
-    ".WKKKKKKKKKWKBKW",
-    "WKBBBBBBBBKKBKW.",
-    "WKBBBBBBBBBBKW..",
-    "WKBBBBBBBBBKW...",
-    "WKBBBBBBBBKW....",
-    "WKbbbbbbbbKW....",
-    ".WKKKKKKKKW.....",
-    "..WWWWWWWW......",
+MIC = (29, 32, [     # hand mic held under her chin
+    ".KKK.",
+    "KSSSK",
+    "KSsSK",
+    "KsssK",
+    ".KKK.",
+    "..K..",
+    "..K..",
+])
+CUP_L = (19, 24, [   # headphone cups sit on the ends of her black hairband, so together they read as a headset
+    ".KKK.",
+    "KMMMK",
+    "KMMMK",
+    "KMmMK",
+    "KMmMK",
+    "KmmmK",
+    ".KKK.",
+])
+CUP_R = (40, 26, [
+    ".KKK.",
+    "KMMMK",
+    "KMmMK",
+    "KMmMK",
+    "KmmmK",
+    ".KKK.",
+])
+BOOM = (22, 31, [    # boom mic from the left cup to her mouth
+    "K....",
+    ".K...",
+    "..KKK",
+    "...KE",
+])
+PAD = (25, 37, [     # gamepad in both hands
+    "..KKKKKKKKKK..",
+    ".KSSSSSSSSSSK.",
+    "KSSKSSSSSSESSK",
+    "KSKKKSSSSSSMSK",
+    "KSSKSSKKSSSSSK",
+    "KSSSSK..KSSSSK",
+    ".KKKK....KKKK.",
+])
+BUBBLE = (2, 9, [    # speech bubble, tail towards her; 1-3 are the dots that light up in turn
+    "..KKKKKKKKKK..",
+    ".KPPPPPPPPPPK.",
+    "KPPPPPPPPPPPPK",
+    "KPP11P22P33PPK",
+    "KPP11P22P33PPK",
+    "KPPPPPPPPPPPPK",
+    ".KPPPPPPPPPPK.",
+    "..KKKKKKPPKK..",
+    "........KPPK..",
+    ".........KPK..",
+    "..........K...",
 ])
 
 
@@ -97,7 +148,7 @@ def night_tint(c):
     return (round(r * 0.80 + 12), round(g * 0.74 + 8), round(b * 0.90 + 22))
 
 
-def stamp(frame, prop, night):
+def stamp(frame, prop, night, dy=0, pal=None):
     x0, y0, rows = prop
     im = frame.copy()
     px = im.load()
@@ -105,11 +156,16 @@ def stamp(frame, prop, night):
         for x, ch in enumerate(row):
             if ch == ".":
                 continue
-            c = PROP_PAL[ch]
+            c = (pal or PROP_PAL).get(ch) or PROP_PAL[ch]
             if night and ch != "W":
                 c = night_tint(c)
-            px[x0 + x, y0 + y] = c + (255,)
+            px[x0 + x, y0 + y + dy] = c + (255,)
     return im
+
+
+def head_dy(frame):
+    """Her head bobs by a pixel in idle: props worn on the head follow it (11 = top row of the resting pose)."""
+    return frame.getbbox()[1] - 11
 
 
 def sickify(frame):
@@ -155,13 +211,25 @@ def build_anims():
         a["chew"] = s["eat"][14:]
         a["cheer"] = s["eat"][9:14]
         a["study"] = [(stamp(im, BOOK, night), 160) for im, _ in s["idle"]]
-        a["water"] = [(stamp(im, CAN, night), ms) for im, ms in s["idle"]]
+        a["sing"] = [(stamp(im, MIC, night), ms) for im, ms in s["idle"]]
+        game = []
+        for im, ms in s["idle"]:
+            dy = head_dy(im)
+            o = stamp(stamp(stamp(im, CUP_L, night, dy), CUP_R, night, dy), BOOM, night, dy)
+            game.append((stamp(o, PAD, night), ms))
+        a["game"] = game
+        talk = []
+        for k in range(3):                       # the idle loop three times: one more dot each time
+            dots = {str(d): PROP_PAL["K"] if d <= k + 1 else PROP_PAL["g"] for d in (1, 2, 3)}
+            talk += [(stamp(im, BUBBLE, night, pal=dots), ms) for im, ms in s["idle"]]
+        a["talk"] = talk
         a["sick"] = [(sickify(im), 160) for im, _ in s["tired"]]
         out[t] = a
     return out
 
 
 def main():
+    gen_stream_room.main()
     anims = build_anims()
 
     # ---- global palette (index 0 = transparent)
@@ -207,7 +275,7 @@ def main():
         return ((c[0] & 0xF8) << 8) | ((c[1] & 0xFC) << 3) | (c[2] >> 3)
 
     bgs = []
-    for name in ("living_room", "bedroom"):
+    for name in ROOMS:
         im = Image.open(os.path.join(PIX, "bg", name + ".png")).convert("RGB")
         bgs.append((name, im.size, [rgb565(p) for p in im.getdata()]))
 
@@ -231,8 +299,12 @@ def main():
          "extern const pix_anim_t pix_anims[2][PA_N];     // [0 day | 1 night][anim]",
          "extern const char *const pix_anim_names[PA_N];", "",
          f"#define PIX_BG_W {bgs[0][1][0]}", f"#define PIX_BG_H {bgs[0][1][1]}",
-         "extern const uint16_t pix_bg_living[PIX_BG_W * PIX_BG_H];   // RGB565",
-         "extern const uint16_t pix_bg_bedroom[PIX_BG_W * PIX_BG_H];", "",
+         "enum { PIX_ROOM_LIVING, PIX_ROOM_BEDROOM, PIX_ROOM_STUDIO, PIX_ROOM_STUDIO_LIVE, PIX_ROOM_N };",
+         "extern const uint16_t *const pix_bg[PIX_ROOM_N];             // RGB565, PIX_BG_W * PIX_BG_H each",
+         "// stream room: rectangles the firmware draws on (art pixels, inclusive): x0, y0, x1, y1",
+         "#define STUDIO_SCREEN_RECT %d, %d, %d, %d" % gen_stream_room.STUDIO_SCREEN,
+         "#define STUDIO_CHAT_RECT %d, %d, %d, %d" % gen_stream_room.STUDIO_CHAT,
+         "#define STUDIO_CRATE_RECT %d, %d, %d, %d" % gen_stream_room.STUDIO_CRATE, "",
          "#ifdef __cplusplus", "}", "#endif", ""]
 
     def rows(vals, fmt, per):
@@ -249,9 +321,9 @@ def main():
     for ti in range(2):
         c.append("  {" + ", ".join("{%d,%d,%d}" % table[(ti, n)] for n, _ in ANIMS) + "},")
     c += ["};", "const char *const pix_anim_names[PA_N] = {" + ", ".join(f'"{n}"' for n, _ in ANIMS) + "};"]
-    for name, cname in (("living_room", "pix_bg_living"), ("bedroom", "pix_bg_bedroom")):
-        d = [b for b in bgs if b[0] == name][0][2]
-        c += [f"const uint16_t {cname}[PIX_BG_W * PIX_BG_H] = {{"] + rows(d, "0x%04x", 16) + ["};"]
+    for name, _, d in bgs:
+        c += [f"static const uint16_t bg_{name}[PIX_BG_W * PIX_BG_H] = {{"] + rows(d, "0x%04x", 16) + ["};"]
+    c += ["const uint16_t *const pix_bg[PIX_ROOM_N] = {" + ", ".join("bg_" + n for n, _, _ in bgs) + "};"]
     c.append("")
     for d in OUT_DIRS:
         if not os.path.isdir(d):
@@ -267,7 +339,8 @@ def main():
     if os.path.isdir(cyd):
         CW, CH, CS, OX, OY = 320, 204, 3, 8, 44
         rc = ["// AUTO-GENERATED by tools/gen_pixel.py from art/pixel/bg -- do not edit.", '#include "pixroom.h"', ""]
-        for fn, cname in (("living_room", "pix_room_day"), ("bedroom", "pix_room_night")):
+        for fn, cname in (("living_room", "pix_room_day"), ("bedroom", "pix_room_night"),
+                          ("stream_room", "pix_room_studio"), ("stream_room_live", "pix_room_studio_live")):
             im = Image.open(os.path.join(PIX, "bg", fn + ".png")).convert("RGB")
             im = im.resize((im.width * CS, im.height * CS), Image.NEAREST).crop((OX, OY, OX + CW, OY + CH))
             by = []
@@ -282,10 +355,12 @@ def main():
             f.write("\n".join(rc))
         with open(os.path.join(cyd, "pixroom.h"), "w") as f:
             f.write("\n".join(["// AUTO-GENERATED by tools/gen_pixel.py -- do not edit.",
-                               "// Home backdrops for the 320x204 CYD page: the 112x84 rooms x3, cropped.", "#pragma once",
+                               "// Backdrops for the 320x204 CYD page: the 112x84 rooms x3, cropped.", "#pragma once",
                                "#include <lvgl.h>", "", "#ifdef __cplusplus", 'extern "C" {', "#endif", "",
                                "extern const lv_img_dsc_t pix_room_day;     // living room", 
-                               "extern const lv_img_dsc_t pix_room_night;   // bedroom", "",
+                               "extern const lv_img_dsc_t pix_room_night;   // bedroom",
+                               "extern const lv_img_dsc_t pix_room_studio;       // stream room, offline",
+                               "extern const lv_img_dsc_t pix_room_studio_live;  // stream room, on air", "",
                                "#ifdef __cplusplus", "}", "#endif", ""]))
 
     # ---- foods -> ordinary sprites (native 24 px, ns 1)
@@ -299,6 +374,29 @@ def main():
         if f"it_{name}" not in have:
             last_item = max(i for i, l in enumerate(man) if l.endswith(" item 3") or l.endswith(" item 1"))
             man.insert(last_item + 1, f"it_{name} item 1")
+    with open(man_path, "w") as f:
+        f.write("\n".join(man) + "\n")
+
+    # ---- her cooking-stream beef: the artist's (burnt) fried beef recoloured into raw beef and a good steak
+    beef = Image.open(os.path.join(PIX, "food", "beef.png")).convert("RGBA")
+    RAW = {(47, 1, 1): (110, 16, 36), (89, 0, 30): (168, 36, 56), (139, 63, 38): (214, 72, 80), (127, 68, 72): (232, 120, 128),
+           (94, 46, 30): (190, 56, 66), (215, 185, 176): (255, 236, 230), (139, 114, 107): (240, 190, 190)}
+    STEAK = {(47, 1, 1): (84, 40, 20), (89, 0, 30): (128, 66, 32), (139, 63, 38): (176, 104, 52), (127, 68, 72): (198, 130, 72),
+             (94, 46, 30): (150, 84, 40), (215, 185, 176): (250, 226, 170), (139, 114, 107): (222, 180, 120)}
+    for name, cmap in (("rawbeef", RAW), ("steak", STEAK)):
+        o = beef.copy()
+        o.putdata([cmap.get(px[:3], px[:3]) + (px[3],) for px in beef.getdata()])
+        o.save(os.path.join(PNG, "item", f"it_{name}.png"))
+    with open(man_path) as f:
+        man = f.read().splitlines()
+    # the garden is gone: its sprites are no longer listed (so no longer compiled into either firmware)
+    RETIRED = ("crop_", "dc_", "it_seed_", "gm_basket", "gm_bug", "gm_tree", "gm_turnip", "gm_sun_big", "gm_cloud_big",
+               "gm_raindrop", "it_carrot", "it_turnip", "it_pumpkin", "it_soup", "ic_garden", "ic_water", "ic_seeds",
+               "ic_rain", "ic_cloud", "ic_hat", "ic_mud", "ic_market", "ic_play", "ic_food")
+    man = [l for l in man if not l.startswith(RETIRED)]
+    for name in ("rawbeef", "steak"):
+        if not any(l.split()[:1] == [f"it_{name}"] for l in man):
+            man.insert(max(i for i, l in enumerate(man) if l.startswith("it_")) + 1, f"it_{name} item 1")
     with open(man_path, "w") as f:
         f.write("\n".join(man) + "\n")
 
@@ -330,14 +428,14 @@ def main():
     INK, CREAM = (42, 30, 27, 255), (255, 244, 222, 255)
     RED, PINKC, BLUEC, YEL, GRN = (232, 71, 62, 255), (255, 93, 122, 255), (47, 111, 214, 255), (255, 210, 63, 255), (108, 194, 74, 255)
 
-    def icon(name, paint):
+    def icon(name, paint, px=40):
         im = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
         paint(ImageDraw.Draw(im))
-        im.resize((40, 40), Image.LANCZOS).save(os.path.join(PNG, "icon", name + ".png"))
+        im.resize((px, px), Image.LANCZOS).save(os.path.join(PNG, "icon", name + ".png"))
         with open(man_path) as f:
             m = f.read().splitlines()
         if not any(l.split()[:1] == [name] for l in m):
-            m.insert(max(i for i, l in enumerate(m) if l.startswith("ic_")) + 1, name + " icon 2")
+            m.insert(max(i for i, l in enumerate(m) if l.startswith("ic_")) + 1, f"{name} icon {px // 20}")
             with open(man_path, "w") as f:
                 f.write("\n".join(m) + "\n")
 
@@ -375,8 +473,62 @@ def main():
         d.line((104, 70, 150, 46, 150, 118, 104, 94), fill=INK, width=12, joint="curve")
         d.ellipse((44, 66, 76, 98), fill=CREAM)
 
-    for nm, fn in (("ic_target", p_target), ("ic_capsule", p_capsule), ("ic_blob", p_blob), ("ic_mail", p_mail), ("ic_live", p_live)):
+    GREYC, GREYD, MINTC, BROWN = (190, 184, 200, 255), (122, 106, 94, 255), (90, 193, 141, 255), (176, 104, 52, 255)
+
+    def p_cake(d):       # hunger badge: a cupcake (was a carrot)
+        d.polygon((40, 84, 120, 84, 108, 146, 52, 146), fill=YEL, outline=INK)
+        d.line((40, 84, 120, 84, 108, 146, 52, 146, 40, 84), fill=INK, width=11, joint="curve")
+        d.line((66, 92, 70, 140), fill=INK, width=6)
+        d.line((94, 92, 90, 140), fill=INK, width=6)
+        d.ellipse((26, 38, 134, 96), fill=PINKC, outline=INK, width=11)
+        d.ellipse((48, 18, 112, 70), fill=PINKC, outline=INK, width=11)
+        d.rectangle((50, 56, 110, 76), fill=PINKC)
+        d.ellipse((68, 4, 92, 28), fill=RED, outline=INK, width=8)
+
+    def p_shop(d):       # shop: a shopping bag with a clover
+        d.arc((54, 14, 106, 78), 180, 360, fill=INK, width=11)
+        d.rounded_rectangle((24, 50, 136, 148), radius=14, fill=CREAM, outline=INK, width=12)
+        for cx, cy in ((70, 90), (90, 90), (70, 110), (90, 110)):
+            d.ellipse((cx - 13, cy - 13, cx + 13, cy + 13), fill=GRN)
+        d.line((92, 112, 104, 130), fill=GRN, width=8)
+
+    def p_pad(d):        # play: a gamepad
+        d.rounded_rectangle((10, 44, 150, 124), radius=36, fill=GREYC, outline=INK, width=12)
+        d.rectangle((38, 76, 68, 88), fill=INK)
+        d.rectangle((47, 67, 59, 97), fill=INK)
+        d.ellipse((96, 62, 116, 82), fill=RED)
+        d.ellipse((112, 84, 132, 104), fill=MINTC)
+
+    def p_chat(d):       # free talk: a speech bubble
+        d.rounded_rectangle((10, 20, 150, 112), radius=30, fill=CREAM, outline=INK, width=12)
+        d.polygon((44, 106, 44, 146, 84, 106), fill=CREAM)
+        d.line((44, 108, 44, 146, 84, 110), fill=INK, width=12, joint="curve")
+        for cx in (50, 80, 110):
+            d.ellipse((cx - 9, 57, cx + 9, 75), fill=INK)
+
+    def p_mic(d):        # karaoke: a hand mic
+        d.line((74, 84, 34, 148), fill=INK, width=44)
+        d.line((72, 88, 38, 142), fill=RED, width=22)
+        d.ellipse((50, 6, 142, 98), fill=GREYC, outline=INK, width=12)
+        d.line((62, 40, 126, 78), fill=GREYD, width=7)
+        d.line((76, 24, 136, 58), fill=GREYD, width=7)
+        d.line((104, 20, 68, 84), fill=GREYD, width=7)
+        d.line((124, 34, 90, 92), fill=GREYD, width=7)
+        d.ellipse((50, 6, 142, 98), outline=INK, width=12)
+
+    def p_dust(d):       # dust bunnies (she is a robot: she gets dusty, not muddy)
+        for (x0, y0, x1, y1) in ((14, 66, 78, 126), (56, 44, 132, 116), (92, 76, 148, 130)):
+            d.ellipse((x0, y0, x1, y1), fill=GREYC, outline=INK, width=9)
+        d.ellipse((30, 76, 126, 118), fill=GREYC)
+        d.line((30, 30, 30, 52), fill=GREYD, width=7)
+        d.line((19, 41, 41, 41), fill=GREYD, width=7)
+        d.line((126, 22, 126, 38), fill=GREYD, width=6)
+        d.line((118, 30, 134, 30), fill=GREYD, width=6)
+
+    for nm, fn in (("ic_target", p_target), ("ic_capsule", p_capsule), ("ic_blob", p_blob), ("ic_mail", p_mail), ("ic_live", p_live),
+                   ("ic_cake", p_cake), ("ic_shop", p_shop), ("ic_pad", p_pad), ("ic_chat", p_chat), ("ic_mic", p_mic)):
         icon(nm, fn)
+    icon("ic_dust", p_dust, 60)
 
     # ---- preview sheet
     z = 2

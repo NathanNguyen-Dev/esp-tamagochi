@@ -23,7 +23,6 @@ int sky_now() {
   if (h >= 17 && h < 19) return 1;
   return 2;
 }
-uint32_t sky_col(int s) { return s == 0 ? C_SKY : s == 1 ? C_SKY_DUSK : C_SKY_NIGHT; }
 
 static void nav_style() {
   for (int i = 0; i < 5; i++) {
@@ -41,10 +40,7 @@ void ui_goto(int t) {
   if (t == TILE_STATS) stats_refresh();
   if (t == TILE_SETTINGS) settings_refresh();
   if (t == TILE_STUDY) study_ui_refresh();
-  if (t == TILE_GARDEN) {
-    garden_refresh();
-    if (g_lastFans) garden_rain();
-  }
+  if (t == TILE_STUDIO) studio_enter();
 }
 
 static void nav_cb(lv_event_t *e) {
@@ -86,7 +82,7 @@ void ui_init() {
 
   stats_build(pages[TILE_STATS]);
   home_build(pages[TILE_HOME]);
-  garden_build(pages[TILE_GARDEN]);
+  studio_build(pages[TILE_STUDIO]);
   study_build(pages[TILE_STUDY]);
   settings_build(pages[TILE_SETTINGS]);
   ui_goto(TILE_HOME);
@@ -96,14 +92,14 @@ void ui_init() {
 
 void ui_refresh() {
   home_refresh();
-  garden_refresh();
+  studio_ui_refresh();
   study_ui_refresh();
   stats_refresh();
   settings_refresh();
 }
 
 static void handle_shake(uint32_t ms) {
-  if (ov_kind() == OV_SHAKE) return;  // the game consumes BOOT presses itself
+  if (ov_kind() == OV_GACHA) return;  // the game consumes BOOT presses itself
   if (cur != TILE_HOME || ov_kind() != OV_NONE || home_busy()) return;
   if (pet_asleep()) {
     P.lightsOff = 0;
@@ -142,23 +138,23 @@ void ui_tick() {
   uint32_t te = study_take_events();
   uint32_t pe = pet_take_events();
   if (te & TEV_FOCUS_DONE) { pendDone = true; hw_wake(); }
-  if ((te & TEV_BREAK_DONE) && cur != TILE_STUDY && ov_kind() == OV_NONE) { ui_goto(TILE_STUDY); hw_wake(); }
+  if ((te & TEV_BREAK_DONE) && cur != TILE_STUDY && cur != TILE_STUDIO && ov_kind() == OV_NONE) { ui_goto(TILE_STUDY); hw_wake(); }
   if (te & TEV_CHANGED) study_ui_refresh();
-  if (pe & PEV_MUD) sound_play(SND_MUD);
+  if (pe & PEV_DUST) sound_play(SND_DUST);
   if (pe & PEV_SICK) sound_play(SND_SICK);
-  if (pe & PEV_FARM) garden_refresh();
+  if (pe & (PEV_LIVE | PEV_SUPERCHAT | PEV_GOAL)) studio_ui_events(pe);
   if (pe & PEV_LEAVES) pendAlert = AL_LEAVES;
   else if ((pe & PEV_NEGLECT) && pendAlert < 0) pendAlert = AL_NEGLECT;
 
   OvKind k = ov_kind();
-  bool soft = k == OV_NONE || k == OV_CARE || k == OV_FEED || k == OV_GAMES || k == OV_PLANT || k == OV_MARKET ||
+  bool soft = k == OV_NONE || k == OV_CARE || k == OV_FEED || k == OV_GAMES || k == OV_GOLIVE || k == OV_SHOP ||
               k == OV_KITCHEN || k == OV_MSG;
   if (soft) {
     if (pendDone) {
       pendDone = false;
       if (T.state == T_DONE) {
         ov_close();
-        if (cur != TILE_STUDY) ui_goto(TILE_STUDY);
+        if (cur != TILE_STUDIO) ui_goto(TILE_STUDIO);   // the stream ends where it ran: in her room
         ov_open_done();
       }
     } else if (pendAlert >= 0 && !(pendAlert == AL_NEGLECT && P.neglectH < 12)) {
@@ -194,7 +190,7 @@ void ui_tick() {
   }
 
   if (cur == TILE_HOME) home_tick(ms);
-  if (cur == TILE_GARDEN) garden_tick(ms);
+  studio_ui_tick(ms);   // always: the go-live countdown and banners must not stall on another page
   if (cur == TILE_STUDY) study_ui_tick(ms);
   static uint32_t lastSet = 0;
   if (cur == TILE_SETTINGS && ov_kind() == OV_NONE && ms - lastSet > 5000) { lastSet = ms; settings_refresh(); }

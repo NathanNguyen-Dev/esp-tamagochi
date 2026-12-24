@@ -52,7 +52,10 @@ static void start_phase(uint8_t st, uint32_t secs) {
   changed();
 }
 
-void study_start_focus() { start_phase(T_FOCUS, study_focus_min() * 60); }
+void study_start_focus() {
+  studio_stream_begin();   // a focus session is her stream
+  start_phase(T_FOCUS, study_focus_min() * 60);
+}
 void study_start_break(bool lng) { start_phase(lng ? T_LONG : T_BREAK, (lng ? study_long_min() : study_break_min()) * 60); }
 
 void study_go_idle() {

@@ -1,6 +1,7 @@
 // Mini-games for the 320x240 touch screen, one per kind of stream she does: Aim trainer (tap targets), Karaoke (tap in
 // the green zone), Gacha (tap the machine or press BOOT: the CYD has no motion sensor), Blob Pop (tap groups of 3+).
-// The result card applies the rewards.
+// They play "inside her monitor": a dark navy backdrop with light text. The result card applies the rewards:
+// a good game is a clip that brings a few fans.
 #include "ui.h"
 #include "pet.h"
 #include "sound.h"
@@ -13,8 +14,8 @@ static bool ended = false;
 
 static lv_obj_t *game_scene(OvKind k, uint32_t barCol) {
   root = ov_begin(k, 255);
-  mk_rect(root, 0, 0, SCR_W, SCR_H, 0, C_SKY);
-  mk_rect(root, -60, 176, 440, 160, 140, C_HILL);
+  mk_rect(root, 0, 0, SCR_W, SCR_H, 0, C_NAVY);
+  mk_rect(root, 0, 182, SCR_W, SCR_H - 182, 0, C_NAVY2);   // the floor of the screen
   timeBar = mk_bar(root, 4, 4, SCR_W - 8, 8, barCol);
   lv_bar_set_value(timeBar, 100, LV_ANIM_OFF);
   score = 0;
@@ -64,7 +65,7 @@ static void target_hit(lv_event_t *e) {
 }
 
 static void aim_open() {
-  game_scene(OV_CATCH, C_RED);
+  game_scene(OV_AIM, C_RED);
   score_pill(&spr_ic_target, SCR_W / 2);
   for (int i = 0; i < 3; i++) {
     Target &t = tg[i];
@@ -121,7 +122,7 @@ static void aim_tick(uint32_t ms, float) {
 #define MET_X 30
 #define MET_W 260
 #define MET_Y 170
-static lv_obj_t *zone, *needle, *turnip, *pullPet, *pips[5];
+static lv_obj_t *zone, *needle, *noteImg, *pullPet, *pips[5];
 static float needleX = 0, needleV = 150;
 static int round_ = 0, zoneX = 0, zoneW = 44;
 static uint32_t pauseUntil = 0;
@@ -142,15 +143,15 @@ static void pull_tap(lv_event_t *) {
   g_bg_col(pips[round_], hit ? C_GREEN : C_RED);
   if (hit) {
     score++;
-    anim_hop(turnip, 16, 400, 1);
+    anim_hop(noteImg, 16, 400, 1);
     pet_img_pose(pullPet, PS_CHEER);
     for (int k = 0; k < 3; k++) {   // notes float up from her
       lv_obj_t *nt = mk_img(root, &spr_ic_note, 118 + k * 22, 96 - (k % 2) * 10);   // beside her head
       anim_float_fade(nt, 26, 700, k * 110, true);
     }
-    sound_play(SND_HARVEST);
+    sound_play(SND_PRIZE);
   } else {   // off-key
-    shake_obj(turnip, 6);
+    shake_obj(noteImg, 6);
     pet_img_pose(pullPet, PS_SAD);
     sound_play(SND_MISS);
   }
@@ -159,11 +160,11 @@ static void pull_tap(lv_event_t *) {
   pauseUntil = millis() + 900;
 }
 static void pull_open() {
-  game_scene(OV_PULL, C_GREEN);
+  game_scene(OV_KARAOKE, C_GREEN);
   score_pill(&spr_ic_note, SCR_W / 2);
-  mk_label(root, F_M14, C_INK, "Hit the note: tap on green!", SCR_W / 2, 56, 300);
+  mk_label(root, F_M14, C_PAPER, "Hit the note: tap on green!", SCR_W / 2, 56, 300);
   pullPet = mk_pet(root, PS_IDLE, 2, 80, 152);
-  turnip = mk_img(root, &spr_ic_note, 220, 112);   // the note to hit
+  noteImg = mk_img(root, &spr_ic_note, 220, 112);   // the note to hit
   lv_obj_t *met = mk_rect(root, MET_X, MET_Y, MET_W, 22, 11, C_PAPER3, 2);
   zone = mk_rect(met, 0, 0, zoneW, 18, 8, C_GREEN);
   needle = mk_rect(met, 0, -6, 8, 30, 4, C_RED, 2);
@@ -226,7 +227,7 @@ static void crank() {
 }
 static void crank_cb(lv_event_t *) { crank(); }
 static void gacha_open() {
-  game_scene(OV_SHAKE, C_PINK);
+  game_scene(OV_GACHA, C_PINK);
   lv_obj_t *ban = mk_rect(root, 8, 18, 150, 26, 13, C_YELLOW, 2);
   gBanner = lv_label_create(ban);
   lv_obj_set_style_text_font(gBanner, F_M12, 0);
@@ -248,11 +249,11 @@ static void gacha_open() {
   lv_obj_add_flag(gDome, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(body, crank_cb, LV_EVENT_PRESSED, NULL);
   lv_obj_add_event_cb(gDome, crank_cb, LV_EVENT_PRESSED, NULL);
-  mk_rect(root, 138, 208, 44, 16, 6, C_TRACK, 2);   // chute
+  mk_rect(root, 138, 208, 44, 16, 6, C_MUTE, 2);   // chute
   gCap = mk_circle(root, 28, C_BLUE, 160, 218, 2);
   show(gCap, false);
   for (int i = 0; i < CRANKS; i++) gPips[i] = mk_circle(root, 12, C_PAPER, 240 + (i % 3) * 20, 150 + (i / 3) * 20, 2);
-  mk_label(root, F_M12, C_INK, "cranks", 260, 190, 80);
+  mk_label(root, F_M12, C_PAPER, "cranks", 260, 190, 80);
   scoreLbl = nullptr;
   cranks = 0;
   gachaTier = -1;
@@ -339,14 +340,14 @@ static void pz_tap(lv_event_t *e) {
 }
 static void puzzle_open() {
   root = ov_begin(OV_PUZZLE, 255);
-  mk_rect(root, 0, 0, SCR_W, SCR_H, 0, C_PAPER);
+  mk_rect(root, 0, 0, SCR_W, SCR_H, 0, C_NAVY);
   timeBar = mk_bar(root, 4, 4, SCR_W - 8, 8, C_BLUE);
   score = 0;
   ended = false;
   gT0 = millis();
   gLen = 0;
   score_pill(&spr_ic_blob, 90);
-  pzMovesLbl = mk_label(root, F_M14, C_DIM, "", 230, 30, 150);
+  pzMovesLbl = mk_label(root, F_M14, C_PAPER, "", 230, 30, 150);
   pzMoves = PZ_MOVES;
   pzEndAt = 0;
   pz_shuffle();
@@ -385,9 +386,9 @@ void ov_games_tick(uint32_t ms) {
     if (el >= gLen && !(game == 2 && cranks >= CRANKS)) { finish_n(game == 2 ? -1 : max(0, score)); return; }
   }
   switch (ov_kind()) {
-    case OV_CATCH: aim_tick(ms, dt); break;
-    case OV_PULL: pull_tick(ms, dt); break;
-    case OV_SHAKE: gacha_tick(ms, dt); break;
+    case OV_AIM: aim_tick(ms, dt); break;
+    case OV_KARAOKE: pull_tick(ms, dt); break;
+    case OV_GACHA: gacha_tick(ms, dt); break;
     case OV_PUZZLE: puzzle_tick(ms, dt); break;
     default: break;
   }
@@ -406,7 +407,7 @@ static void done_cb(lv_event_t *) {
   sound_play(SND_TAP);
   ov_close();
   if (!resultWon) { home_action(ACT_SAD); return; }
-  if (resultPrize < IT_N) { g_lastHarvest = resultPrize; home_action(ACT_HARVEST); }   // she holds up the prize
+  if (resultPrize < IT_N) { g_lastPrize = resultPrize; home_action(ACT_PRIZE); }   // she holds up the prize
   else home_action(ACT_HAPPY);
 }
 
@@ -440,14 +441,16 @@ void ov_open_result(int g, int n) {
   }
   if (cnt <= 0) prize = IT_N;
   static const char *const GAME_NAME[4] = {"Aim", "Karaoke", "Gacha", "Blob Pop"};
-  pet_game_done(GAME_NAME[game], n, prize, cnt, dh, dc);
-  gachaItem = IT_N;
   resultWon = game == 2 ? n >= 0 : n > 0;
+  int fans = !resultWon ? 0 : rank == 0 ? 5 : rank == 1 ? 3 : 1;   // a good game is a clip that brings viewers
+  pet_game_done(GAME_NAME[game], max(n, 0), prize, cnt, dh, dc, fans);
+  gachaItem = IT_N;
   resultPrize = prize;
   lv_obj_t *r = ov_begin(OV_RESULT, 255);
   mk_rect(r, 0, 0, SCR_W, SCR_H, 0, C_YELLOW);
   lv_obj_t *c = mk_rect(r, 20, 10, 280, 220, 20, C_PAPER, 3);
-  lv_obj_t *pe = mk_pet(c, resultWon ? PS_CHEER : PS_SAD, 2, 140, 98);
+  // a weak round is no reason to cheer (a gacha capsule always is)
+  lv_obj_t *pe = mk_pet(c, !resultWon ? PS_SAD : (rank == 2 && game != 2) ? PS_IDLE : PS_CHEER, 2, 140, 98);
   if (prize < IT_N) pet_hold_add(pe, ITEMS[prize].spr, 32, 5);
   static const char *const TITLE[4][3] = {{"Headshot queen!", "Nice aim!", "Whiffed..."},
                                           {"Encore! Encore!", "Nice voice!", "A bit off-key..."},
@@ -455,19 +458,19 @@ void ov_open_result(int g, int n) {
                                           {"Big combo!", "Nice popping!", "Good try!"}};
   mk_label(c, F_M20, C_INK, game == 2 && n < 0 ? "Out of time..." : TITLE[game][rank], 137, 112, 260);
   mk_label(c, F_M14, C_DIM, sub, 137, 134, 260);
-  char b[16];
+  char b[24];
   lv_obj_t *row = mk_row(c, 4);
   lv_obj_align(row, LV_ALIGN_TOP_MID, 0, 146);
   if (prize < IT_N) {
     row_img(row, ITEMS[prize].spr);
-    snprintf(b, sizeof(b), "+%d  ", cnt);
+    snprintf(b, sizeof(b), "+%d ", cnt);
     row_lbl(row, F_M14, C_ORANGE, b);
   }
   row_img(row, &spr_ic_heart);
-  snprintf(b, sizeof(b), "+%d  ", dh);
+  snprintf(b, sizeof(b), "+%d fan%s ", fans, fans == 1 ? "" : "s");
   row_lbl(row, F_M14, C_PINK, b);
   row_img(row, &spr_ic_coin);
-  snprintf(b, sizeof(b), "+%d  ", dc);
+  snprintf(b, sizeof(b), "+%d ", dc);
   row_lbl(row, F_M14, C_COIN_TXT, b);
   row_img(row, &spr_ic_bolt);
   row_lbl(row, F_M14, C_DIM, "-10");

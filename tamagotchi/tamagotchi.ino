@@ -1,12 +1,12 @@
-// LUMBIT -- a study-buddy virtual pet for the Waveshare ESP32-S3-Touch-AMOLED-1.75
+// SIM'S STUDIO: a study-buddy virtual pet (Sim Chan, the streaming robot student) for the Waveshare ESP32-S3-Touch-AMOLED-1.75
 // (466x466 round AMOLED CO5300, CST9217 touch, QMI8658 IMU, PCF85063 RTC, AXP2101 PMU, ES8311 audio).
 // Design spec: ../DESIGN.md.  Build/flash: tools/devctl.py.
 //
 // Files: hw.*        board drivers, LVGL glue, sim clock
 //        sound.*     ES8311 beeps
-//        pet.*       game rules + persistence (Preferences "lumbit")
+//        pet.*       game rules + persistence (Preferences "tuffet": the name is part of the save)
 //        study.*     pomodoro state machine
-//        ui_*.cpp    tiles (home/study/stats/settings) and overlays (care/feed/play/hatch/evolve/alert/done)
+//        ui_*.cpp    tiles (stats/home/studio/timer/settings) and overlays (care/feed/games/go live/shop/kitchen/alerts)
 //        devcmd.*    QA serial commands (DESIGN.md section 8), devhook.* screenshots/taps
 
 #include <lvgl.h>

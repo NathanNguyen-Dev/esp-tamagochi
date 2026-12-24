@@ -1,4 +1,4 @@
-// TUFFET'S GARDEN -- a study-buddy virtual pet, ported to the ESP32-2432S028R "Cheap Yellow Display" (CYD):
+// SIM'S STUDIO -- a study-buddy virtual pet (Sim Chan and her stream studio), ported to the ESP32-2432S028R "Cheap Yellow Display" (CYD):
 // 2.8" 320x240 SPI LCD (ILI9341 / ST7789), XPT2046 resistive touch, ESP32-WROOM-32 (4 MB flash, no PSRAM).
 //
 // Board settings (Arduino IDE / arduino-cli): "ESP32 Dev Module", Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)".

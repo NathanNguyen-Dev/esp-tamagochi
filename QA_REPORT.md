@@ -807,3 +807,72 @@ command), sound, and anything on the CYD board.
 
 For the client to confirm: the Studio uses her night bedroom as its background, and the targets, gacha machine and
 blobs are drawn with plain shapes, not her artist's pixel art.
+
+## Round 4: live stream room, stream interactions, garden removal
+
+Firmware built from the working tree of 25 Dec 2026 (AMOLED 1,497,980 bytes, 47 %; CYD 1,713,375 bytes, 54 %).
+Tested on the round AMOLED board with touch, dev commands and about 350 screenshots: one independent QA pass
+(about 55 minutes of driving) and a regression pass after the fixes. The CYD build compiles but was not run on
+hardware.
+
+| Area | What was checked | Result |
+|---|---|---|
+| Every screen | all 27 `SCREEN` names render, no error, no crash | pass |
+| Rooms | Home keeps the living room (day, dusk) and the bedroom (night) at all times, also on air. The stream room is only on the Studio page: offline by day, lit and dimmed while on air | pass |
+| Go live | Go live button, four-way wheel (Study, Karaoke, Gaming, Free talk), 3-2-1 countdown, greeting, locked "Asleep" | pass after fix 4 |
+| On air | viewer count ramps, chat bubbles, tap her to read chat (+1 fan, 10 per stream), stream pose per type, BRB when paused | pass |
+| Superchats | banner and flash, tap within 8 s doubles, too late pays the base amount only | pass after fix 3 |
+| Stream end | summary card (peak viewers, quality, fans, coins, XP), party on the Studio page, break | pass |
+| Numbers | fans for all 12 type x quality cases, set bonus, fan goals 250 to 1000, raid +10 / +25, game fans 5/3/1/0, shop prices, recipes, burn rule | pass |
+| Raid | banner stays 5 s, shake or tap welcomes (+15 on top of +10), missed raid keeps +10 | pass after fix 1 (10 of 10 trials) |
+| Fan mail | five letters opened by tap, treats or coins, empty mailbox message | pass |
+| Shop and kitchen | buy, cook all four recipes, burnt beef clip, feed | pass after fix 5 |
+| Games | Aim by real taps; Karaoke, Gacha and Blob Pop by forced results; navy backdrop | pass |
+| Care | feed, polish, meds, sleep, wake, dusty and sick states, both forms, three skies | pass |
+| Garden removal | no garden, crop, decor, seed or sell screen, text or icon left on screen; old save migrates (veggies paid in coins, "Veggies sold +36 coins") | pass after fix 7 |
+| Persona wording | robot / conquer-humanity voice on Home, Studio, cards and alerts | pass after fix 8 |
+| Stability | idle heap flat at about 108 KB; 15.7 fps average, 132 ms worst frame | one watchdog reset, see below |
+
+Fixed in this round:
+
+1. **Raid banner vanished at once, about half the time.** The banner's start time could be a millisecond newer
+   than the tick's clock sample, so the unsigned age wrapped and the raid ended unwelcomed. Age is now compared
+   signed; the go-live countdown and the superchat flash got the same guard.
+2. **Five-minute streams were a coin farm.** A 5-minute stream could roll three superchats. Now one superchat
+   below 10 minutes, up to two below 25, up to three from 25 on.
+3. **A superchat could be thanked after the stream was stopped.** The banner stayed up offline and still paid
+   double. Thanks now need a stream on air and the banner goes with the stream.
+4. **Stream type lost.** Picking Karaoke and then pressing play on the Timer page during the countdown started a
+   Study stream. The picked type is now set when the countdown starts.
+5. **"Need 3 strawberries" was clipped** in the kitchen's Cook pill. The pill now grows with its text.
+6. **Sickness did not hurt the stream.** A glitching Sim still got "Great stream!". Sick now counts as lagging
+   ("Glitching on stream...").
+7. **Bath and plant leftovers.** The shine badge and "Need a polish!" used a water drop, Polish used soap bubbles:
+   both are sparkles now. The rename list was bunny-era (Biscuit, Pebble, Maple, ...): now Sim, Simchan, Clover,
+   Pixel, Robo, No.4, Hojo, Kyun.
+8. **Generic wording.** "I'm hungry..." -> "Fuel low... feed me!", "No thanks!" -> "Request denied!",
+   "Play with me?" -> "Play with me, human?", "Hehe, that tickles!" -> "Hehe, sensors tickle!",
+   "Ready to focus?" -> "Ready to go live?", "Something special is happening..." -> "Installing update v2.0...".
+9. **Smaller ones.** Stream summary survives a reboot. Study streams show their real XP on the card. Paused break
+   shows "BREAK • paused" and tapping her says "Break time~ back soon". Tapping her asleep says "Zzz...". Only one
+   first chat bubble. Viewer and fan counts use thousands separators everywhere. Banner text is dark on yellow.
+   "Welcome, raiders! +15 fans" matches what is added at that moment. A weak game round no longer cheers. The
+   shop footer refreshes when a superchat lands.
+
+Open:
+
+- **Watchdog reset, seen once.** During a scripted loop sending commands every 0.15 s the board stopped for 5 s
+  and restarted (`task_wdt`, no backtrace). The stream survived the restart. 57 repeats by the QA pass and 40 more
+  on the fixed build did not reproduce it, so the cause is unknown.
+- Lowest free heap dipped to about 61 KB once during the QA pass (idle is 108 KB). Not isolated; the screenshot
+  path is a suspect.
+- Cosmetic, left as is: chat bubbles and a long sub-line can touch the ON AIR sign; dust clouds on Home sit
+  partly behind the status chip; the feed list uses the shop backdrop; shop and kitchen show icons without names.
+
+Not covered: sound, the real accelerometer (shake was sent by dev command), a real-time 25-minute stream (the
+clock was sped up), battery power, power-off and deep sleep, the first-run and reset flow, and anything on the
+CYD board.
+
+For the client to confirm: the stream room, its props and the four stream poses were drawn in code in the
+artist's style, not by the artist; the stream types, fan goals (250 to 1,000,000), superchat amounts and chat
+lines are our proposals for her persona.

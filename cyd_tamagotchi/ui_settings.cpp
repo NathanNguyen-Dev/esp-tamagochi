@@ -190,7 +190,7 @@ void settings_build(lv_obj_t *t) {
     stepVal[i] = mk_stepper(r, step_cb, i << 1, (i << 1) | 1, 40);
     y += ROW_STEP;
   }
-  r = mk_row_card(y, &spr_ic_play, "Auto breaks");
+  r = mk_row_card(y, &spr_ic_timer, "Auto breaks");
   autoSw = mk_switch(r);
   y += ROW_STEP;
   r = mk_row_card(y, &spr_ic_heart, "Name");
@@ -204,7 +204,7 @@ void settings_build(lv_obj_t *t) {
   r = mk_row_card(y, &spr_ic_timer, "Minute");
   clockLbl2 = mk_stepper(r, clock_cb, 2, 3, 50);
   y += ROW_STEP;
-  r = mk_row_card(y, &spr_ic_cloud, "Sync time (WiFi)");
+  r = mk_row_card(y, &spr_g_reset, "Sync time (WiFi)");
   syncLbl = mk_label(r, F_M14, C_BLUE, "", ROW_W - 56, ROW_H / 2 - 2, 100);
   make_pressable(r);
   lv_obj_add_event_cb(r, sync_cb, LV_EVENT_CLICKED, NULL);

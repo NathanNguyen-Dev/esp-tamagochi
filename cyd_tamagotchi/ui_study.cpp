@@ -1,4 +1,4 @@
-// STUDY page (320x204): pomodoro ring + time on the left, the character + controls on the right.
+// STUDY page (320x204): the stream timer (pomodoro ring + time) on the left, the character + controls on the right.
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -132,8 +132,8 @@ void study_ui_refresh() {
   set_text(presetLbl, study_preset_label());
   if (idle && T.pending) snprintf(b, sizeof(b), "Tap play to start the break");
   else if (m == T_FOCUS || (m == T_PAUSED && T.pausedFrom == T_FOCUS))
-    snprintf(b, sizeof(b), "Stream %d of %d " BULLET " on air", T.done + 1, n);
-  else if (m == T_BREAK) snprintf(b, sizeof(b), "Stretch & drink water");
+    snprintf(b, sizeof(b), "%s " BULLET " %d of %d", studio_type_name(P.streamType), min(T.done + 1, n), n);
+  else if (m == T_BREAK) snprintf(b, sizeof(b), "Stretch & sip water");
   else if (m == T_LONG) snprintf(b, sizeof(b), "%d streams done!", n);
   else if (m == T_DONE) snprintf(b, sizeof(b), "Tap play for results");
   else b[0] = 0;
@@ -142,7 +142,8 @@ void study_ui_refresh() {
   set_text(todayLbl, b);
   // character
   uint8_t ps = PS_IDLE;
-  if (m == T_FOCUS) ps = PS_STUDY;
+  if (m == T_FOCUS) ps = stream_pose();
+  else if (m == T_DONE) ps = PS_PRIZE;
   else if (m == T_PAUSED) ps = PS_PAUSED;
   else if (m == T_BREAK) ps = PS_CHEW;   // snack break
   else if (m == T_LONG) ps = PS_SLEEP;

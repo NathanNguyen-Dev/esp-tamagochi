@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 
-// 111 sprites, 520520 bytes const flash. v3 storybook art drawn at final resolution.
+// 72 sprites, 199592 bytes const flash. v3 storybook art drawn at final resolution.
 // Pixel-art foods (ns=1, 24x24) are scaled up by whole pixels: spr_get(src, 3) -> 72x72, crisp.
 // Formats: LV_IMG_CF_INDEXED_8BIT (palette w/ alpha) or LV_IMG_CF_TRUE_COLOR_ALPHA (RGB565 LE + A8).
 //
@@ -17,39 +17,15 @@ extern "C" {
 // (LVGL can't transform it line-by-line); object-level style transform_zoom (layer) is fine.
 #define SPR_NATIVE 1
 #define SPRITES_NATIVE_RES 1   // ui_common.cpp art_scale() -> 1
-#define SPR_COUNT 111
+#define SPR_COUNT 72
 #define SPR_CACHE_MAX 384
 
-// ---- crop
-extern const lv_img_dsc_t spr_crop_seeded;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_carrot_1;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_turnip_1;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_strawberry_1;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_pumpkin_1;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_carrot_2;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_carrot_3;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_turnip_2;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_turnip_3;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_strawberry_2;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_strawberry_3;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_pumpkin_2;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_pumpkin_3;  // 84x84 ns=3
-extern const lv_img_dsc_t spr_crop_wilt;  // 84x84 ns=3
-
 // ---- item
-extern const lv_img_dsc_t spr_it_carrot;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_turnip;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_strawberry;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_pumpkin;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_apple;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_soup;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_salad;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_pie;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_jam;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_seed_carrot;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_seed_turnip;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_seed_strawberry;  // 60x60 ns=3
-extern const lv_img_dsc_t spr_it_seed_pumpkin;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_it_cupcake;  // 24x24 ns=1
 extern const lv_img_dsc_t spr_it_berrycup;  // 24x24 ns=1
 extern const lv_img_dsc_t spr_it_roll;  // 24x24 ns=1
@@ -58,18 +34,15 @@ extern const lv_img_dsc_t spr_it_bluecake;  // 24x24 ns=1
 extern const lv_img_dsc_t spr_it_tiramisu;  // 24x24 ns=1
 extern const lv_img_dsc_t spr_it_beef;  // 24x24 ns=1
 extern const lv_img_dsc_t spr_it_clover;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_rawbeef;  // 24x24 ns=1
+extern const lv_img_dsc_t spr_it_steak;  // 24x24 ns=1
 
 // ---- icon
 extern const lv_img_dsc_t spr_ic_feed;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_play;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_bath;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_sleep;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_ic_med;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_kitchen;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_market;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_garden;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_water;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_seeds;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_study;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_timer;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_stats;  // 40x40 ns=2
@@ -77,28 +50,29 @@ extern const lv_img_dsc_t spr_ic_settings;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_heart;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_heart_empty;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_coin;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_food;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_bolt;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_drop;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_sick;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_warn;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_mud;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_ic_lock;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_sun;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_cloud;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_rain;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_sparkle;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_star;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_zzz;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_flame;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_trophy;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_note;  // 40x40 ns=2
-extern const lv_img_dsc_t spr_ic_hat;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_target;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_capsule;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_blob;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_mail;  // 40x40 ns=2
 extern const lv_img_dsc_t spr_ic_live;  // 40x40 ns=2
+extern const lv_img_dsc_t spr_ic_cake;  // 40x40 ns=2
+extern const lv_img_dsc_t spr_ic_shop;  // 40x40 ns=2
+extern const lv_img_dsc_t spr_ic_pad;  // 40x40 ns=2
+extern const lv_img_dsc_t spr_ic_chat;  // 40x40 ns=2
+extern const lv_img_dsc_t spr_ic_mic;  // 40x40 ns=2
+extern const lv_img_dsc_t spr_ic_dust;  // 60x60 ns=3
 extern const lv_img_dsc_t spr_g_back;  // 32x32 ns=2
 extern const lv_img_dsc_t spr_g_check;  // 32x32 ns=2
 extern const lv_img_dsc_t spr_g_close;  // 32x32 ns=2
@@ -110,24 +84,7 @@ extern const lv_img_dsc_t spr_g_play;  // 48x48 ns=3
 extern const lv_img_dsc_t spr_g_reset;  // 32x32 ns=2
 extern const lv_img_dsc_t spr_g_skip;  // 32x32 ns=2
 
-// ---- decor
-extern const lv_img_dsc_t spr_dc_sunflower;  // 64x64 ns=2
-extern const lv_img_dsc_t spr_dc_fence;  // 64x64 ns=2
-extern const lv_img_dsc_t spr_dc_scarecrow;  // 64x64 ns=2
-extern const lv_img_dsc_t spr_dc_birdhouse;  // 64x64 ns=2
-extern const lv_img_dsc_t spr_dc_gnome_pot;  // 64x64 ns=2
-extern const lv_img_dsc_t spr_dc_lamp;  // 64x64 ns=2
-
 // ---- game
-extern const lv_img_dsc_t spr_gm_basket;  // 120x72 ns=3
-extern const lv_img_dsc_t spr_gm_bug;  // 32x32 ns=2
-extern const lv_img_dsc_t spr_gm_tree;  // 192x192 ns=3
-extern const lv_img_dsc_t spr_gm_tree_shake;  // 192x192 ns=3
-extern const lv_img_dsc_t spr_gm_turnip_pull_0;  // 128x128 ns=4
-extern const lv_img_dsc_t spr_gm_turnip_pull_1;  // 128x128 ns=4
-extern const lv_img_dsc_t spr_gm_sun_big;  // 64x64 ns=2
-extern const lv_img_dsc_t spr_gm_cloud_big;  // 80x40 ns=2
-extern const lv_img_dsc_t spr_gm_raindrop;  // 16x24 ns=2
 extern const lv_img_dsc_t spr_gm_pot_big;  // 96x96 ns=3
 
 // ---- digit

@@ -155,8 +155,8 @@ void pix_pet_auto(lv_obj_t *o, uint8_t anim, int night) {
 }
 
 // ------------------------------------------------------------------ rooms
-lv_img_dsc_t *pix_room_img(bool night, int scale, int w, int h, int top) {
-  const uint16_t *src = night ? pix_bg_bedroom : pix_bg_living;
+lv_img_dsc_t *pix_room_img(int room, int scale, int w, int h, int top) {
+  const uint16_t *src = pix_bg[(room >= 0 && room < PIX_ROOM_N) ? room : 0];
   uint16_t *out = (uint16_t *)pix_alloc((size_t)w * h * 2);
   lv_img_dsc_t *d = (lv_img_dsc_t *)pix_alloc(sizeof(lv_img_dsc_t));
   if (!out || !d) { if (out) heap_caps_free(out); if (d) heap_caps_free(d); return nullptr; }

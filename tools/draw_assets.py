@@ -23,8 +23,17 @@ def _crop_wrap(fn):
     return g
 
 
+# The garden is gone (the pet is a streamer now): its crops, decor, seeds, produce and garden-game props are no
+# longer drawn. Their drawing functions below are kept only so the shared helpers they use stay exercised.
+RETIRED = ("crop_", "dc_", "it_seed_", "gm_basket", "gm_bug", "gm_tree", "gm_turnip", "gm_sun_big", "gm_cloud_big",
+           "gm_raindrop", "it_carrot", "it_turnip", "it_pumpkin", "it_soup", "ic_garden", "ic_water", "ic_seeds",
+           "ic_rain", "ic_cloud", "ic_hat", "ic_mud", "ic_market", "ic_play", "ic_food")
+
+
 def asset(group, name, w, h, ns, lw):
     def deco(fn):
+        if name.startswith(RETIRED):
+            return fn
         if group == "crop":
             REG.append((group, name, CROP_PX, CROP_PX, ns, lw, _crop_wrap(fn)))
         else:

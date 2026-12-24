@@ -1,4 +1,4 @@
-// Dev / QA serial commands (DESIGN.md section 8, v2). Registered with devhook_set_app_handler().
+// Dev / QA serial commands (DESIGN.md section 8). Registered with devhook_set_app_handler().
 #include "devcmd.h"
 #include "diag.h"
 #include "power.h"
@@ -30,50 +30,33 @@ static int item_of(const String &s) {
   for (int i = 0; i < IT_N; i++) if (s == ITEMS[i].key) return i;
   return -1;
 }
-static int crop_of(const String &s) {
-  for (int i = 0; i < CR_N; i++) if (s == CROPS[i].key) return i;
+static int stream_of(const String &s) {
+  static const char *k[ST_N] = {"study", "karaoke", "gaming", "talk"};
+  for (int i = 0; i < ST_N; i++) if (s == k[i]) return i;
   return -1;
-}
-static int decor_of(const String &s) {
-  for (int i = 0; i < DC_N; i++) if (s == DECORS[i].key) return i;
-  return -1;
-}
-// "all" -> -1, number -> plot, else -2
-static int plot_of(const String &s) {
-  if (s == "all") return -1;
-  if (!s.length() || !isdigit(s[0])) return -2;
-  int p = s.toInt();
-  return (p >= 0 && p < 6) ? p : -2;
 }
 
 static void dump_state() {
-  static const char *ps[] = {"empty", "growing", "thirsty", "ripe", "wilted", "locked"};
   Serial.printf(
       "{\"stage\":%d,\"form\":\"%s\",\"name\":\"%s\",\"hunger\":%.1f,\"happy\":%.1f,\"energy\":%.1f,\"hygiene\":%.1f,"
       "\"weight\":%.0f,\"xp\":%lu,\"level\":%d,\"coins\":%u,\"care\":%.1f,\"sick\":%d,\"asleep\":%d,\"lights_off\":%d,"
-      "\"mud\":%d,\"age_h\":%.2f,\"neglect_h\":%.2f,",
-      P.form, P.form ? "bun" : "kit", P.name, P.hunger, P.happy, P.energy, P.hygiene, P.weight, (unsigned long)P.xp,
+      "\"dust\":%d,\"age_h\":%.2f,\"neglect_h\":%.2f,",
+      P.form, P.form ? "v2" : "v1", P.name, P.hunger, P.happy, P.energy, P.hygiene, P.weight, (unsigned long)P.xp,
       pet_level(), P.coins, P.care, P.sick, pet_asleep(), P.lightsOff, P.mess, pet_age_h(), P.neglectH);
-  Serial.print("\"plots\":[");
-  for (int i = 0; i < 6; i++) {
-    const Plot &p = P.plots[i];
-    Serial.printf("%s{\"c\":\"%s\",\"s\":%d,\"w\":%d,\"p\":%.2f,\"st\":\"%s\"}", i ? "," : "",
-                  p.crop == CR_NONE ? "none" : CROPS[p.crop].key, p.crop == CR_NONE ? -1 : farm_stage(i),
-                  p.crop != CR_NONE && now_s() < p.wateredUntil, farm_progress(i), ps[farm_state(i)]);
-  }
-  Serial.print("],\"pantry\":{");
+  Serial.print("\"pantry\":{");
   for (int i = 0; i < IT_N; i++) Serial.printf("%s\"%s\":%u", i ? "," : "", ITEMS[i].key, PANTRY[i]);
-  Serial.print("},\"seeds\":{");
-  for (int i = 0; i < CR_N; i++) Serial.printf("%s\"%s\":%u", i ? "," : "", CROPS[i].key, P.seeds[i]);
-  Serial.printf("},\"decor\":%u,\"slotL\":%d,\"slotR\":%d,\"unlocked\":%d,", P.decorOwned,
-                P.slotL == DC_NONE ? -1 : P.slotL, P.slotR == DC_NONE ? -1 : P.slotR, farm_unlocked());
+  static const char *sk[ST_N] = {"study", "karaoke", "gaming", "talk"};
+  Serial.printf("},\"live\":%d,\"stream\":\"%s\",\"viewers\":%d,\"peak\":%u,\"quality\":%d,\"superchats\":%lu,\"sc_coins\":%lu,"
+                "\"sc_stream\":%u,\"sc_done\":%u,\"chat_fans\":%u,\"raid\":%u,",
+                study_focus_running(), sk[P.streamType < ST_N ? P.streamType : 0], studio_viewers(), P.peak, studio_quality(),
+                (unsigned long)P.superchats, (unsigned long)P.scCoins, P.lastScCoins, P.scDone, P.chatFans, P.raid);
   Serial.printf(
       "\"timer\":\"%s\",\"remain\":%lu,\"session\":%d,\"done_in_set\":%d,\"preset\":%d,\"today_min\":%u,\"sessions\":%lu,"
       "\"today_sessions\":%u,\"streak\":%u,\"best_streak\":%u,\"fans\":%lu,\"mail\":%d,\"dishes\":%lu,\"times_sick\":%u,"
       "\"fast\":%lu,\"clock\":\"%02d:%02d\",\"sky\":%d,\"bright\":%d,\"sound\":%d,\"sound_hw\":%d,\"screen\":\"%s\","
       "\"tile\":%d,\"last_reset\":\"%s\",\"crashes\":%lu,\"heap\":%u,\"psram\":%u,\"uptime_s\":%lu}\n",
       timer_key(T.state), (unsigned long)study_remain_s(), T.done + 1, T.done, S.preset, P.todayMin,
-      (unsigned long)P.sessions, P.todaySessions, P.streak, P.bestStreak, (unsigned long)P.harvested, P.pendingRain,
+      (unsigned long)P.sessions, P.todaySessions, P.streak, P.bestStreak, (unsigned long)P.fans, P.mail,
       (unsigned long)P.dishesCooked, P.timesSick, (unsigned long)hw_fast(), hw_hour(now_s()), hw_minute(now_s()),
       sky_now(), S.bright, S.sound, sound_ok(), ui_screen_name(), ui_tile(), diag_reset_reason(),
       (unsigned long)diag_crashes(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
@@ -86,29 +69,23 @@ static void go_home() {
 }
 
 static bool screen_cmd(const String &a1) {
-  static const char *tiles[] = {"stats", "home", "garden", "study", "settings"};
+  static const char *tiles[] = {"stats", "home", "studio", "study", "settings"};
   for (int i = 0; i < 5; i++)
     if (a1 == tiles[i]) { if (ov_kind() != OV_NONE) ov_close(); ui_goto(i, false); return true; }
   if (a1 == "care") { go_home(); ov_open_care(); }
   else if (a1 == "feed") { go_home(); ov_open_feed(); }
   else if (a1 == "games") { go_home(); ov_open_games(); }
-  else if (a1 == "plant") {
-    ui_goto(TILE_GARDEN, false);
-    int p = 0;
-    for (int i = 0; i < farm_unlocked(); i++) if (P.plots[i].crop == CR_NONE) { p = i; break; }
-    ov_open_plant(p);
-  }
-  else if (a1 == "market") { ui_goto(TILE_GARDEN, false); ov_open_market(false); }
-  else if (a1 == "buy") { ui_goto(TILE_GARDEN, false); ov_open_market(true); }
+  else if (a1 == "golive") { if (ov_kind() != OV_NONE) ov_close(); ui_goto(TILE_STUDIO, false); ov_open_golive(); }
+  else if (a1 == "shop" || a1 == "market" || a1 == "buy") { ui_goto(TILE_STUDIO, false); ov_open_shop(); }
   else if (a1 == "kitchen") { go_home(); ov_open_kitchen(); }
-  else if (a1 == "cooking") { go_home(); ov_open_cooking(0); }
+  else if (a1 == "cooking") { go_home(); ov_open_cooking(0, false); }
+  else if (a1 == "burnt") { go_home(); ov_open_cooking(RECIPE_BEEF, true); }
   else if (a1 == "catch" || a1 == "aim") ov_open_game(0);
   else if (a1 == "pull" || a1 == "karaoke") ov_open_game(1);
   else if (a1 == "shake" || a1 == "gacha") ov_open_game(2);
   else if (a1 == "puzzle") ov_open_game(3);
-  else if (a1 == "studio") { if (ov_kind() != OV_NONE) ov_close(); ui_goto(TILE_GARDEN, false); }
   else if (a1 == "result") { go_home(); ov_open_result(0, 12, false); }
-  else if (a1 == "done") { ui_goto(TILE_STUDY, false); ov_open_done(true); }
+  else if (a1 == "done") { ui_goto(TILE_STUDIO, false); ov_open_done(true); }
   else if (a1 == "growup") { go_home(); ov_open_growup(false); }
   else if (a1 == "alert") { go_home(); ov_open_alert(AL_NEGLECT); }
   else if (a1 == "leaves") { go_home(); ov_open_alert(AL_LEAVES); }
@@ -116,7 +93,7 @@ static bool screen_cmd(const String &a1) {
   else if (a1 == "goodnight") ov_open_goodnight(false);   // the card only: nothing powers down
   else if (a1 == "reset") { ui_goto(TILE_SETTINGS, false); ov_open_alert(AL_RESET); }
   else if (a1 == "skip") { ui_goto(TILE_STUDY, false); ov_open_alert(AL_SKIP); }
-  else if (a1 == "rain") { if (ov_kind() != OV_NONE) ov_close(); ui_goto(TILE_GARDEN, false); garden_rain(); }
+  else if (a1 == "party") { if (ov_kind() != OV_NONE) ov_close(); ui_goto(TILE_STUDIO, false); studio_party(); }
   else return false;
   return true;
 }
@@ -171,9 +148,9 @@ bool devcmd_handle(const String &raw) {
     else if (a1 == "streak") { P.streak = max(0, (int)v); if (P.streak > P.bestStreak) P.bestStreak = P.streak; }
     else if (a1 == "today_min") P.todayMin = max(0, (int)v);
     else if (a1 == "sessions") P.sessions = max(0, (int)v);
-    else if (a1 == "mud") P.mess = constrain((int)v, 0, 3);
-    else if (a1 == "fans") P.harvested = max(0, (int)v);
-    else if (a1 == "gifts" || a1 == "mail") P.pendingRain = constrain((int)v, 0, 9);
+    else if (a1 == "dust" || a1 == "mud") P.mess = constrain((int)v, 0, 3);
+    else if (a1 == "fans") P.fans = max(0, (int)v);
+    else if (a1 == "gifts" || a1 == "mail") P.mail = constrain((int)v, 0, 9);
     else return err("stat?");
     store_save();
     ui_refresh();
@@ -188,23 +165,23 @@ bool devcmd_handle(const String &raw) {
     if (ov_kind() == OV_GROWUP) ov_close();
     store_save();
     ui_refresh();
-    ok("%s", P.form ? "bun" : "kit");
+    ok("%s", P.form ? "v2" : "v1");
     return true;
   }
 
   if (cmd == "EVOLVE" || cmd == "GROWUP") {
     go_home();
-    ov_open_growup(P.form == F_KIT);
+    ov_open_growup(P.form == F_V1);
     ok("growup");
     return true;
   }
 
   if (cmd == "POSE") {
-    static const char *names[] = {"idle", "blink", "happy", "sad", "sleep", "eat", "study", "sick", "water", "harvest", "cook",
-                                  "hi", "angry", "love", "tired", "sulk", "rude", "cheer", "chew"};
-    static const uint8_t poses[] = {PS_IDLE, PS_BLINK, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_WATER, PS_HARVEST,
-                                    PS_COOK, PS_HI, PS_ANGRY, PS_LOVE, PS_TIRED, PS_SULK, PS_RUDE, PS_CHEER, PS_EAT_SLOW};
-    for (int i = 0; i < 19; i++)
+    static const char *names[] = {"idle", "blink", "happy", "sad", "sleep", "eat", "study", "sick", "sing", "prize", "cook",
+                                  "hi", "angry", "love", "tired", "sulk", "rude", "cheer", "chew", "game", "talk"};
+    static const uint8_t poses[] = {PS_IDLE, PS_BLINK, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_SING, PS_PRIZE,
+                                    PS_COOK, PS_HI, PS_ANGRY, PS_LOVE, PS_TIRED, PS_SULK, PS_RUDE, PS_CHEER, PS_EAT_SLOW, PS_GAME, PS_TALK};
+    for (int i = 0; i < 21; i++)
       if (a1 == names[i]) { g_forcePose = poses[i]; g_forceUntil = millis() + 10000; ok("%s", names[i]); return true; }
     if (a1 == "none" || a1 == "off") { g_forcePose = -1; ok("none"); return true; }
     return err("pose?");
@@ -212,8 +189,8 @@ bool devcmd_handle(const String &raw) {
 
   if (cmd == "ANIM") {
     go_home();
-    if (a1 == "eat") home_action(ACT_EAT, IT_SOUP);
-    else if (a1 == "bath" || a1 == "clean") home_action(ACT_BATH);
+    if (a1 == "eat") home_action(ACT_EAT, IT_CUPCAKE);
+    else if (a1 == "bath" || a1 == "clean") home_action(ACT_POLISH);
     else if (a1 == "med") home_action(ACT_MED, 2);
     else if (a1 == "pet") home_action(ACT_PET);
     else if (a1 == "refuse") home_action(ACT_REFUSE);
@@ -222,29 +199,28 @@ bool devcmd_handle(const String &raw) {
     else if (a1 == "angry") home_action(ACT_ANGRY, 1);
     else if (a1 == "rude") home_action(ACT_RUDE, 1);
     else if (a1 == "sad") home_action(ACT_SAD);
-    else if (a1 == "water") home_action(ACT_WATER, 1);
-    else if (a1 == "harvest") home_action(ACT_HARVEST, 1);
+    else if (a1 == "prize" || a1 == "harvest") home_action(ACT_PRIZE, 1);
     else if (a1 == "cook") home_action(ACT_COOK);
     else return err("anim?");
     ok("%s", a1.c_str());
     return true;
   }
 
-  if (cmd == "MUD" || cmd == "POOP") {
+  if (cmd == "DUST" || cmd == "MUD") {
     int n = arg.length() ? arg.toInt() : 1;
     n = constrain(n, 1, 3);
-    for (int i = 0; i < n; i++) pet_add_mud();
+    for (int i = 0; i < n; i++) pet_add_dust();
     store_save();
     ui_refresh();
-    ok("mud=%d", P.mess);
+    ok("dust=%d", P.mess);
     return true;
   }
 
-  if (cmd == "BATH" || cmd == "CLEAN") {
+  if (cmd == "POLISH" || cmd == "BATH" || cmd == "CLEAN") {
     go_home();
-    home_action(ACT_BATH);
-    pet_bath();
-    ok("bath");
+    home_action(ACT_POLISH);
+    pet_polish();
+    ok("polish");
     return true;
   }
 
@@ -278,70 +254,46 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
 
-  // ---------------------------------------------------------------- farm
-  if (cmd == "PLANT") {
-    int p = plot_of(a1), cr = crop_of(a2);
-    if (p < 0 || cr < 0) return err("PLANT <0-5> <carrot|turnip|strawberry|pumpkin>");
-    farm_plant(p, (Crop)cr, true);
-    garden_refresh();
-    ok("plot %d %s", p, CROPS[cr].key);
+  // ---------------------------------------------------------------- stream studio
+  if (cmd == "STREAM") {   // STREAM <study|karaoke|gaming|talk> [now]: go live from the Studio (3-2-1, or at once with "now")
+    int t = stream_of(a1);
+    if (t < 0) return err("study|karaoke|gaming|talk [now]");
+    if (study_phase_active()) return err("timer is running");
+    if (ov_kind() != OV_NONE) ov_close();
+    ui_goto(TILE_STUDIO, false);
+    if (a2 == "now") { studio_set_next_type(t); study_start_focus(); study_ui_refresh(); }
+    else studio_go_live(t);
+    ok("stream %s", a1.c_str());
     return true;
   }
-  if (cmd == "GROW") {
-    int p = plot_of(a1);
-    if (p == -2) return err("GROW <plot|all> <0-3|wilt|ripe>");
-    int st = a2 == "wilt" ? 4 : a2 == "ripe" ? 3 : a2.toInt();
-    if (st < 0 || st > 4) return err("stage");
-    farm_set_stage(p, st);
-    store_save();
-    garden_refresh();
-    ok("grow %s %d", a1.c_str(), st);
+  if (cmd == "SUPERCHAT") {
+    if (!study_focus_running()) return err("not live");
+    studio_dev_superchat();
+    ok("superchat +%d", g_lastSuperchat);
     return true;
   }
-  if (cmd == "GROWMIN") {
-    int p = plot_of(a1);
-    if (p == -2) return err("GROWMIN <plot|all> <min>");
-    farm_grow_min(p, a2.toFloat());
-    store_save();
-    garden_refresh();
-    ok("growmin %s %s", a1.c_str(), a2.c_str());
+  if (cmd == "THANKS") {   // answer the newest superchat as a tap would
+    ok("%s", studio_superchat_thanks() ? "doubled" : "too late");
+    ui_refresh();
     return true;
   }
-  if (cmd == "WATER" || cmd == "DRY") {
-    int p = plot_of(a1.length() ? a1 : String("all"));
-    if (p == -2) return err("<plot|all>");
-    if (cmd == "WATER") farm_water(p);
-    else farm_dry(p);
-    store_save();
-    garden_refresh();
-    ok("%s %s", cmd.c_str(), a1.c_str());
+  if (cmd == "RAID") {   // RAID: raiders arrive | RAID welcome | RAID miss
+    if (a1 == "welcome") { ok("%s", studio_raid_welcome() ? "welcomed" : "no raid"); ui_refresh(); return true; }
+    if (a1 == "miss") { studio_raid_dismiss(); ui_refresh(); ok("dismissed"); return true; }
+    studio_dev_raid();
+    if (ov_kind() != OV_NONE) ov_close();
+    ui_goto(TILE_STUDIO, false);
+    ok("raid=%d", P.raid);
     return true;
   }
-  if (cmd == "HARVEST") {
-    int p = plot_of(a1.length() ? a1 : String("all"));
-    if (p == -2) return err("<plot|all>");
-    int n = p < 0 ? farm_harvest_all() : farm_harvest(p, nullptr);
-    store_save();
-    garden_refresh();
-    ok("harvested %d", n);
+  if (cmd == "CHAT") {   // read chat as a tap on her would
+    ok("%s chat_fans=%u", studio_read_chat() ? "+1 fan" : "no fan", P.chatFans);
+    ui_refresh();
     return true;
   }
-  if (cmd == "CLEARPLOT") {
-    int p = plot_of(a1.length() ? a1 : String("all"));
-    if (p == -2) return err("<plot|all>");
-    farm_clear(p);
-    store_save();
-    garden_refresh();
-    ok("cleared");
-    return true;
-  }
-  if (cmd == "UNLOCK") {
-    int n = (a1 == "plots" ? a2 : a1).toInt();
-    if (n < 4 || n > 6) return err("4-6");
-    P.plotsUnlocked = n;
-    store_save();
-    garden_refresh();
-    ok("unlocked %d", n);
+  if (cmd == "BURN") {   // BURN 0|1|auto: the next fried beef never / always burns, or back to chance
+    g_forceBurn = a1 == "auto" ? -1 : (a1.toInt() ? 1 : 0);
+    ok("burn=%d", g_forceBurn);
     return true;
   }
   if (cmd == "PANTRY") {
@@ -351,14 +303,6 @@ bool devcmd_handle(const String &raw) {
     store_save();
     ui_refresh();
     ok("%s=%u", ITEMS[it].key, PANTRY[it]);
-    return true;
-  }
-  if (cmd == "SEEDS") {
-    int cr = crop_of(a1);
-    if (cr < 0) return err("crop?");
-    P.seeds[cr] = constrain(a2.toInt(), 0, 999);
-    store_save();
-    ok("%s seeds=%u", CROPS[cr].key, P.seeds[cr]);
     return true;
   }
   if (cmd == "COINS") {
@@ -385,42 +329,26 @@ bool devcmd_handle(const String &raw) {
     ok("level=%d", pet_level());
     return true;
   }
-  if (cmd == "DECOR") {
-    int d = decor_of(a1);
-    if (d < 0) return err("sunflower|fence|scarecrow|birdhouse|gnome_pot|lamp");
-    if (a2 == "none") {
-      P.decorOwned &= ~(1 << d);
-      if (P.slotL == d) P.slotL = DC_NONE;
-      if (P.slotR == d) P.slotR = DC_NONE;
-    } else {
-      P.decorOwned |= 1 << d;
-      if (a2 == "l") farm_place_decor((Decor)d, 0);
-      else if (a2 == "r") farm_place_decor((Decor)d, 1);
-    }
-    store_save();
-    ui_refresh();
-    ok("decor %s %s", DECORS[d].key, a2.c_str());
-    return true;
-  }
-  if (cmd == "COOK") {
-    static const char *rk[4] = {"soup", "salad", "pie", "jam"};
+  if (cmd == "COOK") {   // COOK <jam|salad|pie|beef>: cook for free and show the result
+    static const char *rk[RECIPE_N] = {"jam", "salad", "pie", "beef"};
     int r = -1;
-    for (int i = 0; i < 4; i++) if (a1 == rk[i]) r = i;
-    if (r < 0) return err("soup|salad|pie|jam");
-    farm_cook(r, true);
+    for (int i = 0; i < RECIPE_N; i++) if (a1 == rk[i]) r = i;
+    if (r < 0) return err("jam|salad|pie|beef");
+    bool burnt = false;
+    kitchen_cook(r, true, &burnt);
     if (ov_kind() != OV_NONE) ov_close();
     ui_goto(TILE_HOME, false);
-    ov_open_cooking(r);
-    ok("cooked %s", rk[r]);
+    ov_open_cooking(r, burnt);
+    ui_refresh();
+    ok("cooked %s%s", rk[r], burnt ? " (burnt)" : "");
     return true;
   }
-  if (cmd == "SELL") {
+  if (cmd == "BUY") {
     int it = item_of(a1);
     if (it < 0) return err("item?");
-    int n = a2.length() ? a2.toInt() : 1;
-    int c2 = farm_sell((Item)it, n);
+    bool done = shop_buy((Item)it);
     ui_refresh();
-    ok("+%d coins", c2);
+    ok("%s coins=%u", done ? "bought" : "not bought", P.coins);
     return true;
   }
   if (cmd == "GAME") {
@@ -429,14 +357,14 @@ bool devcmd_handle(const String &raw) {
       // legacy: GAME start|end [score]
       if (a1 == "start") { ov_open_game(0); ok("catch"); return true; }
       if (a1 == "end") { ov_game_end_now(a2.length() ? a2.toInt() : -1); ok("result"); return true; }
-      return err("GAME <catch|pull|shake> [start|end <score>]");
+      return err("GAME <aim|karaoke|gacha|puzzle> [end <score>]");
     }
     String verb = a2, sc = "";
     int sp3 = a2.indexOf(' ');
     if (sp3 >= 0) { verb = a2.substring(0, sp3); sc = a2.substring(sp3 + 1); sc.trim(); }
     if (verb == "end") {
       OvKind k = ov_kind();
-      bool sameRunning = (g == 0 && k == OV_CATCH) || (g == 1 && k == OV_PULL) || (g == 2 && k == OV_SHAKE) || (g == 3 && k == OV_PUZZLE);
+      bool sameRunning = (g == 0 && k == OV_AIM) || (g == 1 && k == OV_KARAOKE) || (g == 2 && k == OV_GACHA) || (g == 3 && k == OV_PUZZLE);
       if (sameRunning) ov_game_end_now(sc.length() ? sc.toInt() : -1);
       else ov_open_result(g, sc.length() ? sc.toInt() : 0, true);
       ok("result");
@@ -452,11 +380,11 @@ bool devcmd_handle(const String &raw) {
     ok("shake");
     return true;
   }
-  if (cmd == "RAIN") {
+  if (cmd == "PARTY") {
     if (ov_kind() != OV_NONE) ov_close();
-    ui_goto(TILE_GARDEN, false);
-    garden_rain();
-    ok("rain");
+    ui_goto(TILE_STUDIO, false);
+    studio_party();
+    ok("party");
     return true;
   }
   if (cmd == "SKY") {
@@ -570,7 +498,7 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
   if (cmd == "TOUCHLOG") { hw_touch_log(a1.toInt() != 0); ok("touchlog=%d", a1.toInt() != 0); return true; }
-  if (cmd == "HOMEHIDE") {  // HOMEHIDE <mask>: 1 arcs 2 badges 4 pet 8 clouds/decor 16 clock/pill 32 care/chip 64 scene 128 shadow
+  if (cmd == "HOMEHIDE") {  // HOMEHIDE <mask>: 1 arcs 2 badges 4 pet 8 (unused) 16 clock/pill 32 care/chip 64 scene 128 shadow
     extern void home_debug_hide(int);
     home_debug_hide(a1.toInt());
     ui_goto(TILE_HOME, false);
@@ -640,6 +568,7 @@ bool devcmd_handle(const String &raw) {
   if (cmd == "PERF") { char b[200]; hw_perf(b, sizeof(b)); ok("%s", b); return true; }
   if (cmd == "SAVE") {
     if (a1 == "v2") { store_dev_save_v2(); ok("saved in v2 layout"); return true; }   // then LOAD runs the upgrade
+    if (a1 == "garden") { store_dev_save_garden(); ok("saved as a garden-era save"); return true; }   // then LOAD migrates it
     store_save(); store_save_settings(); ok("saved"); return true;
   }
   if (cmd == "LOAD") { store_init(); hw_set_bright_level(S.bright); sound_enable(S.sound); ui_refresh(); ok("loaded"); return true; }
@@ -647,7 +576,7 @@ bool devcmd_handle(const String &raw) {
     if (ov_kind() != OV_NONE) ov_close();
     pet_reset_all();
     ui_refresh();
-    ok("new kit");
+    ok("new unit");
     return true;
   }
   if (cmd == "WIPE") {
@@ -660,8 +589,8 @@ bool devcmd_handle(const String &raw) {
     return true;
   }
   if (cmd == "HELP") {
-    ok("STATE SCREEN SWIPE SET STAGE EVOLVE POSE ANIM MUD BATH SICK SLEEP FEED PLANT GROW GROWMIN WATER DRY HARVEST "
-       "CLEARPLOT UNLOCK PANTRY SEEDS COINS XP LEVEL DECOR COOK SELL GAME SHAKE RAIN SKY FAST TIMER PRESET TIME ALERT "
+    ok("STATE SCREEN SWIPE SET STAGE EVOLVE POSE ANIM DUST POLISH SICK SLEEP FEED STREAM SUPERCHAT THANKS RAID CHAT BURN "
+       "PANTRY COINS XP LEVEL COOK BUY GAME SHAKE PARTY SKY FAST TIMER PRESET TIME ALERT "
        "NAME BRIGHT SOUND BEEP SCROLL PERF SAVE LOAD RESET WIPE (+devhook: SHOT TAP HOLD DRAG PING)");
     return true;
   }

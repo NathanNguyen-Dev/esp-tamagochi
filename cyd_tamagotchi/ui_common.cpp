@@ -228,8 +228,10 @@ uint8_t pose_anim(uint8_t s) {
     case PS_CHEW: return PA_CHEW;
     case PS_STUDY: return PA_STUDY;
     case PS_SICK: return PA_SICK;
-    case PS_WATER: return PA_WATER;
-    case PS_HARVEST: case PS_COOK: case PS_CHEER: return PA_CHEER;
+    case PS_PRIZE: case PS_COOK: case PS_CHEER: return PA_CHEER;
+    case PS_SING: return PA_SING;
+    case PS_GAME: return PA_GAME;
+    case PS_TALK: return PA_TALK;
     case PS_HI: return PA_HI;
     case PS_ANGRY: return PA_ANGRY;
     case PS_TIRED: return PA_TIRED;
@@ -244,11 +246,17 @@ int pet_px(int nominal, int form) {
   return px < 1 ? 1 : px;
 }
 
-// Home-style mood: hungry -> angry, unhappy / neglected -> sulking, worn out or late -> tired
+uint8_t stream_pose(int type) {
+  static const uint8_t POSE[ST_N] = {PS_STUDY, PS_SING, PS_GAME, PS_TALK};
+  if (type < 0) type = P.streamType;
+  return POSE[(type >= 0 && type < ST_N) ? type : 0];
+}
+
+// Home-style mood: on air -> her stream pose, hungry -> angry, unhappy / neglected -> sulking, worn out or late -> tired
 uint8_t ui_pose_set() {
   if (pet_asleep()) return PS_SLEEP;
   if (P.sick) return PS_SICK;
-  if (study_focus_running()) return PS_STUDY;
+  if (study_focus_running()) return P.energy < 20 ? PS_TIRED : stream_pose();   // low battery: she lags on stream
   if (P.hunger < 25) return PS_ANGRY;
   if (P.happy < 25 || P.neglectH >= 12) return PS_SAD;
   if (P.energy < 20 || pet_is_night()) return PS_TIRED;
@@ -309,13 +317,13 @@ void PetView::update(uint32_t ms) {
     pet_img_place(img, px, cx, feetY);
     if (hold) { lv_obj_del(hold); hold = nullptr; }
   }
-  uint32_t dt = ms - t0;
+  uint32_t dt = (int32_t)(ms - t0) < 0 ? 0 : ms - t0;   // a pose set after the caller sampled ms starts at 0
   bool nt = night < 0 ? sky_now() == 2 : night > 0;
   pix_pet_show(img, pose_anim(set), nt, dt);
   // The food: held at her chest, lifted to her mouth as her arms go up, gone once she chews.
-  // A harvest is held over her head, between the raised arms.
-  bool wantHold = holdItem >= 0 && holdItem < IT_N && ((set == PS_EAT && dt < 1400) || set == PS_HARVEST);
+  // A prize is held over her head, between the raised arms.
+  bool wantHold = holdItem >= 0 && holdItem < IT_N && ((set == PS_EAT && dt < 1400) || set == PS_PRIZE);
   if (wantHold && !hold) hold = pet_hold_add(img, ITEMS[holdItem].spr, 32, 42);
   else if (!wantHold && hold) { lv_obj_del(hold); hold = nullptr; }
-  if (hold) pet_hold_place(img, hold, 32, set == PS_HARVEST ? 6 : (dt >= 900 ? 35 : 42));
+  if (hold) pet_hold_place(img, hold, 32, set == PS_PRIZE ? 6 : (dt >= 900 ? 35 : 42));
 }

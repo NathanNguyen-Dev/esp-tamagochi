@@ -6,10 +6,10 @@
 extern "C" {
 #endif
 
-// 156 unique character frames (216940 bytes, 1 byte/px palette index, cropped), 318 steps, 71 colours.
+// 204 unique character frames (301388 bytes, 1 byte/px palette index, cropped), 366 steps, 76 colours.
 #define PIX_CANVAS 64
-#define PIX_NCOL 71
-#define PIX_NFRAMES 156
+#define PIX_NCOL 76
+#define PIX_NFRAMES 204
 typedef enum {
   PA_IDLE,
   PA_HI,
@@ -23,7 +23,9 @@ typedef enum {
   PA_RUDE,
   PA_SLEEP,
   PA_STUDY,
-  PA_WATER,
+  PA_SING,
+  PA_GAME,
+  PA_TALK,
   PA_SICK,
   PA_N
 } pix_anim_id_t;
@@ -40,8 +42,12 @@ extern const char *const pix_anim_names[PA_N];
 
 #define PIX_BG_W 112
 #define PIX_BG_H 84
-extern const uint16_t pix_bg_living[PIX_BG_W * PIX_BG_H];   // RGB565
-extern const uint16_t pix_bg_bedroom[PIX_BG_W * PIX_BG_H];
+enum { PIX_ROOM_LIVING, PIX_ROOM_BEDROOM, PIX_ROOM_STUDIO, PIX_ROOM_STUDIO_LIVE, PIX_ROOM_N };
+extern const uint16_t *const pix_bg[PIX_ROOM_N];             // RGB565, PIX_BG_W * PIX_BG_H each
+// stream room: rectangles the firmware draws on (art pixels, inclusive): x0, y0, x1, y1
+#define STUDIO_SCREEN_RECT 78, 37, 92, 46
+#define STUDIO_CHAT_RECT 97, 36, 101, 47
+#define STUDIO_CRATE_RECT 82, 64, 95, 67
 
 #ifdef __cplusplus
 }

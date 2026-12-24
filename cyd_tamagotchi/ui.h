@@ -1,4 +1,4 @@
-// UI for the 320x240 CYD: 5 pages (Stats / Home / Garden / Study / Settings) behind a bottom tab bar,
+// UI for the 320x240 CYD: 5 pages (Stats / Home / Studio / Study / Settings) behind a bottom tab bar,
 // plus full-screen overlays on lv_layer_top(). Game rules live unchanged in pet.cpp / study.cpp.
 #pragma once
 #include <Arduino.h>
@@ -15,23 +15,16 @@
 #define C_PAPER3 0xE6D2AC
 #define C_DIM 0x7A6A5E
 #define C_MUTE 0xA89A8C
-#define C_SKY 0xA9DEF9
-#define C_SKY_DUSK 0xF9C59A
-#define C_SKY_NIGHT 0x26315F
-#define C_HILL 0x62B544
-#define C_HILL_BACK 0x3F9440
-#define C_HILL_SHADOW 0x357F37
-#define C_NHILL 0x4F7F45
-#define C_NHILL_BACK 0x3F6B3A
-#define C_SOIL 0xA86E47
-#define C_SOIL_DARK 0x6E4428
+#define C_NAVY 0x1B2452       // "inside her monitor" backdrop of the stream games
+#define C_NAVY2 0x26315F
+#define C_LILAC 0xB58CC3      // her room's wall colour
 #define C_RED 0xE8473E
 #define C_GREEN 0x6CC24A
 #define C_BLUE 0x2F6FD6
 #define C_YELLOW 0xFFD23F
 #define C_ORANGE 0xF58A2A
 #define C_PINK 0xFF5D7A
-#define C_WATER 0x7CCBF2
+#define C_SHINE 0x7CCBF2
 #define C_TRACK 0x3A302B
 #define C_COIN_TXT 0x9A6A08
 #define C_SLEEPTXT 0x5A5F86
@@ -90,8 +83,9 @@ static inline void g_opa(lv_obj_t *o, lv_opa_t v) { if (lv_obj_get_style_opa(o, 
 
 // The pixel-art character (pix.h): a pose set picks one of her animations
 enum PoseSet : uint8_t {
-  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_STATIC, PS_WATER, PS_HARVEST, PS_COOK, PS_PAUSED,
-  PS_HI, PS_ANGRY, PS_TIRED, PS_RUDE, PS_CHEER, PS_CHEW
+  PS_IDLE, PS_HAPPY, PS_SAD, PS_SLEEP, PS_EAT, PS_STUDY, PS_SICK, PS_STATIC, PS_PRIZE, PS_COOK, PS_PAUSED,
+  PS_HI, PS_ANGRY, PS_TIRED, PS_RUDE, PS_CHEER, PS_CHEW,
+  PS_SING, PS_GAME, PS_TALK   // stream poses: hand mic / headset and gamepad / speech bubble (PS_STUDY = the book)
 };
 uint8_t pose_anim(uint8_t poseSet);         // -> PA_* animation
 // The art has one character: "little" (form 0) is drawn one art-pixel size smaller than "grown".
@@ -101,7 +95,7 @@ struct PetView {
   uint8_t set = PS_IDLE;
   int8_t form = -1;     // -1 = follow P.form
   int8_t night = -1;    // -1 = follow the sky, 0 day art, 1 night art
-  int16_t holdItem = -1;
+  int16_t holdItem = -1;   // Item held at her chest while eating, or over her head during PS_PRIZE (-1 none)
   uint32_t t0 = 0;
   int nominal = 2, cx = 0, feetY = 0, px = 0;
   void create(lv_obj_t *parent, int cx, int feetY, int nominal = 2);   // feet stand on feetY
@@ -117,31 +111,39 @@ void pet_img_place(lv_obj_t *petImg, int scale, int cx, int feetY);            /
 lv_obj_t *pet_hold_add(lv_obj_t *petImg, const lv_img_dsc_t *item, int canvasX, int canvasY);   // item centred on a canvas point
 void pet_hold_place(lv_obj_t *petImg, lv_obj_t *item, int canvasX, int canvasY);
 uint8_t ui_pose_set();                // home-style pose set for the current pet state
+uint8_t stream_pose(int type = -1);   // PS_* she streams in (-1 = the running / last stream type)
+// page position of a point of a room picture (art pixel x, y of the 112x84 room; top-left of that pixel):
+// pixroom.[ch] hold the rooms x3, minus 8 px on the left and 44 px at the top (tools/gen_pixel.py)
+static inline int room_sx(int ax) { return ax * 3 - 8; }
+static inline int room_sy(int ay) { return ay * 3 - 44; }
 
 // ---------------------------------------------------------------- navigation (ui_main.cpp)
-enum Tile { TILE_STATS = 0, TILE_HOME = 1, TILE_GARDEN = 2, TILE_STUDY = 3, TILE_SETTINGS = 4 };
+enum Tile { TILE_STATS = 0, TILE_HOME = 1, TILE_STUDIO = 2, TILE_STUDY = 3, TILE_SETTINGS = 4 };
 void ui_init();
 void ui_goto(int tile);
 int ui_tile();
 void ui_tick();
 void ui_refresh();
 int sky_now();                        // 0 day, 1 dusk, 2 night
-uint32_t sky_col(int sky);
 
 // pages
 void home_build(lv_obj_t *page);
 void home_tick(uint32_t ms);
 void home_refresh();
-enum HomeAct { ACT_NONE, ACT_EAT, ACT_BATH, ACT_MED, ACT_PET, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD,
-               ACT_WATER, ACT_HARVEST, ACT_COOK, ACT_HI, ACT_ANGRY, ACT_RUDE, ACT_REFUSE };
+enum HomeAct { ACT_NONE, ACT_EAT, ACT_POLISH, ACT_MED, ACT_PET, ACT_LIGHTS_OFF, ACT_LIGHTS_ON, ACT_HAPPY, ACT_SAD,
+               ACT_PRIZE, ACT_COOK, ACT_HI, ACT_ANGRY, ACT_RUDE, ACT_REFUSE };
 void home_action(uint8_t act, int arg = 0);
 void home_feedback(const char *txt, const lv_img_dsc_t *icon, uint32_t col, uint32_t ms = 2500);
 bool home_busy();
 
-void garden_build(lv_obj_t *page);
-void garden_tick(uint32_t ms);
-void garden_refresh();
-void garden_rain();
+// STUDIO page: her stream room (ui_studio.cpp)
+void studio_build(lv_obj_t *page);
+void studio_ui_tick(uint32_t ms);
+void studio_ui_refresh();
+void studio_ui_events(uint32_t petEvents);   // PEV_LIVE / PEV_SUPERCHAT / PEV_GOAL
+void studio_enter();                 // the page is shown: stream-end party and / or waiting raiders
+void studio_party();                 // the stream just ended: fans cheer (then a raid, if one is waiting)
+void studio_go_live(int type);       // 3-2-1 countdown, then the stream (focus timer) starts
 
 void study_build(lv_obj_t *page);
 void study_ui_tick(uint32_t ms);
@@ -155,7 +157,7 @@ void settings_refresh();
 
 // ---------------------------------------------------------------- overlays (ui_overlays.cpp, ui_games.cpp)
 enum OvKind {
-  OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_PLANT, OV_MARKET, OV_KITCHEN, OV_CATCH, OV_PULL, OV_SHAKE, OV_RESULT,
+  OV_NONE, OV_CARE, OV_FEED, OV_GAMES, OV_GOLIVE, OV_SHOP, OV_KITCHEN, OV_COOKING, OV_AIM, OV_KARAOKE, OV_GACHA, OV_RESULT,
   OV_DONE, OV_GROWUP, OV_ALERT, OV_WELCOME, OV_MSG, OV_PUZZLE
 };
 enum AlertKind { AL_NEGLECT, AL_LEAVES, AL_RESET, AL_SKIP, AL_STOP };
@@ -168,10 +170,11 @@ void ov_close_btn(lv_obj_t *card);                                         // ro
 void ov_open_care();
 void ov_open_feed();
 void ov_open_games();
-void ov_open_plant(int plot);
-void ov_open_market(bool buy);
+void ov_open_golive();               // stream type picker (Studio "Go live")
+void ov_open_shop();
 void ov_open_kitchen();
-void ov_open_game(int which);   // 0 aim (OV_CATCH), 1 karaoke (OV_PULL), 2 gacha (OV_SHAKE), 3 blob pop (OV_PUZZLE)
+void ov_open_cooking(int recipe, bool burnt);
+void ov_open_game(int which);   // 0 aim (OV_AIM), 1 karaoke (OV_KARAOKE), 2 gacha (OV_GACHA), 3 blob pop (OV_PUZZLE)
 void ov_open_result(int game, int n);
 void ov_games_tick(uint32_t ms);
 void ov_open_growup();
@@ -179,4 +182,4 @@ void ov_open_alert(AlertKind k);
 void ov_open_done();
 void ov_open_welcome();
 void ov_open_msg(const char *title, const char *body);
-extern bool g_shakeEvent;      // BOOT press, consumed by the Shake game
+extern bool g_shakeEvent;      // BOOT press, consumed by the Gacha game

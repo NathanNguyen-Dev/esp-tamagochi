@@ -1,4 +1,4 @@
-// STUDY tile (DESIGN.md 4.8)
+// STUDY tile (DESIGN.md 4.11)
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -55,10 +55,10 @@ void study_build(lv_obj_t *t) {
   knob = mk_circle(tile, 22, C_RED, 233, 20, 4, C_PAPER);
 
   for (int i = 0; i < 6; i++) pips[i] = mk_circle(tile, 12, C_PAPER3, 206 + 18 * i, 52, 2, C_INK);
-  modeLbl = mk_label(tile, F_M20, C_DIM, "Ready to focus?", 233, 80);
+  modeLbl = mk_label(tile, F_M20, C_DIM, "Ready to go live?", 233, 80);
   pet.night = 0;   // paper page: always her day colours
   pet.create(tile, 2, 233, 160);
-  pet.holdItem = IT_CARROT;
+  pet.holdItem = IT_CUPCAKE;
   timeD.create(tile, 3, 233, 252, C_INK, 5);
   timeD.set("25:00");
 
@@ -106,7 +106,7 @@ void study_ui_refresh() {
   uint8_t m = study_mode();
   uint32_t col = mode_col(m);
   if (m == T_IDLE && T.pending) col = T.pending == 2 ? C_BLUE : C_GREEN;
-  const char *lab = "Ready to focus?";
+  const char *lab = "Ready to go live?";
   uint32_t lc = C_DIM;
   switch (m) {
     case T_IDLE:
@@ -158,7 +158,7 @@ void study_ui_refresh() {
   } else if (m == T_IDLE) {
     set_text(subLbl, T.pending == 2 ? "Long break ready " BULLET " tap play" : "Break ready " BULLET " tap play");
   } else if (focusing || m == T_DONE) {
-    snprintf(b, sizeof(b), "Stream %d of %d " BULLET " on air", min(T.done + (m == T_DONE ? 0 : 1), n), n);
+    snprintf(b, sizeof(b), "%s " BULLET " %d of %d", studio_type_name(P.streamType), min(T.done + (m == T_DONE ? 0 : 1), n), n);
     set_text(subLbl, b);
   } else if (m == T_BREAK || (m == T_PAUSED && T.pausedFrom == T_BREAK)) {
     set_text(subLbl, TIPS[(now_s() / 20) % 3]);
@@ -210,11 +210,11 @@ void study_ui_tick(uint32_t ms) {
   if ((int32_t)(nextTimeUntil - ms) > 0) ps = PS_SAD;
   else if (pet_asleep() && m != T_FOCUS) ps = PS_SLEEP;
   else switch (m) {
-    case T_FOCUS: ps = PS_STUDY; break;
+    case T_FOCUS: ps = stream_pose(); break;
     case T_PAUSED: ps = PS_STATIC; pet.staticPose = PS_IDLE; break;
     case T_BREAK: ps = PS_EAT_SLOW; break;
     case T_LONG: ps = PS_SLEEP; break;
-    case T_DONE: ps = PS_HARVEST; break;
+    case T_DONE: ps = PS_PRIZE; break;
     default: ps = P.sick ? PS_SICK : PS_IDLE;
   }
   pet.set_pose(ps);

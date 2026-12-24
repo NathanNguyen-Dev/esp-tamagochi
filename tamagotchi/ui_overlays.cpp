@@ -1,4 +1,4 @@
-// Overlays on lv_layer_top: CARE, FEED pantry, GAMES picker, ALERT/LEAVES, SESSION DONE, GROW UP, WELCOME.
+// Overlays on lv_layer_top: CARE, FEED pantry, GAMES picker, GO LIVE wheel, ALERT/LEAVES, STREAM OVER, UPGRADE, WELCOME.
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -15,7 +15,7 @@ OvKind ov_kind() { return kind; }
 lv_obj_t *ov_root() { return root; }
 uint32_t ov_t0() { return ovT0; }
 const char *ov_name() {
-  static const char *n[] = {"none", "care", "feed", "games", "plant", "market", "kitchen", "cooking", "aim", "karaoke",
+  static const char *n[] = {"none", "care", "feed", "games", "golive", "shop", "kitchen", "cooking", "aim", "karaoke",
                             "gacha", "result", "done", "growup", "alert", "welcome", "goodnight", "puzzle"};
   return n[kind];
 }
@@ -37,7 +37,7 @@ lv_obj_t *ov_begin(OvKind k, lv_opa_t backdrop, bool swipeClose) {
   kind = k;
   ovT0 = millis();
   ui_lock_scroll(true);
-  hw_block_input((k == OV_CARE || k == OV_GAMES || k == OV_PLANT) ? 450 : 250);
+  hw_block_input((k == OV_CARE || k == OV_GAMES || k == OV_GOLIVE) ? 450 : 250);
   return root;
 }
 
@@ -106,7 +106,7 @@ static void disable_btn(lv_obj_t *b) { style_disabled(b, true); }
 // ================================================================== CARE
 struct CareItem { int cx, cy; const lv_img_dsc_t *icon; const char *label; };
 static const CareItem CARE[6] = {
-  {233, 85, &spr_ic_feed, "FEED"}, {361, 159, &spr_ic_play, "GAMES"}, {361, 307, &spr_ic_bath, "BATH"},
+  {233, 85, &spr_ic_feed, "FEED"}, {361, 159, &spr_ic_pad, "GAMES"}, {361, 307, &spr_ic_sparkle, "POLISH"},
   {233, 381, &spr_ic_sleep, "SLEEP"}, {105, 307, &spr_ic_med, "MEDS"}, {105, 159, &spr_ic_kitchen, "COOK"},
 };
 static const char *careWhy[6];
@@ -118,7 +118,7 @@ static void care_item_cb(lv_event_t *e) {
   switch (i) {
     case 0: ov_open_feed(); break;
     case 1: ov_open_games(); break;
-    case 2: ov_close(); ui_goto(TILE_HOME, false); home_action(ACT_BATH); pet_bath(); break;
+    case 2: ov_close(); ui_goto(TILE_HOME, false); home_action(ACT_POLISH); pet_polish(); break;
     case 3: {
       ov_close();
       ui_goto(TILE_HOME, false);
@@ -157,8 +157,10 @@ void ov_open_care() {
 }
 
 // ================================================================== FEED pantry
-static const Item FEED_ORDER[IT_N] = {IT_SOUP, IT_PIE, IT_SALAD, IT_JAM, IT_TIRAMISU, IT_BLUECAKE, IT_CHOCCAKE, IT_BERRYCUP, IT_CUPCAKE, IT_ROLL,
-                                      IT_CARROT, IT_STRAWBERRY, IT_APPLE, IT_TURNIP, IT_PUMPKIN, IT_BEEF};
+// everything she can eat (raw beef is an ingredient: it only shows in the kitchen and the shop)
+static const Item FEED_ORDER[] = {IT_STEAK, IT_PIE, IT_SALAD, IT_JAM, IT_TIRAMISU, IT_BLUECAKE, IT_CHOCCAKE, IT_BERRYCUP, IT_CUPCAKE, IT_ROLL,
+                                  IT_STRAWBERRY, IT_APPLE, IT_BEEF};
+#define FEED_N ((int)(sizeof(FEED_ORDER) / sizeof(FEED_ORDER[0])))
 static int feedPage = 0;   // 6 slots per page when more than 6 foods are owned
 static Item feedItems[6];
 static lv_obj_t *feedSlots[6], *feedName, *feedEff, *feedEat;
@@ -177,7 +179,7 @@ static void feed_update() {
   }
   if (feedSel < 0) {
     set_text(feedName, "Pantry");
-    set_text(feedEff, "grow or cook food");
+    set_text(feedEff, "buy or cook food");
     feed_eat_enable(false);
   } else {
     const ItemInfo &f = ITEMS[feedItems[feedSel]];
@@ -194,7 +196,7 @@ static void feed_slot_cb(lv_event_t *e) {
     shake_obj(lv_event_get_current_target(e));
     set_text(feedName, "None left");
     Item it = feedItems[i];
-    set_text(feedEff, ITEMS[it].buy ? "buy it at the market" : "cook it in the kitchen");
+    set_text(feedEff, ITEMS[it].buy ? "buy it at the shop" : it == IT_BEEF ? "burn some beef first" : "cook it in the kitchen");
     feedSel = -1;
     for (int k = 0; k < 6; k++) { g_border_col(feedSlots[k], C_INK); g_border_w(feedSlots[k], 3); }  // ring leaves too
     feed_eat_enable(false);
@@ -224,18 +226,18 @@ static void feed_open(int page) {
   scene_img(r, SC_SHOP);
   close_on_root(r);
   int owned = 0;
-  for (int k = 0; k < IT_N; k++) if (PANTRY[FEED_ORDER[k]] > 0) owned++;
+  for (int k = 0; k < FEED_N; k++) if (PANTRY[FEED_ORDER[k]] > 0) owned++;
   int pages = max(1, (owned + 5) / 6);
   feedPage = page % pages;
   int n = 0, skip = feedPage * 6;
-  for (int k = 0; k < IT_N && n < 6; k++)
+  for (int k = 0; k < FEED_N && n < 6; k++)
     if (PANTRY[FEED_ORDER[k]] > 0) { if (skip) skip--; else feedItems[n++] = FEED_ORDER[k]; }
   // Fill the remaining slots with foods she has none of (greyed "x0" hints), staples first. Owned foods are
   // never repeated here: they already sit on their own page. Only if every food is owned do slots repeat.
-  static const Item STAPLES[] = {IT_SOUP, IT_CARROT, IT_CUPCAKE, IT_STRAWBERRY, IT_APPLE, IT_SALAD, IT_PIE, IT_TURNIP, IT_JAM, IT_PUMPKIN};
+  static const Item STAPLES[] = {IT_CUPCAKE, IT_STRAWBERRY, IT_APPLE, IT_JAM, IT_SALAD, IT_PIE, IT_STEAK, IT_ROLL};
   for (int pass = 0; pass < 3 && n < 6; pass++) {
     const Item *list = pass == 0 ? STAPLES : FEED_ORDER;
-    int len = pass == 0 ? (int)(sizeof(STAPLES) / sizeof(STAPLES[0])) : IT_N;
+    int len = pass == 0 ? (int)(sizeof(STAPLES) / sizeof(STAPLES[0])) : FEED_N;
     for (int k = 0; k < len && n < 6; k++) {
       if (pass < 2 && PANTRY[list[k]] > 0) continue;
       bool dup = false;
@@ -324,6 +326,38 @@ void ov_open_games() {
   yellow_hub(r, "Games");
 }
 
+// ================================================================== GO LIVE: what kind of stream?
+static const char *liveWhy = nullptr;
+static void live_pick_cb(lv_event_t *e) {
+  int t = (int)(intptr_t)lv_event_get_user_data(e);
+  if (liveWhy) { shake_obj(lv_event_get_current_target(e)); ov_hub_reason(liveWhy); return; }
+  sound_play(SND_TAP);
+  ov_close();
+  if (ui_tile() != TILE_STUDIO) ui_goto(TILE_STUDIO, false);
+  studio_go_live(t);
+}
+
+void ov_open_golive() {
+  lv_obj_t *r = ov_begin(OV_GOLIVE, 165, true);
+  close_on_root(r);
+  liveWhy = pet_asleep() ? "Asleep" : nullptr;   // wake her first (the Timer page still runs a plain session)
+  static const int ANG[ST_N] = {-135, -45, 45, 135};
+  const lv_img_dsc_t *ICO[ST_N] = {&spr_ic_study, &spr_ic_mic, &spr_ic_pad, &spr_ic_chat};
+  for (int i = 0; i < ST_N; i++) {
+    float a = ANG[i] * 0.0174533f;
+    int x = 233 + (int)lroundf(128 * cosf(a)), y = 233 + (int)lroundf(128 * sinf(a));
+    lv_obj_t *b = mk_circle(r, 96, C_PAPER, x, y, 3);
+    make_pressable(b, C_PAPER2);
+    lv_obj_add_event_cb(b, live_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    child_img(b, ICO[i], 2, 0, -10);
+    static const char *const LBL[ST_N] = {"Study", "Karaoke", "Gaming", "Free talk"};   // "Study w/ me" does not fit the bubble
+    child_lbl(b, F_M12, C_INK, LBL[i], 0, 28);
+    if (liveWhy) disable_btn(b);
+    anim_pop(b, 40 * i);
+  }
+  yellow_hub(r, "Go live");
+}
+
 // ================================================================== ALERT / LEAVES / confirms
 static AlertKind alKind;
 
@@ -331,7 +365,7 @@ static void alert_primary(lv_event_t *) {
   sound_play(SND_TAP);
   switch (alKind) {
     case AL_NEGLECT: ov_close(); ui_goto(TILE_HOME, false); ov_open_care(); break;
-    case AL_LEAVES: pet_new_kit(1); ov_close(); ui_goto(TILE_HOME, false); ui_refresh(); break;
+    case AL_LEAVES: pet_new_unit(1); ov_close(); ui_goto(TILE_HOME, false); ui_refresh(); break;
     case AL_RESET: pet_reset_all(); ov_close(); ui_goto(TILE_HOME, false); ui_refresh(); break;
     case AL_SKIP: study_skip_confirmed(); ov_close(); study_ui_refresh(); break;
     case AL_STOP: study_reset(); ov_close(); study_ui_refresh(); break;
@@ -353,7 +387,7 @@ void ov_open_alert(AlertKind k) {
   switch (k) {
     case AL_NEGLECT:
       snprintf(title, sizeof(title), "%s needs you", n);
-      snprintf(body, sizeof(body), "%s has been hungry and lonely for a long time. Care for her soon or she will power down and go back to Hojo Academy.", n);
+      snprintf(body, sizeof(body), "%s has been running on empty for a long time. Care for her soon or she will power down and go back to Hojo Academy.", n);
       snprintf(cap, sizeof(cap), "Leaves in %d h", max(1, (int)ceilf(48 - max(12.0f, P.neglectH))));
       pet_mark_warned(P.neglectH >= 36 ? 2 : 1);
       sound_play(SND_WARN);
@@ -382,14 +416,14 @@ void ov_open_alert(AlertKind k) {
       ps = PS_SLEEP;
       break;
     case AL_STOP:
-      snprintf(title, sizeof(title), "Stop this session?");
-      snprintf(body, sizeof(body), "The timer resets and this session won't count. %s will be a little sad.", n);
-      ps = PS_STUDY;
+      snprintf(title, sizeof(title), "End the stream?");
+      snprintf(body, sizeof(body), "The timer resets and this stream won't count. %s will be a little sad.", n);
+      ps = stream_pose();
       break;
     case AL_SKIP:
-      snprintf(title, sizeof(title), "Skip this session?");
+      snprintf(title, sizeof(title), "Skip this stream?");
       snprintf(body, sizeof(body), "A skipped stream gives no rewards, no new fans and no fan mail.");
-      ps = PS_STUDY;
+      ps = stream_pose();
       break;
   }
   mk_pet(r, ps, 1, 233, 122, 0, 1);   // fixed x2 art pixels (82 px tall) whatever her size
@@ -421,8 +455,10 @@ void ov_open_alert(AlertKind k) {
   if (cap[0]) mk_label(r, F_M12, C_DIM, cap, 233, 370);
 }
 
-// ================================================================== SESSION DONE
-static lv_obj_t *dDrops[4], *dPill, *dPillSet;
+// ================================================================== STREAM OVER (a focus session finished)
+// The summary card, on her stream room with the lights back up: peak viewers, fans, coins, superchats.
+static lv_obj_t *dDrops[4], *dPills[3];
+static int dPillN = 0;
 static bool dDemo = false, dSet = false;
 
 static void done_finish(bool user) {
@@ -430,6 +466,7 @@ static void done_finish(bool user) {
   ov_close();
   if (!demo) study_after_done(user);
   study_ui_refresh();
+  if (ui_tile() == TILE_STUDIO) studio_enter();   // she thanks chat; raiders may be waiting
 }
 
 static lv_obj_t *reward_pill(lv_obj_t *parent) {
@@ -440,7 +477,8 @@ static lv_obj_t *reward_pill(lv_obj_t *parent) {
   lv_obj_set_flex_flow(p, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(p, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(p, 6, 0);
-  place(p, 233, 320);
+  place(p, 233, 324);
+  if (dPillN < 3) { dPills[dPillN] = p; show(p, dPillN == 0); dPillN++; }
   return p;
 }
 
@@ -449,7 +487,9 @@ void ov_open_done(bool demo) {
   dDemo = demo;
   int L = demo ? 25 : T.lastFocusMin;
   dSet = demo ? false : T.lastSetDone;
-  scene_img(r, SC_DONE);
+  int fans = demo ? 2 * L : g_lastFans, peak = demo ? 38 : P.peak, sc = demo ? 8 : P.lastScCoins;
+  int q = demo ? 1 : g_lastQuality;
+  scene_img(r, SC_STUDIO);
   lv_obj_add_event_cb(r, [](lv_event_t *e) {
     if (lv_event_get_target(e) == root && millis() - ovT0 > 400) done_finish(false);
   }, LV_EVENT_CLICKED, NULL);
@@ -464,33 +504,49 @@ void ov_open_done(bool demo) {
   lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
   static const int DR[4][2] = {{98, 150}, {142, 116}, {326, 120}, {370, 156}};   // hearts from chat drift down
   for (int i = 0; i < 4; i++) dDrops[i] = mk_img(r, &spr_ic_heart, 2, DR[i][0], DR[i][1]);
-  mk_label(r, F_M24, C_INK, dSet ? "Set complete!" : "Stream over!", 233, 64);
-  lv_obj_t *pe = mk_pet(r, PS_CHEER, 3, 233, 226);
+  lv_obj_t *title = mk_pill_btn(r, 233, 66, 210, 44, C_PAPER, dSet ? "Set complete!" : "Stream over!", C_INK, nullptr, nullptr, F_M24);
+  lv_obj_clear_flag(title, LV_OBJ_FLAG_CLICKABLE);
+  char b[48];
+  snprintf(b, sizeof(b), q == 2 ? "Great stream! Peak %d" : q == 0 ? "Laggy stream... Peak %d" : "Peak %d viewers", peak);
+  lv_obj_t *pk = mk_rect(r, 0, 0, 10, 26, 13, q == 2 ? C_GREEN : q == 0 ? C_PAPER3 : C_YELLOW, 2);
+  lv_obj_set_size(pk, LV_SIZE_CONTENT, 26);
+  lv_obj_set_style_pad_hor(pk, 12, 0);
+  lv_obj_t *pl = lv_label_create(pk);
+  lv_obj_set_style_text_font(pl, F_M14, 0);
+  lv_obj_set_style_text_color(pl, COL(C_INK), 0);
+  lv_label_set_text(pl, b);
+  lv_obj_center(pl);
+  place(pk, 233, 106);
+  lv_obj_t *pe = mk_pet(r, PS_CHEER, 3, 233, 222, 0);
   anim_hop(pe, 12, 220, LV_ANIM_REPEAT_INFINITE);
 
-  char b[32];
-  dPill = reward_pill(r);
-  snprintf(b, sizeof(b), "+%d XP", L);
-  lv_obj_t *l = row_lbl(dPill, F_M16, C_BLUE, b);
+  dPillN = 0;
+  lv_obj_t *p = reward_pill(r);
+  snprintf(b, sizeof(b), "+%d XP", L + ((!demo && P.streamType == ST_STUDY) ? L / 5 : 0));   // study with me: she learns too
+  lv_obj_t *l = row_lbl(p, F_M16, C_BLUE, b);
   lv_obj_set_style_pad_right(l, 10, 0);
-  row_img(dPill, &spr_ic_coin);
+  row_img(p, &spr_ic_coin);
   snprintf(b, sizeof(b), "+%d", L / 5);
-  l = row_lbl(dPill, F_M16, C_COIN_TXT, b);
+  l = row_lbl(p, F_M16, C_COIN_TXT, b);
   lv_obj_set_style_pad_right(l, 10, 0);
-  row_img(dPill, &spr_ic_heart);
-  snprintf(b, sizeof(b), "+%d fans", 2 * L);
-  row_lbl(dPill, F_M16, C_PINK, b);
-  dPillSet = nullptr;
+  row_img(p, &spr_ic_heart);
+  snprintf(b, sizeof(b), "+%d fans", fans);
+  row_lbl(p, F_M16, C_PINK, b);
+  if (sc > 0) {
+    p = reward_pill(r);
+    row_img(p, &spr_ic_coin);
+    snprintf(b, sizeof(b), "Superchats: +%d coins", sc);
+    row_lbl(p, F_M14, C_COIN_TXT, b);
+  }
   if (dSet) {
-    dPillSet = reward_pill(r);
-    row_img(dPillSet, &spr_ic_trophy);
-    row_lbl(dPillSet, F_M14, C_INK, "Set bonus: +20 XP  +50 fans");
-    show(dPillSet, false);
+    p = reward_pill(r);
+    row_img(p, &spr_ic_trophy);
+    row_lbl(p, F_M14, C_INK, "Set bonus: +20 XP  +10 coins");
   }
   bool lng = demo ? false : (T.done >= study_long_every());
   int bm = lng ? study_long_min() : study_break_min();
   snprintf(b, sizeof(b), "%s %d:00", lng ? "Long break" : "Break", bm);
-  mk_pill_btn(r, 233, 374, lng ? 196 : 176, 48, lng ? C_BLUE : C_GREEN, b, lng ? C_PAPER : C_INK,
+  mk_pill_btn(r, 233, 378, lng ? 196 : 176, 48, lng ? C_BLUE : C_GREEN, b, lng ? C_PAPER : C_INK,
               [](lv_event_t *) { done_finish(true); });
 }
 
@@ -501,12 +557,13 @@ static void done_tick(uint32_t ms) {
     g_translate_y(dDrops[i], y);
     g_img_opa(dDrops[i], y > 45 ? (lv_opa_t)(255 - (y - 45) * 17) : LV_OPA_COVER);
   }
-  if (dPillSet && e > 2000) { show(dPill, false); show(dPillSet, true); }
-  uint32_t dur = dSet ? 6000 : 4500;
+  int cur = (int)(e / 1800) % dPillN;      // the reward pills take turns
+  for (int i = 0; i < dPillN; i++) show(dPills[i], i == cur);
+  uint32_t dur = 4500 + 1800 * (dPillN - 1);
   if (!dDemo && e > dur) done_finish(false);
 }
 
-// ================================================================== GROW UP
+// ================================================================== UPGRADE (v1.0 -> v2.0)
 static lv_obj_t *gPet, *gFlash, *gCard, *gSpark[5];
 static uint8_t gPhase;
 static bool gShowNew;
@@ -514,7 +571,7 @@ static uint32_t gNextSwap;
 
 void ov_open_growup(bool apply) {
   lv_obj_t *r = ov_begin(OV_GROWUP, 255, false);
-  scene_img(r, SC_GROWUP);
+  scene_img(r, SC_SCREEN);
   gPhase = 0;
   gShowNew = false;
   gNextSwap = millis() + 300;
@@ -529,11 +586,11 @@ void ov_open_growup(bool apply) {
   char b[40];
   snprintf(b, sizeof(b), "%s is upgrading!", nick());
   child_lbl(gCard, F_M24, C_INK, b, 0, -14);
-  child_lbl(gCard, F_M14, C_DIM, "Something special is happening...", 0, 14);
+  child_lbl(gCard, F_M14, C_DIM, "Installing update v2.0...", 0, 14);
   gFlash = mk_rect(r, 0, 0, 466, 466, 0, C_PAPER);
   show(gFlash, false);
   if (apply) {
-    pet_set_form(F_BUN);
+    pet_set_form(F_V2);
     pet_log("Upgraded to v2.0");
     store_save();
   }
@@ -576,13 +633,13 @@ static void growup_tick(uint32_t ms) {
 void ov_open_welcome() {
   lv_obj_t *r = ov_begin(OV_WELCOME, 255, false);
   int sky = sky_now();
-  scene_img(r, (SceneKind)(SC_MEADOW_DAY + sky));
+  scene_img(r, (SceneKind)(SC_ROOM_DAY + sky));
   mk_pet(r, PS_HI, 3, 233, 222, -1);
   lv_obj_t *card = mk_rect(r, 233 - 150, 328, 300, 84, 24, C_PAPER, 3);
   char b[32];
   snprintf(b, sizeof(b), "Meet %s!", nick());
   child_lbl(card, F_M20, C_INK, b, 0, -20);
-  child_lbl(card, F_M14, C_DIM, P.form == F_KIT ? "Robot student no. 4, Hojo Academy" : "She is home.", 0, 4);
+  child_lbl(card, F_M14, C_DIM, P.form == F_V1 ? "Robot student no. 4, Hojo Academy" : "Rebooted and ready.", 0, 4);
   child_lbl(card, F_M14, C_RED, "Tap to say hi", 0, 24);
   lv_obj_add_event_cb(r, [](lv_event_t *) {
     if (millis() - ovT0 < 500) return;
@@ -598,7 +655,7 @@ void ov_open_welcome() {
 // ================================================================== GOOD NIGHT (before deep sleep / power off)
 void ov_open_goodnight(bool off) {
   lv_obj_t *r = ov_begin(OV_GOODNIGHT, 255, false);
-  scene_img(r, SC_MEADOW_NIGHT);
+  scene_img(r, SC_ROOM_NIGHT);
   mk_pet(r, PS_SLEEP, 3, 233, 234, 1);
   lv_obj_t *z = mk_img(r, &spr_ic_zzz, 2, 300, 150);
   anim_float_fade(z, 0, 30, 1400, 0, false);
@@ -614,9 +671,9 @@ void ov_open_goodnight(bool off) {
 void ov_tick(uint32_t) {
   uint32_t ms = millis();  // overlays may have been opened after the caller sampled millis()
   switch (kind) {
-    case OV_CARE: case OV_GAMES: hub_reason_tick(ms); break;
+    case OV_CARE: case OV_GAMES: case OV_GOLIVE: hub_reason_tick(ms); break;
     case OV_RESULT: break;  // games run on their own 20 ms timer (ui_games.cpp)
-    case OV_PLANT: case OV_MARKET: case OV_KITCHEN: case OV_COOKING: ov_farm_tick(ms); break;
+    case OV_SHOP: case OV_KITCHEN: case OV_COOKING: ov_shop_tick(ms); break;
     case OV_DONE: done_tick(ms); break;
     case OV_GROWUP: growup_tick(ms); break;
     default: break;

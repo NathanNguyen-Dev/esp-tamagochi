@@ -375,8 +375,10 @@ uint8_t pose_anim(uint8_t s) {
     case PS_EAT_SLOW: return PA_CHEW;
     case PS_STUDY: return PA_STUDY;
     case PS_SICK: return PA_SICK;
-    case PS_WATER: return PA_WATER;
-    case PS_HARVEST: case PS_COOK: case PS_CHEER: return PA_CHEER;
+    case PS_PRIZE: case PS_COOK: case PS_CHEER: return PA_CHEER;
+    case PS_SING: return PA_SING;
+    case PS_GAME: return PA_GAME;
+    case PS_TALK: return PA_TALK;
     case PS_HI: return PA_HI;
     case PS_ANGRY: return PA_ANGRY;
     case PS_TIRED: return PA_TIRED;
@@ -426,10 +428,22 @@ void pet_img_form(lv_obj_t *petImg, int nominal, int cx, int cy, int form) {
 
 void pet_img_pose(lv_obj_t *petImg, uint8_t poseSet, int night) { pix_pet_auto(petImg, pose_anim(poseSet), night); }
 
+void fmt_count(char *b, size_t n, uint32_t v) {
+  if (v >= 1000000) snprintf(b, n, "%lu,%03lu,%03lu", (unsigned long)(v / 1000000), (unsigned long)(v / 1000 % 1000), (unsigned long)(v % 1000));
+  else if (v >= 1000) snprintf(b, n, "%lu,%03lu", (unsigned long)(v / 1000), (unsigned long)(v % 1000));
+  else snprintf(b, n, "%lu", (unsigned long)v);
+}
+
+uint8_t stream_pose(int type) {
+  static const uint8_t POSE[ST_N] = {PS_STUDY, PS_SING, PS_GAME, PS_TALK};
+  if (type < 0) type = P.streamType;
+  return POSE[(type >= 0 && type < ST_N) ? type : 0];
+}
+
 uint8_t ui_pose_set() {
   if (pet_asleep()) return PS_SLEEP;
   if (P.sick) return PS_SICK;
-  if (study_focus_running()) return PS_STUDY;
+  if (study_focus_running()) return P.energy < 20 ? PS_TIRED : stream_pose();   // low battery: she lags on stream
   if (P.hunger < 25) return PS_ANGRY;                                   // hangry
   if (P.happy < 25 || P.neglectH >= 12) return PS_SULK;
   if (P.energy < 20 || pet_is_night()) return PS_TIRED;                 // up past bedtime
@@ -476,7 +490,7 @@ void PetView::update(uint32_t ms) {
     pix_pet_show(img, pose_anim(s), ng, e);
     if (s == PS_SICK && (e % 2000) < 200) sx_ = ((e / 50) & 1) ? 2 : -2;
   }
-  bool wantHold = s == PS_HARVEST && holdItem >= 0 && holdItem < IT_N;
+  bool wantHold = s == PS_PRIZE && holdItem >= 0 && holdItem < IT_N;
   if (wantHold) {
     const lv_img_dsc_t *it = ITEMS[holdItem].spr;
     if (!hold) hold = pet_hold_add(img, scale, it);

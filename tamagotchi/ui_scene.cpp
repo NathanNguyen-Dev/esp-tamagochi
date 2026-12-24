@@ -1,4 +1,4 @@
-// Static storybook scenes (DESIGN.md 2.6): built from big LVGL circles once, snapshotted into a plain RGB565
+// Static scenes: the pixel-art rooms and a few flat backdrops, built once and snapshotted into a plain RGB565
 // image (412x412 incl. the cream frame ring), so pages and swipes only blit pixels.
 #include "ui.h"
 #include "pet.h"
@@ -10,7 +10,7 @@ static uint8_t refs[SC_N];
 int8_t g_skyOverride = -1;
 
 static bool persistent(SceneKind k) {
-  return k == SC_MEADOW_DAY || k == SC_MEADOW_DUSK || k == SC_MEADOW_NIGHT || k == SC_FIELD || k == SC_PAPER;
+  return k == SC_ROOM_DAY || k == SC_ROOM_DUSK || k == SC_ROOM_NIGHT || k == SC_STUDIO || k == SC_STUDIO_LIVE || k == SC_PAPER;
 }
 
 int sky_now() {
@@ -40,12 +40,6 @@ static lv_obj_t *circ(lv_obj_t *disc, int cx, int cy, int r, uint32_t fill, int 
 static lv_obj_t *rect(lv_obj_t *disc, int x, int y, int w, int h, uint32_t fill) {
   return mk_rect(disc, x - 35, y - 35, w, h, 0, fill);
 }
-static void sprite(lv_obj_t *disc, const lv_img_dsc_t *s, int scale, int cx, int cy) {
-  lv_obj_t *i = lv_img_create(disc);
-  const lv_img_dsc_t *d = sx(s, scale);
-  lv_img_set_src(i, d);
-  lv_obj_set_pos(i, cx - d->header.w / 2 - 35, cy - d->header.h / 2 - 35);
-}
 static void wedges(lv_obj_t *disc, int n, float offset, float half, uint32_t col) {
   for (int i = 0; i < n; i++) {
     lv_obj_t *a = lv_arc_create(disc);
@@ -60,16 +54,17 @@ static void wedges(lv_obj_t *disc, int n, float offset, float half, uint32_t col
   }
 }
 
-// Home rooms (pixel art by studiespixelart, pixart.h): living room by day, bedroom at night. The 112x84 picture is
-// drawn x4 with its top on the disc's top edge; the strip below it repeats the last floor row.
+// Rooms (pixart.h): the artist's living room and bedroom for Home, and the stream room (tools/gen_stream_room.py).
+// The 112x84 picture is drawn x4 with its top on the disc's top edge (room_sx / room_sy in ui.h give the screen
+// position of an art pixel); the strip below it repeats the last floor row.
 static lv_img_dsc_t *roomTmp = nullptr;
-static void room(lv_obj_t *d, int sky) {
-  roomTmp = pix_room_img(sky == 2, 4, 396, 396, 0);
+static void room(lv_obj_t *d, int which, bool dusk = false) {
+  roomTmp = pix_room_img(which, 4, 396, 396, 0);
   if (!roomTmp) return;
   lv_obj_t *i = lv_img_create(d);
   lv_img_set_src(i, roomTmp);
   lv_obj_set_pos(i, 0, 0);
-  if (sky == 1) {   // dusk: warm evening light over the living room
+  if (dusk) {   // warm evening light over the living room
     lv_obj_t *o = mk_rect(d, 0, 0, 396, 396, 0, 0xF58A2A);
     lv_obj_set_style_bg_opa(o, 56, 0);
   }
@@ -88,37 +83,37 @@ static lv_img_dsc_t *build(SceneKind k) {
   lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_clip_corner(d, true, 0);
   lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
-  uint32_t fill = C_SKY;
+  uint32_t fill = C_PAPER;
   switch (k) {
-    case SC_MEADOW_DAY: room(d, 0); break;
-    case SC_MEADOW_DUSK: room(d, 1); break;
-    case SC_MEADOW_NIGHT: fill = C_SKY_NIGHT; room(d, 2); break;
-    case SC_FIELD: circ(d, 233, 610, 460, C_HILL); break;
-    case SC_FIELD_NIGHT: fill = C_SKY_NIGHT; circ(d, 233, 610, 460, C_NHILL); break;
-    case SC_PAPER: fill = C_PAPER; break;
+    case SC_ROOM_DAY: room(d, PIX_ROOM_LIVING); break;
+    case SC_ROOM_DUSK: room(d, PIX_ROOM_LIVING, true); break;
+    case SC_ROOM_NIGHT: room(d, PIX_ROOM_BEDROOM); break;
+    case SC_STUDIO: room(d, PIX_ROOM_STUDIO); break;
+    case SC_STUDIO_LIVE: room(d, PIX_ROOM_STUDIO_LIVE); break;
+    case SC_PAPER: break;
+    case SC_PLAIN: fill = C_PAPER2; break;
     case SC_KITCHEN:
-      fill = C_PAPER;
       for (int r = 0; r < 4; r++)
         for (int c = 0; c < 16; c++)
           if ((r + c) % 2 == 0) rect(d, c * 30, 300 + r * 30, 30, 30, C_TABLECLOTH);
       rect(d, 0, 298, 466, 4, C_INK);
       break;
-    case SC_SHOP: fill = C_PAPER2; break;
-    case SC_MARKET_SELL:
-    case SC_MARKET_BUY: {
+    case SC_SHOP:   // a shop counter in her room's colours
       fill = C_PAPER2;
-      uint32_t c = k == SC_MARKET_SELL ? C_RED : C_BLUE;
-      rect(d, 0, 0, 466, 112, c);
-      for (int i = 1; i < 8; i += 2) rect(d, 20 + i * 54, 0, 27, 112, C_PAPER);
-      for (int i = 0; i < 9; i++) circ(d, 20 + i * 54 + 19, 112, 16, i % 2 == 0 ? c : C_PAPER, 0);
+      rect(d, 0, 0, 466, 112, C_LILAC);
+      for (int i = 0; i < 9; i++) circ(d, 20 + i * 54 + 19, 112, 16, i % 2 == 0 ? C_LILAC : C_PAPER, 0);
       rect(d, 0, 109, 466, 4, C_INK);
       break;
-    }
-    case SC_GAME_CATCH: circ(d, 233, 800, 440, C_HILL); break;
-    case SC_GAME_PULL: circ(d, 233, 740, 440, C_HILL); circ(d, 233, 520, 150, C_SOIL); break;
-    case SC_GAME_SHAKE: circ(d, 233, 790, 440, C_HILL); break;
-    case SC_DONE: circ(d, 233, 765, 440, C_HILL); break;
-    case SC_GROWUP: wedges(d, 12, 15, 7, 0xC9ECFC); circ(d, 233, 765, 440, C_HILL); break;
+    case SC_SCREEN:   // inside her monitor: navy with faint scan bands and a floor line (the stream games)
+      fill = C_NAVY;
+      for (int y = 60; y < 440; y += 40) rect(d, 0, y, 466, 2, C_NAVY2);
+      rect(d, 0, 372, 466, 60, C_NAVY2);
+      rect(d, 0, 370, 466, 3, 0x52CCFB);
+      break;
+    case SC_SCREEN_FLAT:
+      fill = C_NAVY;
+      for (int y = 60; y < 440; y += 40) rect(d, 0, y, 466, 2, C_NAVY2);
+      break;
     case SC_RESULT: fill = C_YELLOW; wedges(d, 12, 0, 6, 0xFFE27A); break;
     default: break;
   }
@@ -167,7 +162,7 @@ lv_obj_t *scene_img(lv_obj_t *parent, SceneKind k) {
   return i;
 }
 
-// swap a meadow image to another sky; frees the previous meadow if unused
+// swap a tile's scene for another (Home sky, Studio on air); frees the previous one if unused
 void scene_swap(lv_obj_t *img, SceneKind from, SceneKind to) {
   if (from == to) return;
   lv_img_set_src(img, scene_get(to));

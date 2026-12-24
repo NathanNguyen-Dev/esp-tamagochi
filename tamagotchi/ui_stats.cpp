@@ -1,4 +1,4 @@
-// STATS tile (DESIGN.md 4.9): paper disc, vertical scroll, dots fixed.
+// STATS tile: paper disc, vertical scroll, dots fixed. Channel numbers, stream log, pantry, past versions.
 #include "ui.h"
 #include "pet.h"
 #include "study.h"
@@ -11,10 +11,9 @@ static lv_obj_t *nameLbl, *subLbl, *xpFill, *xpCap;
 static lv_obj_t *tileVal[6];
 static lv_obj_t *logTime[8], *logTxt[8], *logEmpty;
 static lv_obj_t *pantryCnt[IT_N];
-static lv_obj_t *decorRow[DC_N], *decorBtn[DC_N][2], *decorEmpty;
 static lv_obj_t *pastName[5], *pastInfo[5], *pastEmpty, *pastHdr;
 
-static const int LOG_Y = 500, PANTRY_Y = 750, DECOR_Y = 924, PAST_Y = 1204;
+static const int LOG_Y = 500, PANTRY_Y = 750, PAST_Y = 924;
 
 static lv_obj_t *lbl_left(lv_obj_t *p, const lv_font_t *f, uint32_t col, int x, int cy, const char *t = "") {
   lv_obj_t *l = lv_label_create(p);
@@ -32,14 +31,6 @@ static lv_obj_t *lbl_center(lv_obj_t *p, const lv_font_t *f, uint32_t col, int c
   lv_label_set_text(l, t);
   lv_obj_align(l, LV_ALIGN_TOP_MID, 0, cy - lv_font_get_line_height(f) / 2);
   return l;
-}
-
-static void decor_cb(lv_event_t *e) {
-  int v = (int)(intptr_t)lv_event_get_user_data(e);
-  farm_place_decor((Decor)(v >> 1), v & 1);
-  sound_play(SND_TAP);
-  stats_refresh();
-  home_refresh();
 }
 
 void stats_build(lv_obj_t *t) {
@@ -60,8 +51,8 @@ void stats_build(lv_obj_t *t) {
   xpFill = mk_rect(scroll, 115, 220, 120, 8, 4, C_GREEN);
   xpCap = lbl_center(scroll, F_M12, C_DIM, 240, "");
 
-  static const lv_img_dsc_t *icons[6] = {&spr_ic_timer, &spr_ic_flame, &spr_ic_heart, &spr_ic_kitchen, &spr_ic_star, &spr_ic_trophy};
-  static const char *labels[6] = {"focused", "streak", "fans", "dishes", "care score", "streams"};
+  static const lv_img_dsc_t *icons[6] = {&spr_ic_timer, &spr_ic_flame, &spr_ic_heart, &spr_ic_coin, &spr_ic_star, &spr_ic_live};
+  static const char *labels[6] = {"focused", "streak", "fans", "superchats", "care score", "streams"};
   for (int i = 0; i < 6; i++) {
     int x = 111 + (i % 2) * 124, y = 252 + (i / 2) * 46;
     lv_obj_t *r = mk_rect(scroll, x, y, 120, 42, 14, C_PAPER2, 2);
@@ -90,32 +81,6 @@ void stats_build(lv_obj_t *t) {
     lv_obj_set_pos(ic, x, y - 10);
     pantryCnt[i] = lbl_left(scroll, F_M14, C_INK, x + 24, y, "0");
   }
-
-  show(lbl_center(scroll, F_M20, C_INK, DECOR_Y - 30, "Decor"), false);   // garden decor is retired with the garden
-  for (int d = 0; d < DC_N; d++) {
-    int y = DECOR_Y + d * 42;
-    decorRow[d] = mk_box(scroll);
-    lv_obj_set_size(decorRow[d], 280, 44);
-    lv_obj_set_pos(decorRow[d], 93, y - 22);
-    lv_obj_t *ic = lv_img_create(decorRow[d]);
-    lv_img_set_src(ic, sx(DECORS[d].spr, 1));
-    lv_obj_align(ic, LV_ALIGN_LEFT_MID, 0, 0);
-    lbl_left(decorRow[d], F_M14, C_INK, 42, 22, DECORS[d].name);
-    for (int s = 0; s < 2; s++) {
-      lv_obj_t *b = mk_rect(decorRow[d], 0, 0, 62, 40, 20, C_PAPER, 2);
-      lv_obj_align(b, LV_ALIGN_RIGHT_MID, s == 0 ? -68 : 0, 0);
-      make_pressable(b, C_PAPER2);
-      lv_obj_set_ext_click_area(b, 6);
-      lv_obj_add_event_cb(b, decor_cb, LV_EVENT_CLICKED, (void *)(intptr_t)(d * 2 + s));
-      lv_obj_t *l = lv_label_create(b);
-      lv_obj_set_style_text_font(l, F_M14, 0);
-      lv_obj_set_style_text_color(l, COL(C_INK), 0);
-      lv_label_set_text(l, s == 0 ? "Left" : "Right");
-      lv_obj_center(l);
-      decorBtn[d][s] = b;
-    }
-  }
-  decorEmpty = lbl_center(scroll, F_M14, C_MUTE, DECOR_Y, "Buy decor at the Market");
 
   pastHdr = lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past versions");
   for (int i = 0; i < 5; i++) {
@@ -168,9 +133,9 @@ void stats_refresh() {
   set_text(tileVal[0], b);
   snprintf(b, sizeof(b), "%u day%s", P.streak, P.streak == 1 ? "" : "s");
   set_text(tileVal[1], b);
-  snprintf(b, sizeof(b), "%lu", (unsigned long)P.harvested);
+  fmt_count(b, sizeof(b), P.fans);
   set_text(tileVal[2], b);
-  snprintf(b, sizeof(b), "%lu", (unsigned long)P.dishesCooked);
+  snprintf(b, sizeof(b), "%lu", (unsigned long)P.superchats);
   set_text(tileVal[3], b);
   snprintf(b, sizeof(b), "%d%%", (int)(P.care + 0.5f));
   set_text(tileVal[4], b);
@@ -193,20 +158,7 @@ void stats_refresh() {
     snprintf(b, sizeof(b), "%u", PANTRY[i]);
     set_text(pantryCnt[i], b);
   }
-  int row = 0;
-  for (int d = 0; d < DC_N; d++) {
-    bool own = false;
-    show(decorRow[d], own);
-    if (!own) continue;
-    lv_obj_set_pos(decorRow[d], 93, DECOR_Y + row * 48 - 22);
-    row++;
-    for (int s = 0; s < 2; s++) {
-      bool on = (s == 0 ? P.slotL : P.slotR) == d;
-      g_bg_col(decorBtn[d][s], on ? C_YELLOW : C_PAPER);
-    }
-  }
-  show(decorEmpty, false);
-  int pastY = DECOR_Y;
+  int pastY = PAST_Y;
   lv_obj_align(pastHdr, LV_ALIGN_TOP_MID, 0, pastY - 30 - lv_font_get_line_height(F_M20) / 2);
   for (int i = 0; i < 5; i++) {
     lv_obj_align(pastName[i], LV_ALIGN_TOP_MID, 0, pastY + i * 42 - 8 - lv_font_get_line_height(F_M14) / 2);

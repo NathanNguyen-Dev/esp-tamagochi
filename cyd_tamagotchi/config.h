@@ -27,5 +27,5 @@
 #define NTP_SERVER "pool.ntp.org"
 
 // ---- Misc -------------------------------------------------------------------------------------------
-#define CYD_USE_LED 1          // RGB LED on the back: blinks when the bunny needs you
+#define CYD_USE_LED 1          // RGB LED on the back: blinks when Sim needs you
 #define CYD_SOUND_VOLUME 40    // 1..127 (speaker on connector P4)
