@@ -302,6 +302,29 @@ def main():
     with open(man_path, "w") as f:
         f.write("\n".join(man) + "\n")
 
+    # ---- lucky four-leaf clover (her motif) for the catch game: drawn here, 24 px like the foods
+    clover = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+    dark, mid, lite = (27, 77, 43, 255), (76, 176, 80, 255), (150, 222, 128, 255)
+    for cx, cy in ((7, 7), (16, 7), (7, 16), (16, 16)):
+        for y in range(24):
+            for x in range(24):
+                d2 = (x - cx) ** 2 + (y - cy) ** 2
+                if d2 <= 30:
+                    clover.putpixel((x, y), dark if d2 > 19 else mid)
+        clover.putpixel((cx - 1, cy - 2), lite)
+        clover.putpixel((cx - 2, cy - 1), lite)
+    for i in range(5):   # stem
+        clover.putpixel((18 + i // 2, 18 + i), dark)
+    for x, y in ((11, 11), (12, 11), (11, 12), (12, 12)):
+        clover.putpixel((x, y), dark)
+    clover.save(os.path.join(PNG, "item", "it_clover.png"))
+    with open(man_path) as f:
+        man = f.read().splitlines()
+    if not any(l.split()[:1] == ["it_clover"] for l in man):
+        man.insert(max(i for i, l in enumerate(man) if l.startswith("it_")) + 1, "it_clover item 1")
+        with open(man_path, "w") as f:
+            f.write("\n".join(man) + "\n")
+
     # ---- preview sheet
     z = 2
     names = [n for n, _ in ANIMS]

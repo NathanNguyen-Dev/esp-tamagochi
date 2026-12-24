@@ -99,7 +99,7 @@ static void care_cb(lv_event_t *e) {
       ov_close();
       pet_set_lights(off);
       home_action(off ? ACT_LIGHTS_OFF : ACT_LIGHTS_ON);
-      home_feedback(off ? "Good night!" : "Good morning!", off ? &spr_ic_zzz : &spr_ic_sun, off ? C_SLEEPTXT : C_ORANGE);
+      home_feedback(off ? "Good night! Charging..." : "Fully charged! Morning!", off ? &spr_ic_zzz : &spr_ic_sun, off ? C_SLEEPTXT : C_ORANGE);
       break;
     }
     case 4: {
@@ -107,7 +107,7 @@ static void care_cb(lv_event_t *e) {
       int r = pet_med();
       home_action(ACT_MED);
       if (r == 1) home_feedback("One more dose later", &spr_ic_med, C_ORANGE, 3000);
-      else home_feedback("Feeling better!", &spr_ic_med, C_GREEN);
+      else home_feedback("Bug patched!", &spr_ic_med, C_GREEN);
       break;
     }
     case 5: ov_open_kitchen(); break;
@@ -208,7 +208,7 @@ void ov_open_games() {
   lv_obj_t *c = ov_card(r, 300, 170);
   card_title(c, "Games", 300);
   ov_close_btn(c);
-  static const char *const LBL[3] = {"Catch", "Pull", "Apple tree"};
+  static const char *const LBL[3] = {"Catch", "Karaoke", "Apple tree"};
   static const char *const SUB[3] = {"carrots", "turnips", "apples"};
   static const lv_img_dsc_t *const IC[3] = {&spr_gm_basket, &spr_it_turnip, &spr_it_apple};
   const char *why = nullptr;
@@ -482,14 +482,14 @@ void ov_open_alert(AlertKind k) {
   switch (k) {
     case AL_NEGLECT:
       snprintf(title, sizeof(title), "%s needs you", n);
-      snprintf(body, sizeof(body), "%s has been hungry and lonely for a long time. Care for her soon or she may go to Grandma's farm.", n);
+      snprintf(body, sizeof(body), "%s has been hungry and lonely for a long time. Care for her soon or she will power down and go back to Hojo Academy.", n);
       snprintf(cap, sizeof(cap), "Leaves in %d h", max(1, (int)ceilf(48 - max(12.0f, P.neglectH))));
       pet_mark_warned(P.neglectH >= 36 ? 2 : 1);
       sound_play(SND_WARN);
       break;
     case AL_LEAVES:
       snprintf(title, sizeof(title), "See you soon, %s", n);
-      snprintf(body, sizeof(body), "%s went to stay at Grandma's farm. Her little sister has arrived to look after your garden!", n);
+      snprintf(body, sizeof(body), "%s powered down and went back to Hojo Academy for repairs. A freshly booted Sim is here for your garden!", n);
       snprintf(cap, sizeof(cap), "Garden, pantry and coins are kept");
       ps = PS_HI;
       pform = 0;
@@ -497,7 +497,7 @@ void ov_open_alert(AlertKind k) {
       break;
     case AL_RESET:
       snprintf(title, sizeof(title), "Start over?");
-      snprintf(body, sizeof(body), "Begin again with a new little one and a fresh garden? %s moves to Past friends.", n);
+      snprintf(body, sizeof(body), "Factory reset and start a fresh garden? This %s moves to Past versions.", n);
       break;
     case AL_STOP:
       snprintf(title, sizeof(title), "Stop this session?");
@@ -586,13 +586,13 @@ void ov_open_growup() {
   mk_rect(r, 0, 0, SCR_W, SCR_H, 0, C_SKY);
   mk_rect(r, -40, 160, 400, 140, 120, C_HILL);
   char b[40];
-  snprintf(b, sizeof(b), "%s is growing!", nick());
+  snprintf(b, sizeof(b), "%s is upgrading!", nick());
   mk_label(r, F_M20, C_INK, b, SCR_W / 2, 18, 300);
   gPet = mk_pet(r, PS_IDLE, 2, SCR_W / 2, 142);
   gCard = mk_rect(r, 40, 148, 240, 86, 16, C_PAPER, 3);
   show(gCard, false);
   gRevealed = false;
-  pet_log("Grew up!");
+  pet_log("Upgraded to v2.0");
   pet_set_form(F_BUN);
   store_save();
   sound_play(SND_GROW);
@@ -614,9 +614,9 @@ static void growup_tick(uint32_t ms) {
       }
       show(gCard, true);
       char b[40];
-      snprintf(b, sizeof(b), "%s grew up!", nick());
+      snprintf(b, sizeof(b), "%s v2.0!", nick());
       mk_label(gCard, F_M20, C_INK, b, 117, 16, 220);
-      mk_label(gCard, F_M12, C_DIM, "She's all grown up now", 117, 38, 220);
+      mk_label(gCard, F_M12, C_DIM, "Upgrade done. Next: rule humanity", 117, 38, 220);
       mk_btn(gCard, 76, 50, 82, 28, C_GREEN, "Yay!", C_INK, growup_ok, nullptr, F_M14);
     }
   }
@@ -642,7 +642,7 @@ void ov_open_welcome() {
   char b[40];
   snprintf(b, sizeof(b), "Meet %s!", nick());
   mk_label(c, F_M20, C_INK, b, 127, 16, 240);
-  mk_label(c, F_M12, C_DIM, "She just moved in.", 127, 38, 240);
+  mk_label(c, F_M12, C_DIM, "Robot student no. 4, Hojo Academy", 127, 38, 240);
   mk_btn(c, 74, 50, 106, 28, C_RED, "Say hi", C_PAPER, welcome_ok, nullptr, F_M14);
 }
 

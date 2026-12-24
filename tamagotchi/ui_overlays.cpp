@@ -181,6 +181,7 @@ static void feed_update() {
     feed_eat_enable(false);
   } else {
     const ItemInfo &f = ITEMS[feedItems[feedSel]];
+    lv_obj_set_style_text_font(feedName, strlen(f.name) > 11 ? F_M14 : F_M16, 0);   // long names must fit the hub
     set_text(feedName, f.name);
     set_text(feedEff, f.effect);
     feed_eat_enable(true);
@@ -306,9 +307,9 @@ void ov_open_games() {
   pet_can_play(&gameWhy);
   if (pet_can_play(nullptr)) gameWhy = nullptr;
   static const int ANG[3] = {-90, 30, 150};
-  static const char *LBL[3] = {"Catch", "Pull", "Shake"};
-  const lv_img_dsc_t *ICO[3] = {&spr_gm_basket, &spr_gm_turnip_pull_0, &spr_gm_tree};
-  static const int SC[3] = {2, 2, 1};
+  static const char *LBL[3] = {"Catch", "Karaoke", "Shake"};
+  const lv_img_dsc_t *ICO[3] = {&spr_gm_basket, &spr_ic_note, &spr_gm_tree};
+  static const int SC[3] = {2, 3, 1};
   for (int i = 0; i < 3; i++) {
     float a = ANG[i] * 0.0174533f;
     int x = 233 + (int)lroundf(120 * cosf(a)), y = 233 + (int)lroundf(120 * sinf(a));
@@ -352,21 +353,21 @@ void ov_open_alert(AlertKind k) {
   switch (k) {
     case AL_NEGLECT:
       snprintf(title, sizeof(title), "%s needs you", n);
-      snprintf(body, sizeof(body), "%s has been hungry and lonely for a long time. Care for her soon or she may go to stay at Grandma's farm.", n);
+      snprintf(body, sizeof(body), "%s has been hungry and lonely for a long time. Care for her soon or she will power down and go back to Hojo Academy.", n);
       snprintf(cap, sizeof(cap), "Leaves in %d h", max(1, (int)ceilf(48 - max(12.0f, P.neglectH))));
       pet_mark_warned(P.neglectH >= 36 ? 2 : 1);
       sound_play(SND_WARN);
       break;
     case AL_LEAVES:
       snprintf(title, sizeof(title), "See you soon, %s", n);
-      snprintf(body, sizeof(body), "%s went to stay at Grandma's farm for a while. Her little sister has arrived to look after your garden!", n);
+      snprintf(body, sizeof(body), "%s powered down and went back to Hojo Academy for repairs. A freshly booted Sim is here to look after your garden!", n);
       snprintf(cap, sizeof(cap), "Your garden, pantry and coins are kept");
       ps = PS_HI;
       sound_play(SND_SICK);
       break;
     case AL_RESET:
       snprintf(title, sizeof(title), "Start over?");
-      snprintf(body, sizeof(body), "Begin again with a new little one and a fresh garden? %s moves to Past friends.", n);
+      snprintf(body, sizeof(body), "Factory reset and start a fresh garden? This %s moves to Past versions.", n);
       ps = PS_SULK;
       break;
     case AL_POWER:
@@ -528,14 +529,14 @@ void ov_open_growup(bool apply) {
   for (int i = 0; i < 5; i++) { gSpark[i] = mk_img(r, &spr_ic_sparkle, SP[i][2], SP[i][0], SP[i][1]); show(gSpark[i], false); }
   gCard = mk_rect(r, 233 - 140, 318, 280, 76, 24, C_PAPER, 3);
   char b[40];
-  snprintf(b, sizeof(b), "%s is growing!", nick());
+  snprintf(b, sizeof(b), "%s is upgrading!", nick());
   child_lbl(gCard, F_M24, C_INK, b, 0, -14);
   child_lbl(gCard, F_M14, C_DIM, "Something special is happening...", 0, 14);
   gFlash = mk_rect(r, 0, 0, 466, 466, 0, C_PAPER);
   show(gFlash, false);
   if (apply) {
     pet_set_form(F_BUN);
-    pet_log("Grew up!");
+    pet_log("Upgraded to v2.0");
     store_save();
   }
   sound_play(SND_HAPPY);
@@ -558,9 +559,9 @@ static void growup_tick(uint32_t ms) {
       lv_obj_set_style_img_recolor_opa(gPet, LV_OPA_TRANSP, 0);
       for (auto s : gSpark) show(s, true);
       char b[40];
-      snprintf(b, sizeof(b), "%s grew up!", nick());
+      snprintf(b, sizeof(b), "%s v2.0!", nick());
       lv_label_set_text(lv_obj_get_child(gCard, 0), b);
-      lv_label_set_text(lv_obj_get_child(gCard, 1), "She's all grown up now");
+      lv_label_set_text(lv_obj_get_child(gCard, 1), "Upgrade done. Next: rule humanity");
       anim_hop(gPet, 12, 180, 2);
       sound_play(SND_GROW);
     }
@@ -583,7 +584,7 @@ void ov_open_welcome() {
   char b[32];
   snprintf(b, sizeof(b), "Meet %s!", nick());
   child_lbl(card, F_M20, C_INK, b, 0, -20);
-  child_lbl(card, F_M14, C_DIM, P.form == F_KIT ? "She just moved in." : "She is home.", 0, 4);
+  child_lbl(card, F_M14, C_DIM, P.form == F_KIT ? "Robot student no. 4, Hojo Academy" : "She is home.", 0, 4);
   child_lbl(card, F_M14, C_RED, "Tap to say hi", 0, 24);
   lv_obj_add_event_cb(r, [](lv_event_t *) {
     if (millis() - ovT0 < 500) return;
@@ -607,7 +608,7 @@ void ov_open_goodnight(bool off) {
   char b[40];
   snprintf(b, sizeof(b), "Good night, %s", nick());
   child_lbl(card, F_M20, C_INK, b, 0, -12);
-  child_lbl(card, F_M14, C_DIM, off ? "Turning off... press PWR to wake" : "Sleeping... tap to wake", 0, 14);
+  child_lbl(card, F_M14, C_DIM, off ? "Turning off... press PWR to wake" : "Recharging... tap to wake", 0, 14);
   sound_play(SND_BREAK_DONE);
 }
 

@@ -653,3 +653,32 @@ an upgraded save both start with 2 cupcakes.
 
 Dev commands added: `POSE hi|angry|love|tired|sulk|rude|cheer|chew`, `ANIM hi|angry|rude|sad`,
 `SCREEN goodnight`, `SAVE v2`; `SHAKE` now runs the real shake handler.
+
+### 11.1 Persona: Sim Chan (client)
+
+The character is the client, Sim Chan (YouTube `@simchan_hojo`). Facts taken from her public channel page
+(banner, description, video and stream titles; no streams were watched), 2026-12-24:
+
+- "A Robot VTuber from HOJO Studio", student no. 4 of Hojo Academy. Motif: four-leaf clover.
+- Streams: karaoke and song covers, Valorant, Puyo Puyo, cozy planting / life sims, gacha, handcam cooking
+  (including "fried beef"), free talk. Greets viewers with "nice to meet you"; playful, teasing tone.
+- Running jokes in titles: a "day of ruling humanity" announcement, "moe moe kyun".
+
+How the game reflects it:
+
+| Area | Choice |
+|---|---|
+| Name | Default name SIM; a save still named TUFFET (the old default) is renamed on load. App name "Sim's Garden". |
+| Robot | Sleep is "Recharging", tired is "low battery", sick is "glitching", medicine "Bug patched!". Forms are "Robot v1.0 / v2.0"; growing up is an upgrade ("Upgrade done. Next: rule humanity"). |
+| Leaving | Neglect no longer sends her to "Grandma's farm": she powers down and goes back to Hojo Academy, and a freshly booted Sim arrives. Past list is "Past versions". |
+| Voice | Boot wave "Nice to meet you!", pat "Moe moe kyun~". Study page keeps "Studying with you" (she is a student). |
+| Fried beef | The burnt beef is her own cooking: "Fried beef... burnt?", then "Yuck! I burnt it again!". |
+| Karaoke | The timing game (was Turnip Pull) is Karaoke: the needle is her pitch, the green zone is the note. Hit = she cheers and notes float up; miss = off-key sulk. Reward: cupcakes from fans. Results "Encore! Encore!" / "Nice voice!" / "A bit off-key...". |
+| Catch | Lucky four-leaf clovers fall among the carrots (1 in 7, worth 3). |
+| Shake | Unchanged (apple tree). |
+
+Text stays English: the built-in fonts have no Vietnamese diacritics. Her own language (tớ / cậu) needs a font with
+Vietnamese glyphs first.
+
+To confirm with the client: the robot wording, the "rule humanity" line, "Moe moe kyun~", cupcakes as the karaoke
+reward, and whether Catch / Shake should become games of hers (aim trainer, puzzle drop, gacha) with art from her artist.

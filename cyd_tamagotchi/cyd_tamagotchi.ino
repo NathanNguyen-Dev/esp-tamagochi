@@ -21,7 +21,7 @@
 void setup() {
   Serial.begin(115200);
   delay(50);
-  Serial.println("\nTuffet's Garden (CYD) booting");
+  Serial.println("\nSim's Garden (CYD) booting");
   hw_init();      // display, touch (+ calibration on first boot), LVGL, clock
   store_init();   // pet + settings from NVS
   hw_set_bright_level(S.bright);

@@ -1,4 +1,4 @@
-// Mini-games for the 320x240 touch screen: Carrot Catch (drag the basket), Turnip Pull (tap in the green zone),
+// Mini-games for the 320x240 touch screen: Carrot Catch (drag the basket), Karaoke (tap in the green zone),
 // Apple Tree (tap the tree or press BOOT -- the CYD has no motion sensor). Result card applies the rewards.
 #include "ui.h"
 #include "pet.h"
@@ -43,7 +43,7 @@ static void finish() {
 }
 
 // ================================================================== A. Carrot Catch (30 s)
-struct Faller { lv_obj_t *o; float y; float v; bool bug; bool live; };
+struct Faller { lv_obj_t *o; float y; float v; bool bug; bool live; bool lucky; };
 static Faller fall[4];
 static lv_obj_t *basket;
 static int basketX = SCR_W / 2;
@@ -84,9 +84,10 @@ static void catch_tick(uint32_t ms, float dt) {
       if (f.live) continue;
       f.live = true;
       f.bug = esp_random() % 5 == 0;
+      f.lucky = !f.bug && esp_random() % 7 == 0;   // her lucky four-leaf clover: worth 3
       f.y = 50;
       f.v = 90 + el * 3 + esp_random() % 40;
-      lv_img_set_src(f.o, f.bug ? &spr_gm_bug : &spr_it_carrot);
+      lv_img_set_src(f.o, f.bug ? &spr_gm_bug : f.lucky ? &spr_it_clover : &spr_it_carrot);
       lv_obj_set_pos(f.o, 24 + esp_random() % (SCR_W - 64), (int)f.y);
       show(f.o, true);
       break;
@@ -101,7 +102,7 @@ static void catch_tick(uint32_t ms, float dt) {
       f.live = false;
       show(f.o, false);
       if (f.bug) { score = max(0, score - 2); shake_obj(basket); sound_play(SND_MISS); }
-      else { score++; sound_play(SND_CATCH); lv_obj_t *s = mk_img(root, &spr_ic_sparkle, basketX, BASKET_Y - 24); anim_float_fade(s, 16, 400, 0, true); }
+      else { score += f.lucky ? 3 : 1; sound_play(f.lucky ? SND_HAPPY : SND_CATCH); lv_obj_t *s = mk_img(root, &spr_ic_sparkle, basketX, BASKET_Y - 24); anim_float_fade(s, 16, 400, 0, true); }
       score_set();
     } else if (f.y > SCR_H) {
       f.live = false;
@@ -110,7 +111,8 @@ static void catch_tick(uint32_t ms, float dt) {
   }
 }
 
-// ================================================================== B. Turnip Pull (5 rounds)
+// ================================================================== B. Karaoke (5 rounds): hit the note
+// She is a karaoke streamer: the needle is her pitch, the green zone is the note. Fans tip cupcakes.
 #define MET_X 30
 #define MET_W 260
 #define MET_Y 170
@@ -126,7 +128,6 @@ static void pull_new_round() {
   lv_obj_set_x(zone, zoneX);
   lv_obj_set_width(zone, zoneW);
   needleV = (needleV > 0 ? 1 : -1) * (150 + round_ * 35);
-  lv_img_set_src(turnip, &spr_gm_turnip_pull_0);
   waiting = false;
 }
 static void pull_tap(lv_event_t *) {
@@ -136,12 +137,16 @@ static void pull_tap(lv_event_t *) {
   g_bg_col(pips[round_], hit ? C_GREEN : C_RED);
   if (hit) {
     score++;
-    lv_img_set_src(turnip, &spr_gm_turnip_pull_1);
     anim_hop(turnip, 16, 400, 1);
     pet_img_pose(pullPet, PS_CHEER);
+    for (int k = 0; k < 3; k++) {   // notes float up from her
+      lv_obj_t *nt = mk_img(root, &spr_ic_note, 118 + k * 22, 96 - (k % 2) * 10);   // beside her head
+      anim_float_fade(nt, 26, 700, k * 110, true);
+    }
     sound_play(SND_HARVEST);
-  } else {
+  } else {   // off-key
     shake_obj(turnip, 6);
+    pet_img_pose(pullPet, PS_SAD);
     sound_play(SND_MISS);
   }
   score_set();
@@ -150,11 +155,10 @@ static void pull_tap(lv_event_t *) {
 }
 static void pull_open() {
   game_scene(OV_PULL, C_GREEN);
-  score_pill(&spr_it_turnip, SCR_W / 2);
-  mk_label(root, F_M14, C_INK, "Tap when the needle is green!", SCR_W / 2, 56, 300);
-  mk_rect(root, 150, 120, 140, 30, 15, C_SOIL, 2);
+  score_pill(&spr_ic_note, SCR_W / 2);
+  mk_label(root, F_M14, C_INK, "Hit the note: tap on green!", SCR_W / 2, 56, 300);
   pullPet = mk_pet(root, PS_IDLE, 2, 80, 152);
-  turnip = mk_img(root, &spr_gm_turnip_pull_0, 220, 112);
+  turnip = mk_img(root, &spr_ic_note, 220, 112);   // the note to hit
   lv_obj_t *met = mk_rect(root, MET_X, MET_Y, MET_W, 22, 11, C_PAPER3, 2);
   zone = mk_rect(met, 0, 0, zoneW, 18, 8, C_GREEN);
   needle = mk_rect(met, 0, -6, 8, 30, 4, C_RED, 2);
@@ -294,7 +298,7 @@ static void again_cb(lv_event_t *) {
 static void done_cb(lv_event_t *) { sound_play(SND_TAP); ov_close(); home_action(ACT_HAPPY); }
 
 void ov_open_result(int g, int n) {
-  static const Item CROP[3] = {IT_CARROT, IT_TURNIP, IT_APPLE};
+  static const Item CROP[3] = {IT_CARROT, IT_CUPCAKE, IT_APPLE};   // karaoke: fans tip cupcakes
   Item crop = CROP[g % 3];
   int dh = 0, dc = 0;
   pet_game_done(n, crop, &dh, &dc);
@@ -303,7 +307,8 @@ void ov_open_result(int g, int n) {
   lv_obj_t *c = mk_rect(r, 20, 10, 280, 220, 20, C_PAPER, 3);
   lv_obj_t *pe = mk_pet(c, n > 0 ? PS_CHEER : PS_SAD, 2, 140, 98);
   if (n > 0) pet_hold_add(pe, ITEMS[crop].spr, 32, 5);
-  mk_label(c, F_M20, C_INK, n >= 10 ? "Great haul!" : n >= 5 ? "Nice picking!" : "Good try!", 137, 112, 260);
+  if (g % 3 == 1) mk_label(c, F_M20, C_INK, n >= 4 ? "Encore! Encore!" : n >= 2 ? "Nice voice!" : "A bit off-key...", 137, 112, 260);
+  else mk_label(c, F_M20, C_INK, n >= 10 ? "Great haul!" : n >= 5 ? "Nice picking!" : "Good try!", 137, 112, 260);
   char b[40];
   snprintf(b, sizeof(b), "You got %d %s%s", n, ITEMS[crop].key, n == 1 ? "" : "s");
   mk_label(c, F_M14, C_DIM, b, 137, 134, 260);

@@ -117,7 +117,7 @@ void stats_build(lv_obj_t *t) {
   }
   decorEmpty = lbl_center(scroll, F_M14, C_MUTE, DECOR_Y, "Buy decor at the Market");
 
-  pastHdr = lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past friends");
+  pastHdr = lbl_center(scroll, F_M20, C_INK, PAST_Y - 30, "Past versions");
   for (int i = 0; i < 5; i++) {
     pastName[i] = lbl_center(scroll, F_M14, C_INK, PAST_Y + i * 42 - 8, "");
     pastInfo[i] = lbl_center(scroll, F_M12, C_DIM, PAST_Y + i * 42 + 9, "");
@@ -216,14 +216,14 @@ void stats_refresh() {
   static lv_obj_t *pad = nullptr;
   if (!pad) { pad = mk_box(scroll); lv_obj_set_size(pad, 10, 10); }
   lv_obj_set_pos(pad, 228, pastY + max(1, (int)pastCount) * 42 + 60);
-  static const char *how[3] = {"", "at Grandma's farm", "reset"};
+  static const char *how[3] = {"", "back at Hojo Academy", "reset"};
   for (int i = 0; i < 5; i++) {
     if (i >= pastCount) { set_text(pastName[i], ""); set_text(pastInfo[i], ""); continue; }
     char nm[12];
     strlcpy(nm, PAST[i].name, sizeof(nm));
     for (int k = 1; nm[k]; k++) nm[k] = tolower(nm[k]);
     set_text(pastName[i], nm);
-    snprintf(b, sizeof(b), "%s " BULLET " %u day%s " BULLET " %s", PAST[i].form ? "Grown" : "Little", PAST[i].days,
+    snprintf(b, sizeof(b), "%s " BULLET " %u day%s " BULLET " %s", PAST[i].form ? "v2.0" : "v1.0", PAST[i].days,
              PAST[i].days == 1 ? "" : "s", how[PAST[i].how % 3]);
     set_text(pastInfo[i], b);
   }

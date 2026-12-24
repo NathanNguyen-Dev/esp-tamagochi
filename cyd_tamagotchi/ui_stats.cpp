@@ -37,7 +37,7 @@ void stats_build(lv_obj_t *t) {
   lv_obj_set_style_pad_bottom(scroll, 10, 0);
 
   petImg = mk_pet(scroll, PS_IDLE, 2, 52, 92);
-  nameLbl = mk_label_left(scroll, F_M24, C_INK, "Tuffet", 108, 22);
+  nameLbl = mk_label_left(scroll, F_M24, C_INK, "Sim", 108, 22);
   subLbl = mk_label_left(scroll, F_M12, C_DIM, "", 108, 46);
   xpBar = mk_bar(scroll, 108, 60, 200, 10, C_GREEN);
   xpLbl = mk_label_left(scroll, F_M12, C_DIM, "", 108, 82);
@@ -78,7 +78,7 @@ void stats_build(lv_obj_t *t) {
                               (void *)(uintptr_t)((d << 1) | s), F_M14);
   }
   y += DC_N * 38 + 6;
-  pastHdr = hdr("Past friends", y);
+  pastHdr = hdr("Past versions", y);
   y += 22;
   for (int i = 0; i < 5; i++) { pastLbl[i] = mk_label_left(scroll, F_M12, C_INK, "", 12, y); y += 17; }
   stats_refresh();
@@ -130,7 +130,7 @@ void stats_refresh() {
   lv_obj_t *ul = lv_obj_get_child(scroll, lv_obj_get_index(pastHdr) + 1);
   if (ul) lv_obj_set_y(ul, y + 11);
   y += 22;
-  static const char *const HOW[3] = {"", "at Grandma's farm", "started over"};
+  static const char *const HOW[3] = {"", "back at Hojo Academy", "started over"};
   for (int i = 0; i < 5; i++) {
     if (i < pastCount) {
       char nm[12];

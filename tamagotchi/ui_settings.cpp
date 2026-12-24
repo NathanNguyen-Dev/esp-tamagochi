@@ -279,7 +279,7 @@ void settings_build(lv_obj_t *t) {
   lv_obj_set_style_text_font(foot, F_M12, 0);
   lv_obj_set_style_text_color(foot, COL(C_DIM), 0);
   lv_obj_set_style_pad_top(foot, 12, 0);
-  lv_label_set_text(foot, "Tuffet's Garden v3.0  " BULLET "  ESP32-S3");
+  lv_label_set_text(foot, "Sim's Garden v3.0  " BULLET "  ESP32-S3");
 
   // bottom fade (paper) + masks that keep the list inside the picture
   auto band = [&](int y, int h, lv_opa_t opa) {  // paper band clipped to the disc chord (never paints the rim)

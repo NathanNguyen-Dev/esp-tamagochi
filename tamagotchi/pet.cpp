@@ -38,8 +38,8 @@ const ItemInfo ITEMS[IT_N] = {
   {"choccake", "Choc Cake", "+16 food  +18 joy", &spr_it_choccake, 16, 18, 0, 3, 6, true, 12, true},
   {"bluecake", "Blueberry Cake", "+20 food  +20 joy", &spr_it_bluecake, 20, 20, 0, 3, 8, true, 16, true},
   {"tiramisu", "Tiramisu", "+22 food  +25 joy", &spr_it_tiramisu, 22, 25, 5, 3, 10, true, 20, true},
-  // cheap and filling, but she hates it (angry reaction on Home)
-  {"beef", "Burnt Beef", "+35 food  -8 joy", &spr_it_beef, 35, -8, 0, 4, 2, true, 6, false},
+  // her own cooking-stream fried beef: cheap and filling, but burnt (angry reaction on Home)
+  {"beef", "Fried Beef", "+35 food  -8 joy", &spr_it_beef, 35, -8, 0, 4, 2, true, 6, false},
 };
 uint16_t &PantryRef::operator[](int it) const {
   static uint16_t none;
@@ -66,7 +66,7 @@ const Recipe RECIPES[4] = {
   {IT_JAM, {IT_STRAWBERRY, IT_N}, {3, 0}, "Jam Toast"},
 };
 
-static const char *NAMES[] = {"TUFFET", "CLOVER", "BISCUIT", "PEBBLE", "MAPLE", "JUNIPER", "SORREL", "BRAMBLE"};
+static const char *NAMES[] = {"SIM", "CLOVER", "BISCUIT", "PEBBLE", "MAPLE", "JUNIPER", "SORREL", "BRAMBLE"};
 
 float clamp100(float v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 uint32_t pet_take_events() { uint32_t e = events; events = 0; return e; }
@@ -112,7 +112,7 @@ static void fresh_bunny_stats() {
 static void fresh_all() {
   memset(&P, 0, sizeof(P));
   P.magic = PET_MAGIC;
-  strlcpy(P.name, "TUFFET", sizeof(P.name));
+  strlcpy(P.name, "SIM", sizeof(P.name));
   fresh_bunny_stats();
   P.coins = 20;
   for (auto &pl : P.plots) pl.crop = CR_NONE;
@@ -163,6 +163,8 @@ void store_init() {
     pet_log("Bakery opened! +2 cupcakes");
     prefs.putBytes("pet", &P, sizeof(P));
   }
+  // The old default name belonged to the bunny. She is Sim.
+  if (ok && P.magic == PET_MAGIC && !strcmp(P.name, "TUFFET")) { strlcpy(P.name, "SIM", sizeof(P.name)); prefs.putBytes("pet", &P, sizeof(P)); }
   if (!ok || P.magic != PET_MAGIC) {
     fresh_all();
     study_defaults();
@@ -196,7 +198,7 @@ void store_wipe() {
 }
 
 // ------------------------------------------------------------------ info
-const char *pet_form_name() { return P.form == F_KIT ? "Little one" : "All grown up"; }
+const char *pet_form_name() { return P.form == F_KIT ? "Robot v1.0" : "Robot v2.0"; }
 bool pet_asleep() { return P.lightsOff || P.dozing; }
 bool pet_is_night() { int h = hw_hour(now_s()); return h >= 22 || h < 7; }
 float pet_age_h() { return (now_s() - P.born) / 3600.0f; }
@@ -239,7 +241,7 @@ void pet_new_kit(uint8_t how) {
   PAST[0].days = (uint16_t)(pet_age_h() / 24);
   if (pastCount < 5) pastCount++;
   fresh_bunny_stats();
-  pet_log("A little one arrived");
+  pet_log("Booted up. Hello!");
   store_save();
 }
 
@@ -256,7 +258,7 @@ void pet_reset_all() {
   study_defaults();  // a reset also clears the study set progress
   P.totalFocusMin = tf; P.sessions = ss; P.streak = st; P.bestStreak = bs; P.todayMin = tm; P.todaySessions = ts;
   logCount = logHead = 0;
-  pet_log("A little one arrived");
+  pet_log("Booted up. Hello!");
   store_save();
 }
 
@@ -295,7 +297,7 @@ void pet_make_sick(const char *why) {
   P.sickSince = now_s();
   P.sickDoses = 0;
   P.timesSick++;
-  pet_log(why ? "Got sick (%s)" : "Got sick", why);
+  pet_log(why ? "Glitched (%s)" : "Glitched", why);
   events |= PEV_SICK;
 }
 
@@ -459,7 +461,7 @@ FeedRes pet_eat(Item it, bool free, bool *again) {
 bool pet_can_play(const char **why) {
   if (pet_asleep()) { if (why) *why = "Asleep"; return false; }
   if (P.sick) { if (why) *why = "Too sick"; return false; }
-  if (P.energy < 10) { if (why) *why = "Too sleepy"; return false; }
+  if (P.energy < 10) { if (why) *why = "Low battery"; return false; }
   return true;
 }
 
@@ -491,14 +493,14 @@ int pet_med() {
   P.happy = clamp100(P.happy - 3);
   if (now_s() - P.sickSince > 12 * 3600 && P.sickDoses == 0) {
     P.sickDoses = 1;
-    pet_log("Medicine (1/2)");
+    pet_log("Patch (1/2)");
     store_save();
     return 1;
   }
   P.sick = 0;
   P.sickDoses = 0;
   pet_add_xp(1);
-  pet_log("Cured with medicine");
+  pet_log("Bug patched");
   store_save();
   return 2;
 }

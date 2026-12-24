@@ -706,3 +706,65 @@ Memory after the full run: heap 82,772 bytes free, PSRAM 4.1 MB free, crash coun
 - The "rude" animation is a middle-finger gag. It is used for the 5th poke and for being woken early.
 - The pack has one character, so little / grown differ only in size.
 - The stat arcs and clock sit on top of busy room art; the night clock is the least readable.
+
+## Round 3b: full QA of the pixel-art character and the Sim Chan persona pass
+
+Scope: everything new since the bunny build (DESIGN.md 11 and 11.1). Run on the AMOLED board with real taps, drags
+and dev commands, about 130 screenshots in `shots/qa5/` (a = Home, b = food, c = games, d = cards, e = settings/boot,
+f = retest after fixes). Final build 1,681,212 bytes. CYD: compiles (1,451,595 bytes), not run on hardware.
+The board's saved data was backed up before testing and written back afterwards.
+
+### Results
+
+| Area | What was checked | Result |
+|---|---|---|
+| Home moods | idle, hungry, unhappy, low battery, glitching, lonely chips and poses; day, dusk and night rooms; little and grown size | pass |
+| Touch | pat ("Moe moe kyun~"), 2 to 5 pokes (tickle, "Stop poking me!", "Hmph!" with the rude pose), shake ("Wheee!") | pass |
+| Care menu | meds twice cures ("Bug patched!"), meds locked when well, bath clears mud, games locked under 10 energy | pass |
+| Sleep | goodnight card, "Recharging" chip, wake rested, wake tired (grumpy), shaken awake | pass after fix 1 |
+| Foods | all 7 new foods: held sprite, chip with the right value, hearts; fried beef makes her glitch | pass after fix 2 |
+| Feed wheel | page 1 owned, page 2 the rest, select, Eat, "No thanks!" when full | pass after fix 3 |
+| Market | Buy list with all bakery items and counts, purchase adds 1, Sell list and "Sell all" total | pass |
+| Karaoke | opens from the picker; result cards for 0, 2, 3 and 5 hits; Again and Done; cupcakes added | pass after fix 4 |
+| Catch | basket drag, carrots, bugs, lucky clover, 30 s to the result card (14 points) | pass |
+| Shake | 3 shakes dropped 4 apples, result card after 15 s | pass |
+| Cards | welcome, neglect warning and "Care now", upgrading and "v2.0", "See you soon" and the new Sim after it | pass |
+| Stats | "Robot v1.0 / v2.0", Past versions with one entry | pass after fix 5 |
+| Study | focus, studying pose on Home, Session done, break, long break | pass |
+| Settings | rename cycles names, reset dialog wording, version line | pass |
+| Save | values survive a reboot; a save from the old build loads with progress kept | pass |
+| Stability | about 14 minutes of scripted use, crash counter unchanged at 3, heap 76 to 82 KB free, PSRAM 3.4 MB free | pass |
+
+### Fixed in this round
+
+1. Tired wake-up line "Still charging... 5 more min!" was cut off by the chip. Now "5 more min... charging".
+2. "My fried beef... smells burnt" was cut off. Now "Fried beef... burnt?".
+3. "Blueberry Cake" overflowed the feed wheel hub. Names over 11 letters use the smaller font.
+4. Game result with a score of 0 still showed her cheering, and after any game she held up the last garden crop
+   (a carrot after Karaoke). Now 0 shows the sad pose and a sulk on Home, and she holds what the game gave
+   (carrot, cupcake or apple).
+5. Past versions said "Grown"; now "v1.0" / "v2.0". The games lockout said "Too sleepy"; now "Low battery".
+   The goodnight card said "Sleeping..."; now "Recharging... tap to wake".
+6. The wave lasted 1.4 s but the wave animation needs about 1.8 s; extended so it is not cut short.
+
+### Performance
+
+| Context | Result |
+|---|---|
+| Home, 97 s | 16.4 fps, 10.7 ms avg frame, 116 ms max |
+| Whole session, 513 s | 13.4 fps, 21.5 ms avg, 146 ms max |
+
+In line with Round 3; the pixel-art frames did not slow anything down.
+
+### Not covered
+
+- Karaoke hits with real timing (taps here were scripted blind; result cards were opened with a set score).
+- The real accelerometer, the speaker, and battery or deep-sleep behaviour.
+- The "Low battery" text on the locked Games button (the lock itself is confirmed).
+- The CYD board: no hardware. It shares the logic and the same wording changes, but its layouts are unverified.
+- Vietnamese text: the built-in fonts have no Vietnamese glyphs, so all copy is English.
+
+### For the client to confirm
+
+Robot wording, the "rule humanity" line, "Moe moe kyun~", cupcakes as the Karaoke prize, and whether the rude
+gesture on a grumpy wake-up or repeated poking is acceptable for her channel.

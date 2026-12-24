@@ -42,7 +42,7 @@ void setup() {
   ui_init();
   devhook_set_app_handler(devcmd_handle);
   diag_wdt_start(5000);  // a hung loop/LVGL task reboots instead of freezing
-  Serial.println("Tuffet ready");
+  Serial.println("Sim ready");
 }
 
 void loop() {

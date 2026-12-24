@@ -66,7 +66,7 @@ void home_action(uint8_t act, int arg) {
       pet.restart();
       actLen = 4300;   // the 2.8 s eating animation, then her verdict
       sound_play(SND_EAT);
-      if (f.happy < 0) home_feedback("Hmm... smells burnt", &spr_ic_warn, C_DIM, 2700);
+      if (f.happy < 0) home_feedback("Fried beef... burnt?", &spr_ic_warn, C_DIM, 2700);
       else if (arg & 0x100) home_feedback("Again? Same snack...", &spr_ic_heart_empty, C_PINK, 3000);
       else home_feedback(f.dish ? "Delicious!" : "Yum!", &spr_ic_heart, C_PINK, 2600);
       break;
@@ -79,16 +79,16 @@ void home_action(uint8_t act, int arg) {
     case ACT_MED: pet.set_pose(PS_HAPPY); pop_icon(&spr_ic_med, PET_X + 34, pet_sy(14)); sound_play(SND_HAPPY); break;
     case ACT_PET: pet.set_pose(PS_HAPPY); pet.restart(); pet.hop(1); actLen = 1500; sound_play(SND_HAPPY); break;
     case ACT_REFUSE: pet.set_pose(PS_ANGRY); pet.restart(); home_feedback("No thanks!", &spr_ic_heart_empty, C_DIM); break;
-    case ACT_LIGHTS_OFF: pet.set_pose(PS_SLEEP); actLen = 300; home_feedback("Good night!", &spr_ic_sleep, C_BLUE); break;
+    case ACT_LIGHTS_OFF: pet.set_pose(PS_SLEEP); actLen = 300; home_feedback("Good night! Charging...", &spr_ic_sleep, C_BLUE); break;
     case ACT_LIGHTS_ON:
       if (arg || P.energy < 50) {   // woken early: she is not amused
         pet.set_pose(PS_RUDE);
-        home_feedback("Five more minutes!", &spr_ic_sleep, C_BLUE);
+        home_feedback("5 more min... charging", &spr_ic_sleep, C_BLUE);
         sound_play(SND_MISS);
         actLen = 2400;
       } else {
         pet.set_pose(PS_HI);
-        home_feedback("Good morning!", &spr_ic_sun, C_ORANGE);
+        home_feedback("Fully charged! Morning!", &spr_ic_sun, C_ORANGE);
         actLen = 1800;
       }
       pet.restart();
@@ -99,7 +99,7 @@ void home_action(uint8_t act, int arg) {
       pet.set_pose(PS_HI);
       pet.restart();
       actLen = 1800;
-      if (arg) { snprintf(b, sizeof(b), arg == 2 ? "Wheee!" : "Hi! %s is here", nick()); home_feedback(b, &spr_ic_heart, C_PINK, 1800); }
+      if (arg) { snprintf(b, sizeof(b), "%s", arg == 2 ? "Wheee!" : "Nice to meet you!"); home_feedback(b, &spr_ic_heart, C_PINK, 1800); }
       break;
     case ACT_ANGRY:
       pet.set_pose(PS_ANGRY);
@@ -128,7 +128,7 @@ static void pet_clicked(lv_event_t *) {
   if (pet_tap()) {
     pokes = 0;
     home_action(ACT_PET);
-    home_feedback("Hehe!", &spr_ic_heart, C_PINK, 1500);
+    home_feedback("Moe moe kyun~", &spr_ic_heart, C_PINK, 1500);
     return;
   }
   if (ms - lastPoke > 8000) pokes = 0;
@@ -151,15 +151,15 @@ static void update_chip() {
   char b[48];
   const char *n = nick();
   if (millis() < fbUntil) { chip_set(fbIcon, fbCol, fbTxt); return; }
-  if (P.lightsOff) { chip_set(&spr_ic_zzz, C_SLEEPTXT, "Sleeping " BULLET " lights off"); return; }
+  if (P.lightsOff) { chip_set(&spr_ic_zzz, C_SLEEPTXT, "Recharging " BULLET " lights off"); return; }
   if (P.dozing) { snprintf(b, sizeof(b), "%s dozed off...", n); chip_set(&spr_ic_zzz, C_SLEEPTXT, b); return; }
-  if (P.sick) { snprintf(b, sizeof(b), "%s feels sick", n); chip_set(&spr_ic_sick, C_RED, b); return; }
+  if (P.sick) { snprintf(b, sizeof(b), "%s is glitching...", n); chip_set(&spr_ic_sick, C_RED, b); return; }
   if (P.neglectH >= 12) { snprintf(b, sizeof(b), "%s feels lonely...", n); chip_set(&spr_ic_warn, C_RED, b); return; }
   if (P.hunger < 25) { chip_set(&spr_ic_food, C_ORANGE, "I'm hungry..."); return; }
   if (P.mess >= 2 || P.hygiene < 30) { chip_set(&spr_ic_drop, C_BLUE, "All muddy!"); return; }
   if (farm_any_ripe()) { chip_set(&spr_ic_sparkle, C_GREEN, "Veggies are ready!"); return; }
   if (farm_any_thirsty(3600)) { chip_set(&spr_ic_water, C_BLUE, "The garden is thirsty"); return; }
-  if (P.energy < 20 || pet_is_night()) { snprintf(b, sizeof(b), "%s is sleepy", n); chip_set(&spr_ic_sleep, C_BLUE, b); return; }
+  if (P.energy < 20 || pet_is_night()) { snprintf(b, sizeof(b), "%s: low battery...", n); chip_set(&spr_ic_sleep, C_BLUE, b); return; }
   if (P.happy < 25) { chip_set(&spr_ic_heart_empty, C_PINK, "Play with me?"); return; }
   if (study_focus_running()) { chip_set(&spr_ic_study, C_RED, "Studying with you"); return; }
   snprintf(b, sizeof(b), "%s is happy", n);
@@ -275,7 +275,7 @@ void home_tick(uint32_t ms) {
   if (actK == ACT_EAT && actStep == 0 && ms - actT0 >= 2800) {   // her verdict on the food
     actStep = 1;
     const ItemInfo &f = ITEMS[actArg & 0xFF];
-    if (f.happy < 0) { pet.set_pose(PS_ANGRY); home_feedback("Yuck! Overcooked!", &spr_ic_warn, C_RED, 1500); sound_play(SND_MISS); }
+    if (f.happy < 0) { pet.set_pose(PS_ANGRY); home_feedback("Yuck! I burnt it again!", &spr_ic_warn, C_RED, 1500); sound_play(SND_MISS); }
     else if (actArg & 0x100) pet.set_pose(PS_SAD);
     else { pet.set_pose(PS_HAPPY); sound_play(SND_HAPPY); }
     pet.restart();

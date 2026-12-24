@@ -50,7 +50,7 @@ static void set_score(int s) {
 
 // ================================================================== CATCH
 static const uint32_t CATCH_MS = 30000;
-struct Faller { lv_obj_t *o; bool alive, bug; int x; float y, v; };
+struct Faller { lv_obj_t *o; bool alive, bug, lucky; int x; float y, v; };
 static Faller fall[3];
 static const int SPAWN_Y = 106;  // below the score pill (y 46..78)
 static lv_obj_t *basket;
@@ -94,10 +94,11 @@ static void catch_tick(uint32_t ms, uint32_t e) {
       if (f.alive) continue;
       f.alive = true;
       f.bug = (esp_random() % 5) == 0;
+      f.lucky = !f.bug && (esp_random() % 7) == 0;   // her lucky four-leaf clover: worth 3
       f.x = 166 + esp_random() % 135;
       f.y = SPAWN_Y;
       f.v = 120 + 100 * prog + (esp_random() % 30);
-      set_img(f.o, f.bug ? &spr_gm_bug : &spr_it_carrot, 2);
+      set_img(f.o, f.bug ? &spr_gm_bug : f.lucky ? &spr_it_clover : &spr_it_carrot, 2);
       place(f.o, f.x, SPAWN_Y);
       g_translate_y(f.o, 0);
       show(f.o, true);
@@ -113,10 +114,12 @@ static void catch_tick(uint32_t ms, uint32_t e) {
       show(f.o, false);
       if (f.bug) { set_score(score - 2); sound_play(SND_MISS); shake_obj(basket); }
       else {
-        set_score(score + 1);
-        sound_play(SND_CATCH);
-        lv_obj_t *s = mk_img(ov_root(), &spr_ic_sparkle, 2, f.x, 320);
-        anim_float_fade(s, 0, 16, 400, 0, true);
+        set_score(score + (f.lucky ? 3 : 1));
+        sound_play(f.lucky ? SND_HAPPY : SND_CATCH);
+        for (int k = 0; k < (f.lucky ? 3 : 1); k++) {
+          lv_obj_t *s = mk_img(ov_root(), &spr_ic_sparkle, 2, f.x - (f.lucky ? 24 : 0) + k * 24, 320);
+          anim_float_fade(s, 0, 16, 400, k * 80, true);
+        }
       }
     } else if (f.y > 420) {
       f.alive = false;
@@ -125,7 +128,8 @@ static void catch_tick(uint32_t ms, uint32_t e) {
   }
 }
 
-// ================================================================== PULL
+// ================================================================== KARAOKE (the timing game: hit the note)
+// She is a karaoke streamer: the needle is her pitch, the green zone is the note. Fans tip cupcakes.
 static const int PULL_ROUNDS = 5;
 static lv_obj_t *needle, *zone, *turnip, *pullPet, *pullHold, *pips[PULL_ROUNDS];
 static int round_ = 0, hits = 0, zoneA = 270, zoneW = 20;
@@ -145,13 +149,16 @@ static void pull_tap(lv_event_t *) {
   g_bg_col(pips[round_], hit ? C_GREEN : C_RED);
   if (hit) {
     hits++;
-    set_img(turnip, &spr_gm_turnip_pull_1, 4);
     anim_hop(turnip, 20, 200, 1);
     pet_img_pose(pullPet, PS_CHEER);
-    show(pullHold, true);
+    for (int k = 0; k < 3; k++) {   // notes float up from her
+      lv_obj_t *nt = mk_img(ov_root(), &spr_ic_note, 2, 232 + k * 30, 226 - (k % 2) * 16);   // beside her head, clear of the label
+      anim_float_fade(nt, 0, 40, 700, k * 110, true);
+    }
     sound_play(SND_HARVEST);
-  } else {
+  } else {   // off-key
     shake_obj(turnip);
+    pet_img_pose(pullPet, PS_SAD);
     sound_play(SND_MISS);
   }
   round_++;
@@ -160,7 +167,7 @@ static void pull_tap(lv_event_t *) {
 }
 
 static void open_pull(lv_obj_t *r) {
-  scene_img(r, SC_GAME_PULL);
+  scene_img(r, SC_GAME_CATCH);   // plain sky and hill: the turnip mound of the old Pull scene is gone
   lv_obj_t *track = lv_arc_create(r);
   lv_obj_remove_style_all(track);
   lv_obj_set_size(track, 346, 346);
@@ -192,11 +199,10 @@ static void open_pull(lv_obj_t *r) {
   lv_obj_set_style_arc_rounded(zone, true, LV_PART_INDICATOR);
   lv_obj_clear_flag(zone, LV_OBJ_FLAG_CLICKABLE);
   needle = mk_circle(r, 28, C_RED, 233, 66, 3);
-  turnip = mk_img(r, &spr_gm_turnip_pull_0, 4, 300, 300);
-  pullPet = mk_pet(r, PS_IDLE, 3, 162, 286);
-  pullHold = pet_hold_add(pullPet, 2, &spr_it_turnip);
-  show(pullHold, false);
-  mk_label(r, F_M20, C_INK, "Pull!", 233, 120);
+  turnip = mk_img(r, &spr_ic_note, 4, 312, 262);   // the note to hit
+  pullPet = mk_pet(r, PS_IDLE, 3, 180, 286);
+  pullHold = nullptr;
+  mk_label(r, F_M20, C_INK, "Hit the note!", 233, 120);
   for (int i = 0; i < PULL_ROUNDS; i++) pips[i] = mk_circle(r, 12, C_PAPER, 233 - 36 + 18 * i, 148, 2);
   scoreLbl = nullptr;
   round_ = hits = 0;
@@ -214,9 +220,7 @@ static void pull_tick(uint32_t ms) {
   if (pauseUntil) {
     pauseUntil = 0;
     if (round_ >= PULL_ROUNDS) { ov_open_result(1, hits, true); return; }
-    set_img(turnip, &spr_gm_turnip_pull_0, 4);
     pet_img_pose(pullPet, PS_IDLE);
-    show(pullHold, false);
     new_zone();
   }
   needleA += needleDir * needleSpeed * dt;
@@ -341,10 +345,14 @@ static void result_again(lv_event_t *) {
   sound_play(SND_TAP);
   ov_open_game(game);
 }
+static int resultN = 0;
 static void result_done(lv_event_t *) {
+  static const Item CROP[3] = {IT_CARROT, IT_CUPCAKE, IT_APPLE};
   sound_play(SND_TAP);
   ov_close();
   ui_goto(TILE_HOME, false);
+  if (resultN <= 0) { home_action(ACT_SAD); return; }   // nothing won: no prize to show off
+  g_lastHarvest = CROP[game];                            // she holds up what this game gave
   home_action(ACT_HARVEST);
 }
 
@@ -353,20 +361,24 @@ void ov_open_result(int g, int n, bool apply) {
   game = constrain(g, 0, 2);
   lv_obj_t *r = ov_begin(OV_RESULT, 255, true);
   scene_img(r, SC_RESULT);
-  static const Item CROP[3] = {IT_CARROT, IT_TURNIP, IT_APPLE};
-  static const char *VERB[3] = {"caught", "pulled", "shaken"};
+  static const Item CROP[3] = {IT_CARROT, IT_CUPCAKE, IT_APPLE};   // karaoke: fans tip cupcakes
   Item crop = CROP[game];
   int dh = min(30, 3 * n), dc = n / 3;
   if (apply) pet_game_done(n, crop, &dh, &dc);
   mk_circle(r, 340, C_PAPER, 233, 233, 3);
-  lv_obj_t *pe = mk_pet(r, PS_CHEER, 2, 233, 146);
+  resultN = n;
+  lv_obj_t *pe = mk_pet(r, n > 0 ? PS_CHEER : PS_SAD, 2, 233, 146);
   if (n > 0) pet_hold_add(pe, 2, ITEMS[crop].spr);
   anim_hop(pe, 10, 180, 2);
   int great = game == 1 ? 4 : 10, nice = game == 1 ? 2 : 5;  // Pull has only 5 rounds
-  mk_label(r, F_M24, C_INK, n >= great ? "Great haul!" : n >= nice ? "Nice picking!" : "Good try!", 233, 222);
+  static const char *TITLE[3][3] = {{"Great haul!", "Nice picking!", "Good try!"},
+                                    {"Encore! Encore!", "Nice voice!", "A bit off-key..."},
+                                    {"Great haul!", "Nice picking!", "Good try!"}};
+  mk_label(r, F_M24, C_INK, TITLE[game][n >= great ? 0 : n >= nice ? 1 : 2], 233, 222);
   char b[40];
-  const char *nm = ITEMS[crop].key;
-  snprintf(b, sizeof(b), "%d %s%s %s", n, nm, n == 1 ? "" : "s", VERB[game]);
+  if (game == 0) snprintf(b, sizeof(b), "%d point%s of carrots and clovers", n, n == 1 ? "" : "s");
+  else if (game == 1) snprintf(b, sizeof(b), "%d of 5 notes hit", n);
+  else snprintf(b, sizeof(b), "%d apple%s shaken down", n, n == 1 ? "" : "s");
   mk_label(r, F_M16, C_DIM, b, 233, 252);
   lv_obj_t *row = mk_row(r, 5);
   place(row, 233, 286);
